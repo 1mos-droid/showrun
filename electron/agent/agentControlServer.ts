@@ -297,7 +297,7 @@ function createMcpServer(
 		"start_recording",
 		{
 			description:
-				"Start recording with the recorder's current source and settings. Waits until capture begins; on Wayland a screen-share picker may need one confirmation.",
+				"Start recording with the recorder's current source and settings. Waits until capture begins. On Wayland the system screen-share picker opens, usually twice (video and cursor tracking): take a screenshot and confirm each one, or the recording fails.",
 		},
 		async () => {
 			if (recording.isRecording()) return text("Already recording");
@@ -309,7 +309,7 @@ function createMcpServer(
 			return started
 				? text("Recording started")
 				: failure(
-						"Recording did not start. A screen-share picker or permission prompt may be waiting: take a screenshot.",
+						"Recording did not start. A screen-share picker, error dialog or permission prompt may be waiting: take a screenshot.",
 					);
 		},
 	);

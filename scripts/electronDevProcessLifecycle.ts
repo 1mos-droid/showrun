@@ -1,4 +1,4 @@
-import type { ChildProcess } from "node:child_process";
+import { type ChildProcess, execFileSync } from "node:child_process";
 
 interface DevProcessHost {
 	getProcess: () => ChildProcess | undefined;
@@ -81,4 +81,19 @@ export function createElectronDevLifecycle(
 			return schedule(start, false);
 		},
 	};
+}
+
+/**
+ * Asks Electron to quit. Electron stops its own helper processes; signalling
+ * them first makes it crash ("GPU process isn't usable") instead of quitting.
+ * vite-plugin-electron's treeKillSync did both, and on Linux it listed the
+ * children of Vite itself, killing Vite's esbuild service and breaking every
+ * later rebuild. The lifecycle escalates to SIGKILL if Electron does not exit.
+ */
+export function stopProcessTree(pid: number) {
+	if (process.platform === "win32") {
+		execFileSync("taskkill", ["/pid", String(pid), "/T", "/F"]);
+		return;
+	}
+	process.kill(pid, "SIGTERM");
 }

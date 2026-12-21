@@ -4,11 +4,11 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv, type Plugin } from "vite";
-import { treeKillSync } from "vite-plugin-electron";
 import electron from "vite-plugin-electron/simple";
 import {
 	createElectronDevLifecycle,
 	type ElectronDevQueue,
+	stopProcessTree,
 } from "./scripts/electronDevProcessLifecycle";
 import { getElectronDevArgs, prepareElectronDevRuntime } from "./scripts/electronDevRuntime";
 
@@ -124,7 +124,7 @@ const lifecycle = createElectronDevLifecycle(
 		clearProcess: (child) => {
 			if (electronHost.electronApp === child) electronHost.electronApp = undefined;
 		},
-		stopProcessTree: treeKillSync,
+		stopProcessTree,
 	},
 	electronHost.recordlyElectronDevQueue,
 );
@@ -183,6 +183,11 @@ export default defineConfig(({ mode }) => ({
 											"ffmpeg-static",
 											"uiohook-napi",
 											"sherpa-onnx-node",
+											// Loaded from node_modules: bundling the MCP SDK's CommonJS and
+											// ESM mix breaks Rollup's commonjs plugin on watch rebuilds
+											// ("Cannot read properties of undefined (reading 'resolved')").
+											/^@modelcontextprotocol\/sdk(\/|$)/,
+											/^zod(\/|$)/,
 										],
 										output: {
 											format: "cjs",

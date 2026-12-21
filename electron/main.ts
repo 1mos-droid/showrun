@@ -49,12 +49,13 @@ import { prewarmMonitorHandles } from "./ipc/monitorResolver";
 import { recordingFocus } from "./ipc/recording/focus";
 import { clearRecordingTrashUndo } from "./ipc/recording/library";
 import { setRecordingZoomShortcutActive } from "./ipc/recording/zoomShortcut";
+import { selectLinuxPortalSource } from "./ipc/register/capturePicker";
 import {
 	drainAppProcessDiagnostics,
 	installAppProcessDiagnostics,
 } from "./ipc/register/exportDiagnostics";
 import { resolveDisplayMediaSource } from "./ipc/register/sourceMapping";
-import { beginPortalPicker } from "./ipc/state";
+import { beginPortalPicker, selectedSource } from "./ipc/state";
 import { validateAppLocaleRequest } from "./localeIpc";
 import { ensureMediaServer } from "./mediaServer";
 import { nativeT, setNativeLocale } from "./nativeI18n";
@@ -1526,6 +1527,9 @@ app.whenReady().then(async () => {
 			requestStart: () => {
 				const hud = getHudOverlayWindow();
 				if (!hud || hud.isDestroyed() || hud.webContents.isDestroyed()) return false;
+				// Agent control runs only on Hyprland, where the system picker chooses
+				// the screen; without a source the recorder would block on an alert.
+				if (!selectedSource) selectLinuxPortalSource();
 				hud.webContents.send("start-recording-from-agent");
 				return true;
 			},
