@@ -333,24 +333,44 @@ function createMcpServer(
 	return server;
 }
 
+class BodyError extends Error {
+	constructor(
+		readonly status: number,
+		message: string,
+	) {
+		super(message);
+	}
+}
+
 function readJsonBody(request: http.IncomingMessage): Promise<unknown> {
 	return new Promise((resolve, reject) => {
+		const declared = Number(request.headers["content-length"]);
+		if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+			// Drain without buffering so the client still gets the 413.
+			request.resume();
+			return reject(new BodyError(413, "Request body too large"));
+		}
 		let size = 0;
+		let tooLarge = false;
 		const chunks: Buffer[] = [];
 		request.on("data", (chunk: Buffer) => {
+			if (tooLarge) return;
 			size += chunk.length;
 			if (size > MAX_BODY_BYTES) {
-				reject(new Error("Request body too large"));
-				request.destroy();
+				// Keep reading and drop the rest: destroying the request here
+				// would also destroy the socket before the 413 can be sent.
+				tooLarge = true;
+				chunks.length = 0;
 				return;
 			}
 			chunks.push(chunk);
 		});
 		request.on("end", () => {
+			if (tooLarge) return reject(new BodyError(413, "Request body too large"));
 			try {
 				resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
 			} catch {
-				reject(new Error("Request body is not JSON"));
+				reject(new BodyError(400, "Request body is not JSON"));
 			}
 		});
 		request.on("error", reject);
@@ -395,7 +415,8 @@ export async function startAgentControlServer(options: {
 		try {
 			body = await readJsonBody(request);
 		} catch (error) {
-			return reply(response, 400, error instanceof Error ? error.message : "Bad request");
+			const status = error instanceof BodyError ? error.status : 400;
+			return reply(response, status, error instanceof Error ? error.message : "Bad request");
 		}
 		// Stateless: a fresh server and transport per request.
 		const server = createMcpServer(desktop, options.recording, state, enqueue);
@@ -417,9 +438,20 @@ export async function startAgentControlServer(options: {
 	});
 
 	await new Promise<void>((resolve, reject) => {
-		httpServer.once("error", reject);
+		httpServer.once("error", (error: NodeJS.ErrnoException) => {
+			reject(
+				error.code === "EADDRINUSE"
+					? new Error(
+							`Port ${port} is already in use. Is another copy running? Set RECORDLY_AGENT_CONTROL to a free port from 1024 to 65535.`,
+						)
+					: error,
+			);
+		});
 		httpServer.listen(port, "127.0.0.1", () => {
-			httpServer.off("error", reject);
+			httpServer.removeAllListeners("error");
+			httpServer.on("error", (error) =>
+				console.error("[agent-control] Server error:", error),
+			);
 			resolve();
 		});
 	});

@@ -210,6 +210,28 @@ describe("agent control server", () => {
 		).json();
 		expect(started.result.content[0].text).toBe("Recording started");
 	});
+
+	it("answers an oversized body with 413 instead of dropping the connection", async () => {
+		const { token } = await start();
+		const response = await call(token, {
+			jsonrpc: "2.0",
+			id: 4,
+			method: "tools/call",
+			params: { name: "type_text", arguments: { text: "a".repeat(2 * 1024 * 1024) } },
+		});
+		expect(response.status).toBe(413);
+		expect((await response.json()).error.message).toBe("Request body too large");
+	});
+
+	it("explains a port that is already taken", async () => {
+		const blocker = net.createServer();
+		await new Promise<void>((resolve) => blocker.listen(port, "127.0.0.1", resolve));
+		try {
+			await expect(start()).rejects.toThrow(`Port ${port} is already in use`);
+		} finally {
+			await new Promise((resolve) => blocker.close(resolve));
+		}
+	});
 });
 
 describe("loadOrCreateToken", () => {

@@ -6,6 +6,7 @@ import {
 	imageToGlobal,
 	MAX_SCREENSHOT_EDGE,
 	parseHyprlandMonitors,
+	typeTextTimeoutMs,
 	ydotoolButton,
 } from "./hyprlandDesktop";
 
@@ -108,6 +109,19 @@ describe("chordToWtypeArgs", () => {
 		expect(() => chordToWtypeArgs("hyper+a")).toThrow(/modifier/);
 		expect(() => chordToWtypeArgs("ctrl+no such")).toThrow(/key/);
 		expect(() => chordToWtypeArgs("")).toThrow();
+	});
+});
+
+describe("typeTextTimeoutMs", () => {
+	it("leaves time for every keystroke of long text", () => {
+		const text = "x".repeat(10_000);
+		// wtype waits 12 ms between keys; the old fixed 5 s limit cut text off near 400 characters.
+		expect(typeTextTimeoutMs(text)).toBeGreaterThan(10_000 * 12);
+		expect(typeTextTimeoutMs("hi")).toBeGreaterThanOrEqual(5000);
+	});
+
+	it("counts characters, not UTF-16 units", () => {
+		expect(typeTextTimeoutMs("😀😀")).toBe(typeTextTimeoutMs("ab"));
 	});
 });
 
