@@ -105,7 +105,7 @@ describe("agent control server", () => {
 		stop = await startAgentControlServer({
 			configPath,
 			env: {
-				RECORDLY_AGENT_CONTROL: String(port),
+				SHOWRUN_AGENT_CONTROL: String(port),
 				HYPRLAND_INSTANCE_SIGNATURE: "test",
 				XDG_RUNTIME_DIR: dir,
 			},

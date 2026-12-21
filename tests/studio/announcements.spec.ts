@@ -13,7 +13,7 @@ async function open(page: import("@playwright/test").Page) {
 		frame.getByRole("dialog", { name: "Projects dashboard", exact: true }),
 	).toBeVisible();
 	await expect(
-		frame.getByRole("heading", { name: "A faster Recordly is here", exact: true }),
+		frame.getByRole("heading", { name: "A faster Showrun is here", exact: true }),
 	).toBeVisible();
 	return { frame, errors };
 }
@@ -43,11 +43,11 @@ test("header banner automatically previews real editor and notification uses Her
 	const { frame, errors } = await open(page);
 	await page.getByLabel("Placement", { exact: true }).selectOption("banner");
 	await expect(page.getByLabel("View", { exact: true })).toHaveValue("editor");
-	await expect(frame.getByText("A faster Recordly is here", { exact: true })).toBeVisible();
+	await expect(frame.getByText("A faster Showrun is here", { exact: true })).toBeVisible();
 	await expect(frame.getByRole("button", { name: "Publish", exact: true })).toBeVisible();
 	await page.screenshot({ path: "/tmp/recordly-studio-banner.png" });
 	await page.getByLabel("Placement", { exact: true }).selectOption("notification");
-	await expect(frame.getByText("A faster Recordly is here", { exact: true })).toBeVisible();
+	await expect(frame.getByText("A faster Showrun is here", { exact: true })).toBeVisible();
 	expect(errors).toEqual([]);
 });
 test("image uploads render in dashboard and export a public path, not temporary URL", async ({
@@ -58,8 +58,8 @@ test("image uploads render in dashboard and export a public path, not temporary 
 	await page.getByLabel("Placement", { exact: true }).selectOption("dashboard-banner");
 	await page
 		.getByLabel("Choose local media (up to 50 MB)", { exact: true })
-		.setInputFiles("public/app-icons/recordly-128.png");
-	const image = frame.getByRole("img", { name: "recordly-128.png", exact: true });
+		.setInputFiles("public/app-icons/showrun-128.png");
+	const image = frame.getByRole("img", { name: "showrun-128.png", exact: true });
 	await expect(image).toBeVisible();
 	await expect
 		.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth))
@@ -70,7 +70,7 @@ test("image uploads render in dashboard and export a public path, not temporary 
 	expect(response.status()).toBe(206);
 	expect((await response.body()).length).toBe(16);
 	const output = JSON.parse(await page.locator("pre code").innerText());
-	expect(output.banners[0].src).toBe("/recordly-128.png");
+	expect(output.banners[0].src).toBe("/showrun-128.png");
 	expect(errors).toEqual([]);
 });
 test("full-size window receives draft and live changes", async ({ page }) => {
@@ -78,7 +78,7 @@ test("full-size window receives draft and live changes", async ({ page }) => {
 	const popupPromise = page.waitForEvent("popup");
 	await page.getByRole("button", { name: "Open full size" }).click();
 	const popup = await popupPromise;
-	await expect(popup.getByRole("heading", { name: "A faster Recordly is here" })).toBeVisible();
+	await expect(popup.getByRole("heading", { name: "A faster Showrun is here" })).toBeVisible();
 	await page.getByLabel("Title", { exact: true }).fill("Full-size live edit");
 	await expect(popup.getByRole("heading", { name: "Full-size live edit" })).toBeVisible();
 	await popup.close();

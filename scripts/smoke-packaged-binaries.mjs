@@ -7,8 +7,8 @@ import { verifyPackagedDistributionNotices } from "./verify-distribution-notices
 const projectRoot = process.cwd();
 const releaseRoot = path.resolve(projectRoot, process.env.RECORDLY_RELEASE_DIR || "release");
 const packageJson = JSON.parse(readFileSync(path.join(projectRoot, "package.json"), "utf8"));
-const productName = packageJson.productName ?? packageJson.name ?? "Recordly";
-const packageName = packageJson.name ?? "recordly";
+const productName = packageJson.productName ?? packageJson.name ?? "Showrun";
+const packageName = packageJson.name ?? "showrun";
 
 function relativePath(filePath) {
 	return path.relative(projectRoot, filePath).replaceAll("\\", "/");
@@ -113,7 +113,7 @@ function assertPackagedAppExecutable(unpackedRoot) {
 			? [
 					path.join(appDir, `${productName}.exe`),
 					path.join(appDir, `${packageName}.exe`),
-					path.join(appDir, "Recordly.exe"),
+					path.join(appDir, "Showrun.exe"),
 				]
 			: [
 					path.join(appDir, packageName),

@@ -21,7 +21,7 @@ vi.mock("electron", () => ({
 			mocks.handlers.set(name, handler),
 	},
 	app: {
-		getName: () => "Recordly",
+		getName: () => "Showrun",
 		focus: vi.fn(),
 	},
 	BrowserWindow: { getAllWindows: () => [] },

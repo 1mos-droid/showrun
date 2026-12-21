@@ -194,7 +194,7 @@ export async function getDesktopSources(
 	const ownWindowNames = new Set(
 		[
 			app.getName(),
-			"Recordly",
+			"Showrun",
 			...BrowserWindow.getAllWindows().flatMap((win) => {
 				const title = win.getTitle().trim();
 				return title ? [title] : [];
@@ -274,7 +274,7 @@ export async function getDesktopSources(
 					return false;
 				}
 
-				if (ALLOW_RECORDLY_WINDOW_CAPTURE && normalizedName.includes("recordly")) {
+				if (ALLOW_RECORDLY_WINDOW_CAPTURE && normalizedName.includes("showrun")) {
 					return true;
 				}
 
@@ -330,7 +330,7 @@ export async function getDesktopSources(
 
 				if (
 					ALLOW_RECORDLY_WINDOW_CAPTURE &&
-					(normalizedAppName === "recordly" || normalizedWindowName?.includes("recordly"))
+					(normalizedAppName === "showrun" || normalizedWindowName?.includes("showrun"))
 				) {
 					return true;
 				}
@@ -389,7 +389,7 @@ export async function getDesktopSources(
 					return true;
 				}
 
-				if (ALLOW_RECORDLY_WINDOW_CAPTURE && normalizedName.includes("recordly")) {
+				if (ALLOW_RECORDLY_WINDOW_CAPTURE && normalizedName.includes("showrun")) {
 					return true;
 				}
 

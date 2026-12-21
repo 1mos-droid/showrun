@@ -27,7 +27,7 @@ export function releaseCloudConfigErrors(env) {
 	const endpoint = httpsUrl("VITE_CLOUD_SHARE_ENDPOINT");
 	if (endpoint && endpoint.href !== "https://videos.recordly.dev/api/upload") {
 		errors.push(
-			"VITE_CLOUD_SHARE_ENDPOINT must target the production Recordly upload service.",
+			"VITE_CLOUD_SHARE_ENDPOINT must target the production Showrun upload service.",
 		);
 	}
 	const auth = httpsUrl("VITE_SUPABASE_URL");

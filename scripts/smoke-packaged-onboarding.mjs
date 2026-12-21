@@ -8,7 +8,7 @@ import { chromium, expect } from "@playwright/test";
 const executablePath = process.argv[2];
 if (!executablePath) {
 	throw new Error(
-		"Usage: npm run smoke:packaged-onboarding -- <path-to-packaged-Recordly-executable>",
+		"Usage: npm run smoke:packaged-onboarding -- <path-to-packaged-Showrun-executable>",
 	);
 }
 
@@ -45,7 +45,7 @@ async function checkStartup(label, freshInstall, returning = false) {
 			.poll(
 				async () => {
 					if (app.exitCode !== null || app.signalCode !== null)
-						throw new Error("Recordly exited before its renderer became available");
+						throw new Error("Showrun exited before its renderer became available");
 					const contents = await readFile(debugPortPath, "utf8").catch((error) => {
 						if (error.code !== "ENOENT") throw error;
 						return "";
@@ -114,7 +114,7 @@ async function checkStartup(label, freshInstall, returning = false) {
 			const query = new URL(onboarding.url()).searchParams;
 			expect(query.get("startup"), label).toBe("1");
 			expect(query.get("welcomeSoundtrack"), label).toBe(expectIntro ? "intro" : null);
-			const welcome = onboarding.getByRole("dialog", { name: "Welcome to Recordly" });
+			const welcome = onboarding.getByRole("dialog", { name: "Welcome to Showrun" });
 			await expect(welcome).toBeVisible({ timeout: 30_000 });
 			await expect(welcome.getByRole("button", { name: "Continue as guest" })).toBeEnabled();
 			const navigation = welcome.getByRole("navigation");

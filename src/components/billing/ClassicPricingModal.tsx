@@ -80,16 +80,13 @@ export function ClassicPricingModal({ onSignIn }: { onSignIn: () => void }) {
 	const showSubscriptionPricing = !plus && !manageSubscription;
 	const heading = useUpgradeHeading(
 		showSubscriptionPricing ? pricingReason : null,
-		t("heading", "Unlock the full power of Recordly"),
+		t("heading", "Unlock the full power of Showrun"),
 	);
 	return (
 		<Modal isOpen={pricingOpen} onOpenChange={setPricingOpen}>
 			<Modal.Backdrop variant="blur">
 				<Modal.Container size="lg" scroll="inside">
-					<Modal.Dialog
-						aria-label="Recordly Plus"
-						className="pricing-modal upgrade-modal"
-					>
+					<Modal.Dialog aria-label="Showrun Plus" className="pricing-modal upgrade-modal">
 						<Modal.CloseTrigger
 							className="pricing-close"
 							aria-label={appT("common.actions.close", "Close")}

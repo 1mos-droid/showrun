@@ -22,7 +22,7 @@ function safeParse<T>(parse: () => T): T {
 		return parse();
 	} catch {
 		throw new BillingFailure(
-			"Recordly could not read the billing response. Refresh your plan or update Recordly.",
+			"Showrun could not read the billing response. Refresh your plan or update Showrun.",
 		);
 	}
 }

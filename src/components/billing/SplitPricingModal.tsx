@@ -19,9 +19,9 @@ import { useUpgradeHeading } from "./upgradePrompts";
 const PAYMENT_FAILED_STATUSES = new Set(["incomplete", "past_due", "unpaid"]);
 // Display-only fallback for official catalogs predating the Desktop offer.
 const DESKTOP_PREVIEW_USD_CENTS = 6900;
-const upgradeIconUrl = `${import.meta.env.BASE_URL}app-icons/recordlymac-512.png`;
+const upgradeIconUrl = `${import.meta.env.BASE_URL}app-icons/showrunmac-512.png`;
 
-/** Plus upgrade using Recordly styling and the verified billing catalog. */
+/** Plus upgrade using Showrun styling and the verified billing catalog. */
 export function SplitPricingModal({ onSignIn }: { onSignIn: () => void }) {
 	const t = useScopedT("billing");
 	const { locale } = useI18n();
@@ -181,7 +181,7 @@ export function SplitPricingModal({ onSignIn }: { onSignIn: () => void }) {
 		benefits.unshift({
 			reason: "commercial",
 			icon: Briefcase,
-			label: t("outcomeLicenseTitle", "Use Recordly for commercial projects"),
+			label: t("outcomeLicenseTitle", "Use Showrun for commercial projects"),
 		});
 	}
 	const leadIndex = benefits.findIndex((benefit) => benefit.reason === pricingReason);

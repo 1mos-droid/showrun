@@ -85,11 +85,11 @@ test("storage locations stay in their info tooltips", async ({ page }) => {
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.getRecordingsDirectory = async () => ({
 			success: true,
-			path: "/Users/creator/Documents/Recordly/Recordings",
+			path: "/Users/creator/Documents/Showrun/Recordings",
 		});
 		window.electronAPI.getProjectsDirectory = async () => ({
 			success: true,
-			path: "/Users/creator/Documents/Recordly/Projects",
+			path: "/Users/creator/Documents/Showrun/Projects",
 		});
 	});
 	await page.goto("/?windowType=editor");
@@ -99,8 +99,8 @@ test("storage locations stay in their info tooltips", async ({ page }) => {
 		has: page.getByText("Recordings folder", { exact: true }),
 	});
 	for (const [label, path] of [
-		["Recordings folder", "/Users/creator/Documents/Recordly/Recordings"],
-		["Projects folder", "/Users/creator/Documents/Recordly/Projects"],
+		["Recordings folder", "/Users/creator/Documents/Showrun/Recordings"],
+		["Projects folder", "/Users/creator/Documents/Showrun/Projects"],
 	]) {
 		const row = storage.locator(".settings-item").filter({
 			has: page.getByText(label, { exact: true }),

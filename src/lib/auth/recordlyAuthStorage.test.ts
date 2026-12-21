@@ -173,7 +173,7 @@ it("propagates a failed encrypted session read even when the OS reports an avail
 	vi.stubEnv("VITE_OAUTH_FLOW_ID_REDIRECTS", "true");
 	const native = bridge();
 	const locked = new Error(
-		"Could not unlock saved authentication. Restart Recordly and try again.",
+		"Could not unlock saved authentication. Restart Showrun and try again.",
 	);
 	native.authStorageGetItem.mockRejectedValue(locked);
 	const auth = await storage(native);

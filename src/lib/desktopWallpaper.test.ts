@@ -90,7 +90,7 @@ describe("desktop wallpaper", () => {
 	});
 
 	it("shares a single snapshot request and places it before bundled wallpapers", async () => {
-		const path = `/Users/example/Recordly/desktop-wallpapers/${"a".repeat(64)}.png`;
+		const path = `/Users/example/Showrun/desktop-wallpapers/${"a".repeat(64)}.png`;
 		const getDesktopWallpaper = vi.fn(async () => ({ success: true, path }));
 		vi.stubGlobal("window", { electronAPI: { getDesktopWallpaper } });
 		const [selected, available] = await Promise.all([
@@ -127,7 +127,7 @@ describe("desktop wallpaper", () => {
 			DESKTOP_WALLPAPER,
 		);
 		expect(
-			desktopWallpaperPreference(`C:\\Recordly\\desktop-wallpapers\\${"c".repeat(64)}.png`),
+			desktopWallpaperPreference(`C:\\Showrun\\desktop-wallpapers\\${"c".repeat(64)}.png`),
 		).toBe(DESKTOP_WALLPAPER);
 		expect(desktopWallpaperPreference(`/data/desktop-wallpapers/${"d".repeat(64)}.jpg`)).toBe(
 			DESKTOP_WALLPAPER,

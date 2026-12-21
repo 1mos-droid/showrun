@@ -69,7 +69,7 @@ async function openUpgrade(page: Page, yearly = false, official = false, sales =
 	await page.goto("/tests/ui/billing-usage.html");
 	await page.getByRole("button", { name: "Open test pricing", exact: true }).click();
 	const dialog = page.getByRole("dialog", {
-		name: official ? "Upgrade Recordly" : "Recordly Plus",
+		name: official ? "Upgrade Showrun" : "Showrun Plus",
 		exact: true,
 	});
 	await expect(page.getByTestId("verified-plan")).toHaveText("free");
@@ -139,7 +139,7 @@ for (const viewport of [
 			"color",
 			await period.evaluate((el) => getComputedStyle(el).color),
 		);
-		await expect(dialog.getByText("Early bird price ends with Recordly 2.0")).toHaveCount(0);
+		await expect(dialog.getByText("Early bird price ends with Showrun 2.0")).toHaveCount(0);
 		const trust = dialog.getByText("Cancel anytime · Secure checkout by Stripe", {
 			exact: true,
 		});

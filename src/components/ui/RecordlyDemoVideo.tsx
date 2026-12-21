@@ -81,12 +81,12 @@ export function RecordlyDemoVideo({
 			<span className="recordly-banner-stage">
 				<span className="recordly-banner-still">
 					<img
-						src={`${import.meta.env.BASE_URL}auth/recordly-banner-light.png`}
+						src={`${import.meta.env.BASE_URL}auth/showrun-banner-light.png`}
 						className="recordly-banner-light"
 						alt=""
 					/>
 					<img
-						src={`${import.meta.env.BASE_URL}auth/recordly-banner-dark.png`}
+						src={`${import.meta.env.BASE_URL}auth/showrun-banner-dark.png`}
 						className="recordly-banner-dark"
 						alt=""
 					/>

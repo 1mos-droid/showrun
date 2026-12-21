@@ -18,7 +18,7 @@ export function UpgradeDialog({
 }) {
 	const { t: appT } = useI18n();
 	const t = useScopedT("billing");
-	const title = comparison ? t("upgradeRecordly", "Upgrade Recordly") : "Recordly Plus";
+	const title = comparison ? t("upgradeRecordly", "Upgrade Showrun") : "Showrun Plus";
 	return (
 		<Modal isOpen={isOpen} onOpenChange={onOpenChange}>
 			<Modal.Backdrop variant="opaque">

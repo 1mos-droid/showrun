@@ -311,14 +311,14 @@ const authCallbacks = createAuthCallbackController({
 	loopbackReturn: process.platform !== "darwin",
 	focusApp: () => bringAppForward(),
 });
-// Lets a browser link (e.g. "Open in Recordly") that launched a new process on
+// Lets a browser link (e.g. "Open in Showrun") that launched a new process on
 // Windows/Linux bring the running instance forward instead of a new window.
 const appLinks = createAppLinkRelay({
 	directory: path.join(app.getPath("userData"), "app-links"),
 	protocol: authCallbacks.protocol,
 });
 
-/** Bring Recordly forward after a sign-in return or an "Open in Recordly" link. */
+/** Bring Showrun forward after a sign-in return or an "Open in Showrun" link. */
 function bringAppForward() {
 	if (isAppQuitting) return;
 	focusOrCreateMainWindow();
@@ -342,7 +342,7 @@ async function forwardActivationLink(): Promise<boolean> {
 	// server environment, so look for the running development app explicitly.
 	if (!app.isPackaged && findActivationLink(process.argv, "recordly-dev"))
 		return createAppLinkRelay({
-			directory: path.join(app.getPath("appData"), "Recordly-dev", "app-links"),
+			directory: path.join(app.getPath("appData"), "Showrun-dev", "app-links"),
 			protocol: "recordly-dev",
 		}).forward();
 	// Repeated clicks on the shortcut bring the running app forward instead of
@@ -402,7 +402,7 @@ function closeEditorWindowToHud(window: BrowserWindow | null) {
 
 	// The HUD renderer normally remains hidden while the editor is open so
 	// recording finalization can continue. Restore that HUD before destroying
-	// the editor, keeping Recordly in its ready-to-record state on the taskbar.
+	// the editor, keeping Showrun in its ready-to-record state on the taskbar.
 	window.hide();
 	if (mainWindow === window) {
 		mainWindow = null;
@@ -446,7 +446,7 @@ let defaultTrayIcon: ReturnType<typeof getTrayIcon> | null = null;
 let recordingTrayIcon: ReturnType<typeof getTrayIcon> | null = null;
 
 function getPlatformAppIconFilename(size: 32 | 128 | 512) {
-	const baseName = process.platform === "darwin" ? "recordlymac" : "recordly";
+	const baseName = process.platform === "darwin" ? "showrunmac" : "showrun";
 	return `app-icons/${baseName}-${size}.png`;
 }
 
@@ -1114,7 +1114,7 @@ function updateTrayMenu(recording: boolean = false) {
 	const trayIcon = recording ? getRecordingTrayIcon() : getDefaultTrayIcon();
 	const trayToolTip = recording
 		? nativeT("stopTooltip", { source: selectedSourceName })
-		: "Recordly";
+		: "Showrun";
 	const menuTemplate = recording
 		? [
 				{
@@ -1388,7 +1388,7 @@ app.whenReady().then(async () => {
 	if (process.platform === "win32" && !process.windowsStore) {
 		// Dev gets its own taskbar identity; sharing the installed app's ID makes
 		// Windows show the installed shortcut's icon for dev windows.
-		app.setAppUserModelId(IS_DEV ? "dev.recordly.app.dev" : "dev.recordly.app");
+		app.setAppUserModelId(IS_DEV ? "dev.showrun.app.dev" : "dev.showrun.app");
 	}
 
 	session.defaultSession.setPermissionCheckHandler(
@@ -1430,7 +1430,7 @@ app.whenReady().then(async () => {
 		},
 	);
 
-	// Recordly does not use WebHID, Web Serial, or WebUSB. Do not grant devices by default.
+	// Showrun does not use WebHID, Web Serial, or WebUSB. Do not grant devices by default.
 	session.defaultSession.setDevicePermissionHandler(() => false);
 
 	// macOS prompts for camera and microphone access at the point of use. Asking
@@ -1567,7 +1567,7 @@ app.whenReady().then(async () => {
 		}, 750);
 	}
 
-	// Resolve getDisplayMedia to the source chosen in Recordly or the Linux portal.
+	// Resolve getDisplayMedia to the source chosen in Showrun or the Linux portal.
 	//
 	// IMPORTANT: The callback must receive a plain { id, name } Video object.
 	// Passing the full DesktopCapturerSource (with thumbnail, appIcon, etc.)

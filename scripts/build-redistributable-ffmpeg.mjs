@@ -94,7 +94,7 @@ export async function buildMacFfmpeg({ root, arch, destination }) {
 		os.homedir(),
 		"Library",
 		"Caches",
-		"Recordly",
+		"Showrun",
 		"ffmpeg-source",
 		MAC_BUILD_ID,
 	);
@@ -289,7 +289,7 @@ export async function buildMacFfmpeg({ root, arch, destination }) {
 	);
 	await fs.writeFile(
 		`${destination}.README`,
-		`Recordly FFmpeg 8.1.2 (${arch})\n${MAC_BUILD_ID}\nGPL version 3 or later; NO WARRANTY.\nBuilt with x264; no nonfree components.\nComplete corresponding sources and build instructions: ${path.basename(destination)}.sources/\nDistributors must publish that complete source directory alongside downloads.\n`,
+		`Showrun FFmpeg 8.1.2 (${arch})\n${MAC_BUILD_ID}\nGPL version 3 or later; NO WARRANTY.\nBuilt with x264; no nonfree components.\nComplete corresponding sources and build instructions: ${path.basename(destination)}.sources/\nDistributors must publish that complete source directory alongside downloads.\n`,
 	);
 	// This destination belongs to this builder; preserve other cached builds.
 	await fs.rm(`${destination}.sources`, { recursive: true, force: true });

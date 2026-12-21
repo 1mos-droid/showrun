@@ -1,13 +1,13 @@
 {
 	"fill": {
-		"solid": "srgb:0.01569,0.52157,0.96863,1.00000"
+		"solid": "srgb:0.94118,0.33333,0.35294,1.00000"
 	},
 	"groups": [
 		{
 			"layers": [
 				{
-					"image-name": "RecordlyMark.svg",
-					"name": "Recordly mark"
+					"image-name": "ShowrunMark.svg",
+					"name": "Showrun mark"
 				}
 			],
 			"shadow": {

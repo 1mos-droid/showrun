@@ -337,7 +337,7 @@ export default function CloudLibrary({ authConfig, commentAccount }: Props = {})
 									<Modal.Header className="items-center gap-3 text-center">
 										<div className="flex items-center gap-3">
 											<img
-												src="/auth/recordly-128.png"
+												src="/auth/showrun-128.png"
 												alt=""
 												className="size-12 rounded-xl"
 											/>

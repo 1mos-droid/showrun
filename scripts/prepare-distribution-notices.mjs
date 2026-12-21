@@ -206,7 +206,7 @@ export async function prepareDistributionNotices({
 	releaseProfile = process.env.RECORDLY_RELEASE_PROFILE || "agpl",
 }) {
 	if (releaseProfile !== "agpl" && releaseProfile !== "official")
-		throw new Error(`Unknown Recordly release profile: ${releaseProfile}`);
+		throw new Error(`Unknown Showrun release profile: ${releaseProfile}`);
 	const licenseSource = path.join(
 		projectDir,
 		releaseProfile === "official" ? "build/recordly-official-license.txt" : "LICENSE.md",
@@ -327,8 +327,8 @@ export async function prepareDistributionNotices({
 	}
 	const sourceNotice =
 		releaseProfile === "official"
-			? `Recordly ${metadata.version} official binary\nSource repository: https://github.com/webadderallorg/Recordly\nRecorded checkout revision: ${revision}\nSee THIRD_PARTY_NOTICES.md and the component notices and source materials in this directory. Third-party components remain available under their respective licenses.\n`
-			: `Recordly ${metadata.version}\nSource repository: https://github.com/webadderallorg/Recordly\nRecorded checkout revision: ${revision}\nCheckout includes uncommitted changes: ${dirty}\n\nThe recorded revision identifies the checkout base; when changes are present it is not the complete source for this binary. Distributors must provide the corresponding source for the actual build alongside the release. Previous release source: https://github.com/webadderallorg/Recordly/releases\n\nCursor source and its original licenses/provenance are included under assets/cursors. Third-party licenses remain applicable to their respective components, independently of any Recordly commercial terms. Caption model weights are downloaded separately; see THIRD_PARTY_NOTICES.md for model attribution and license links.\n`;
+			? `Showrun ${metadata.version} official binary\nSource repository: https://github.com/1mos-droid/showrun\nRecorded checkout revision: ${revision}\nSee THIRD_PARTY_NOTICES.md and the component notices and source materials in this directory. Third-party components remain available under their respective licenses.\n`
+			: `Showrun ${metadata.version}\nSource repository: https://github.com/1mos-droid/showrun\nRecorded checkout revision: ${revision}\nCheckout includes uncommitted changes: ${dirty}\n\nThe recorded revision identifies the checkout base; when changes are present it is not the complete source for this binary. Distributors must provide the corresponding source for the actual build alongside the release. Previous release source: https://github.com/1mos-droid/showrun/releases\n\nCursor source and its original licenses/provenance are included under assets/cursors. Third-party licenses remain applicable to their respective components, independently of any Showrun commercial terms. Caption model weights are downloaded separately; see THIRD_PARTY_NOTICES.md for model attribution and license links.\n`;
 
 	await writeFile(path.join(outputDir, "SOURCE_CODE.txt"), sourceNotice);
 	const manifest = {

@@ -59,11 +59,11 @@ export async function startMacCapture(
 			!ALLOW_RECORDLY_WINDOW_CAPTURE &&
 			source?.id?.startsWith("window:") &&
 			appName &&
-			(appName === ownAppName || appName === "recordly")
+			(appName === ownAppName || appName === "showrun")
 		) {
 			return {
 				success: false,
-				message: "Cannot record Recordly windows. Please select another app window.",
+				message: "Cannot record Showrun windows. Please select another app window.",
 			};
 		}
 

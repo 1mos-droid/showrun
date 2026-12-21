@@ -83,7 +83,7 @@ function readOsRelease() {
 /**
  * Builds the message shown when the helper cannot be built. It names what is
  * missing, gives the install command for the host distribution (or every known
- * one when the distribution is unrecognised), and says what Recordly loses
+ * one when the distribution is unrecognised), and says what Showrun loses
  * without the helper, since the fallback is otherwise easy to miss in a long
  * npm install log.
  */
