@@ -1,0 +1,336 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import {
+	getHyprlandSocketPath,
+	parseHyprlandCursorPos,
+	queryHyprland,
+	type ScreenPoint,
+} from "../ipc/cursor/linuxWaylandPointer";
+
+// Desktop control for agents on Hyprland. Hyprland's socket moves the cursor
+// in global logical coordinates, ydotoold's uinput device presses buttons and
+// the wheel, wtype's virtual keyboard types, and grim takes screenshots.
+// ydotoold's device is a kernel mouse, so the Wayland pointer capture records
+// agent clicks exactly like physical ones.
+
+const run = promisify(execFile);
+const COMMAND_TIMEOUT_MS = 5000;
+/** Long screenshot edge in pixels; larger images cost agents tokens without adding detail. */
+export const MAX_SCREENSHOT_EDGE = 1568;
+const GLIDE_FRAME_MS = 16;
+
+export type MouseButton = "left" | "right" | "middle";
+
+export type Monitor = {
+	name: string;
+	focused: boolean;
+	/** Global logical position and size, as Hyprland lays out the desktop. */
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+	/** Screenshot pixels per logical pixel. */
+	imageScale: number;
+};
+
+type HyprlandMonitor = {
+	name?: unknown;
+	focused?: unknown;
+	x?: unknown;
+	y?: unknown;
+	width?: unknown;
+	height?: unknown;
+	scale?: unknown;
+	transform?: unknown;
+};
+
+const finite = (value: unknown): value is number =>
+	typeof value === "number" && Number.isFinite(value);
+
+export function parseHyprlandMonitors(response: string): Monitor[] {
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(response);
+	} catch {
+		return [];
+	}
+	if (!Array.isArray(parsed)) return [];
+	const monitors: Monitor[] = [];
+	for (const raw of parsed as HyprlandMonitor[]) {
+		const { name, x, y, width, height, scale } = raw;
+		if (typeof name !== "string" || ![x, y, width, height, scale].every(finite)) continue;
+		if ((scale as number) <= 0) continue;
+		// Odd transforms rotate the output by 90 or 270 degrees.
+		const rotated = finite(raw.transform) && raw.transform % 2 === 1;
+		const logicalWidth = (rotated ? (height as number) : (width as number)) / (scale as number);
+		const logicalHeight =
+			(rotated ? (width as number) : (height as number)) / (scale as number);
+		monitors.push({
+			name,
+			focused: raw.focused === true,
+			x: x as number,
+			y: y as number,
+			width: logicalWidth,
+			height: logicalHeight,
+			imageScale: Math.min(1, MAX_SCREENSHOT_EDGE / Math.max(logicalWidth, logicalHeight)),
+		});
+	}
+	return monitors;
+}
+
+/** Converts a point in a monitor's screenshot to global logical coordinates. */
+export function imageToGlobal(monitor: Monitor, point: ScreenPoint): ScreenPoint {
+	return {
+		x: Math.round(monitor.x + point.x / monitor.imageScale),
+		y: Math.round(monitor.y + point.y / monitor.imageScale),
+	};
+}
+
+export function globalToImage(monitor: Monitor, point: ScreenPoint): ScreenPoint {
+	return {
+		x: Math.round((point.x - monitor.x) * monitor.imageScale),
+		y: Math.round((point.y - monitor.y) * monitor.imageScale),
+	};
+}
+
+/** Eased intermediate cursor positions, so recordings show a glide instead of a jump. */
+export function glidePath(from: ScreenPoint, to: ScreenPoint): ScreenPoint[] {
+	const distance = Math.hypot(to.x - from.x, to.y - from.y);
+	const durationMs = Math.min(600, Math.max(150, distance * 0.6));
+	const steps = Math.max(1, Math.round(durationMs / GLIDE_FRAME_MS));
+	const path: ScreenPoint[] = [];
+	for (let step = 1; step <= steps; step++) {
+		const t = step / steps;
+		const eased = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+		path.push({
+			x: Math.round(from.x + (to.x - from.x) * eased),
+			y: Math.round(from.y + (to.y - from.y) * eased),
+		});
+	}
+	return path;
+}
+
+const MODIFIERS: Record<string, string> = {
+	ctrl: "ctrl",
+	control: "ctrl",
+	shift: "shift",
+	alt: "alt",
+	option: "alt",
+	altgr: "altgr",
+	super: "logo",
+	meta: "logo",
+	cmd: "logo",
+	command: "logo",
+	win: "logo",
+	logo: "logo",
+};
+
+const KEY_ALIASES: Record<string, string> = {
+	enter: "Return",
+	return: "Return",
+	esc: "Escape",
+	escape: "Escape",
+	tab: "Tab",
+	backspace: "BackSpace",
+	delete: "Delete",
+	del: "Delete",
+	insert: "Insert",
+	space: "space",
+	up: "Up",
+	down: "Down",
+	left: "Left",
+	right: "Right",
+	home: "Home",
+	end: "End",
+	pageup: "Page_Up",
+	page_up: "Page_Up",
+	pagedown: "Page_Down",
+	page_down: "Page_Down",
+	capslock: "Caps_Lock",
+	print: "Print",
+};
+
+/**
+ * Turns a chord such as "ctrl+shift+t" into wtype arguments. Keys use xkb
+ * keysym names; common names (enter, esc, pageup, f5) are translated.
+ */
+export function chordToWtypeArgs(chord: string): string[] {
+	const parts = chord
+		.split("+")
+		.map((part) => part.trim())
+		.filter(Boolean);
+	if (parts.length === 0) throw new Error("Empty key chord");
+	const key = parts[parts.length - 1];
+	const modifiers = parts.slice(0, -1).map((part) => {
+		const modifier = MODIFIERS[part.toLowerCase()];
+		if (!modifier) throw new Error(`Unknown modifier "${part}" in "${chord}"`);
+		return modifier;
+	});
+	const lower = key.toLowerCase();
+	const keysym =
+		KEY_ALIASES[lower] ?? (/^f([1-9]|1[0-9]|2[0-4])$/.test(lower) ? key.toUpperCase() : key);
+	if (!/^[A-Za-z0-9_]+$/.test(keysym) && [...keysym].length !== 1) {
+		throw new Error(`Unknown key "${key}" in "${chord}"`);
+	}
+	return [
+		...modifiers.flatMap((modifier) => ["-M", modifier]),
+		"-k",
+		keysym,
+		...modifiers.reverse().flatMap((modifier) => ["-m", modifier]),
+	];
+}
+
+const BUTTON_CODES: Record<MouseButton, number> = { left: 0x00, right: 0x01, middle: 0x02 };
+const BUTTON_DOWN = 0x40;
+const BUTTON_UP = 0x80;
+
+export function ydotoolButton(button: MouseButton, phase: "click" | "down" | "up"): string {
+	const code =
+		BUTTON_CODES[button] |
+		(phase === "click" ? BUTTON_DOWN | BUTTON_UP : phase === "down" ? BUTTON_DOWN : BUTTON_UP);
+	return `0x${code.toString(16).toUpperCase().padStart(2, "0")}`;
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function tool(command: string, args: string[], input?: { encoding: "buffer" }) {
+	try {
+		return await run(command, args, {
+			timeout: COMMAND_TIMEOUT_MS,
+			maxBuffer: 64 * 1024 * 1024,
+			...(input ?? {}),
+		});
+	} catch (error) {
+		const code = (error as NodeJS.ErrnoException).code;
+		if (code === "ENOENT") throw new Error(`${command} is not installed`);
+		const stderr = String((error as { stderr?: unknown }).stderr ?? "").trim();
+		throw new Error(`${command} failed${stderr ? `: ${stderr}` : ""}`);
+	}
+}
+
+/**
+ * Hyprland's cursor dispatcher in each config syntax: Lua configs (0.57+)
+ * evaluate dispatch arguments as Lua, hyprlang configs take the legacy form.
+ */
+export const CURSOR_MOVE_SYNTAXES = [
+	(point: ScreenPoint) => `hl.dsp.cursor.move({x=${point.x}, y=${point.y}})`,
+	(point: ScreenPoint) => `movecursor ${point.x} ${point.y}`,
+];
+
+export class HyprlandDesktop {
+	private cursorMove: ((point: ScreenPoint) => string) | null = null;
+
+	private constructor(private readonly socketPath: string) {}
+
+	/** Returns null outside a Hyprland session. */
+	static detect(env: NodeJS.ProcessEnv = process.env): HyprlandDesktop | null {
+		const socketPath = getHyprlandSocketPath(env);
+		return socketPath ? new HyprlandDesktop(socketPath) : null;
+	}
+
+	private async request(command: string): Promise<string> {
+		const response = await queryHyprland(this.socketPath, command);
+		if (response === null) throw new Error(`Hyprland did not answer "${command}"`);
+		return response;
+	}
+
+	private async dispatch(command: string) {
+		const response = (await this.request(`dispatch ${command}`)).trim();
+		if (response !== "ok") throw new Error(`Hyprland refused "${command}": ${response}`);
+	}
+
+	async monitors(): Promise<Monitor[]> {
+		const monitors = parseHyprlandMonitors(await this.request("j/monitors"));
+		if (monitors.length === 0) throw new Error("Hyprland reported no monitors");
+		return monitors;
+	}
+
+	/** The named monitor, or the focused one. */
+	async monitor(name?: string): Promise<Monitor> {
+		const monitors = await this.monitors();
+		const found = name
+			? monitors.find((monitor) => monitor.name === name)
+			: (monitors.find((monitor) => monitor.focused) ?? monitors[0]);
+		if (!found) {
+			throw new Error(
+				`No monitor named "${name}". Monitors: ${monitors.map((m) => m.name).join(", ")}`,
+			);
+		}
+		return found;
+	}
+
+	async cursor(): Promise<ScreenPoint> {
+		const point = parseHyprlandCursorPos(await this.request("j/cursorpos"));
+		if (!point) throw new Error("Hyprland did not report the cursor position");
+		return point;
+	}
+
+	async screenshot(monitor: Monitor): Promise<Buffer> {
+		const { stdout } = await tool(
+			"grim",
+			["-o", monitor.name, "-s", String(monitor.imageScale), "-t", "png", "-"],
+			{ encoding: "buffer" },
+		);
+		return stdout as unknown as Buffer;
+	}
+
+	private async moveCursor(point: ScreenPoint) {
+		if (this.cursorMove) return this.dispatch(this.cursorMove(point));
+		let failure: unknown;
+		for (const syntax of CURSOR_MOVE_SYNTAXES) {
+			try {
+				await this.dispatch(syntax(point));
+				this.cursorMove = syntax;
+				return;
+			} catch (error) {
+				failure = error;
+			}
+		}
+		throw failure;
+	}
+
+	async moveTo(target: ScreenPoint) {
+		const from = await this.cursor();
+		for (const point of glidePath(from, target)) {
+			await this.moveCursor(point);
+			await sleep(GLIDE_FRAME_MS);
+		}
+	}
+
+	async click(button: MouseButton, count: number) {
+		await tool("ydotool", [
+			"click",
+			"--repeat",
+			String(count),
+			"--next-delay",
+			"60",
+			ydotoolButton(button, "click"),
+		]);
+	}
+
+	async drag(from: ScreenPoint, to: ScreenPoint) {
+		await this.moveTo(from);
+		await tool("ydotool", ["click", ydotoolButton("left", "down")]);
+		try {
+			await sleep(80);
+			await this.moveTo(to);
+			await sleep(80);
+		} finally {
+			await tool("ydotool", ["click", ydotoolButton("left", "up")]);
+		}
+	}
+
+	/** Positive dy scrolls down, positive dx scrolls right, in wheel notches. */
+	async scroll(dx: number, dy: number) {
+		// REL_WHEEL counts up as positive, so negate for a down-positive API.
+		await tool("ydotool", ["mousemove", "--wheel", "--", String(dx), String(-dy)]);
+	}
+
+	async typeText(text: string) {
+		await tool("wtype", ["-d", "12", "--", text]);
+	}
+
+	async pressKeys(chord: string) {
+		await tool("wtype", chordToWtypeArgs(chord));
+	}
+}

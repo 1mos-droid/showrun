@@ -16,6 +16,7 @@ import {
 	Tray,
 } from "electron";
 import { hasCompletedOnboarding } from "../src/shared/onboarding";
+import { startAgentControlServer } from "./agent/agentControlServer";
 import { activateFromDesktopIcon } from "./appActivation";
 import { createAppLinkRelay, findActivationLink, shouldForwardPlainLaunch } from "./appLinkRelay";
 import { initializeInstanceSession, RECORDINGS_DIR } from "./appPaths";
@@ -1518,6 +1519,19 @@ app.whenReady().then(async () => {
 		authCallbacks.flowStorageHooks,
 	);
 	startupWindowsReady = true;
+	void startAgentControlServer({
+		configPath: path.join(app.getPath("userData"), "agent-control.json"),
+		recording: {
+			isRecording: () => desktopRecordingActive,
+			requestStart: () => {
+				const hud = getHudOverlayWindow();
+				if (!hud || hud.isDestroyed() || hud.webContents.isDestroyed()) return false;
+				hud.webContents.send("start-recording-from-agent");
+				return true;
+			},
+			requestStop: requestStopRecording,
+		},
+	}).catch((error) => console.error("[agent-control] Could not start:", error));
 	if (process.platform !== "darwin") {
 		void appLinks.listen(bringAppForward);
 		app.on("browser-window-focus", () => void appLinks.markFocused());
