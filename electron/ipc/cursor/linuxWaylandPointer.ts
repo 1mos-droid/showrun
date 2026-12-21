@@ -88,7 +88,7 @@ export function parseHyprlandCursorPos(response: string): ScreenPoint | null {
 	}
 }
 
-function queryHyprland(socketPath: string, command: string): Promise<string | null> {
+export function queryHyprland(socketPath: string, command: string): Promise<string | null> {
 	return new Promise((resolve) => {
 		let response = "";
 		const socket = net.createConnection(socketPath);
