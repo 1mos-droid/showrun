@@ -8,7 +8,7 @@ import {
 } from "./instanceSession";
 
 if (process.env["VITE_DEV_SERVER_URL"]) {
-	const devUserDataPath = path.join(app.getPath("appData"), "Recordly-dev");
+	const devUserDataPath = path.join(app.getPath("appData"), "Showrun-dev");
 	mkdirSync(path.join(devUserDataPath, "session"), { recursive: true });
 	app.setPath("userData", devUserDataPath);
 	app.setPath("sessionData", path.join(devUserDataPath, "session"));
@@ -77,5 +77,5 @@ export const USER_DATA_PATH = app.getPath("userData");
 // Keep Store-created videos/projects outside package state, which is removed on
 // uninstall. A user's saved custom recording directory still takes precedence.
 export const RECORDINGS_DIR = process.windowsStore
-	? path.join(app.getPath("videos"), "Recordly")
+	? path.join(app.getPath("videos"), "Showrun")
 	: path.join(USER_DATA_PATH, "recordings");

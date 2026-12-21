@@ -71,7 +71,7 @@ describe("Microsoft Store packaging", () => {
 			expect(manifest).toContain(
 				"<PublisherDisplayName>Test &amp; Publisher</PublisherDisplayName>",
 			);
-			expect(manifest).toContain('Id="Recordly" Executable="app\\Recordly.exe"');
+			expect(manifest).toContain('Id="Showrun" Executable="app\\Showrun.exe"');
 			expect(manifest).toContain('EntryPoint="Windows.FullTrustApplication"');
 			expect(manifest).toContain('<uap:Protocol Name="recordly">');
 			for (const capability of ["runFullTrust", "microphone", "webcam"]) {

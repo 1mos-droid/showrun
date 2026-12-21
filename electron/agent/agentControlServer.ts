@@ -9,7 +9,7 @@ import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
 import { globalToImage, HyprlandDesktop, imageToGlobal, type Monitor } from "./hyprlandDesktop";
 
 // A local MCP server that lets an agent see and drive the desktop and record
-// what it does. It is off unless RECORDLY_AGENT_CONTROL is set, listens only on
+// what it does. It is off unless SHOWRUN_AGENT_CONTROL is set, listens only on
 // loopback, and every request must carry the bearer token from the config file.
 
 export const DEFAULT_AGENT_CONTROL_PORT = 47615;
@@ -32,9 +32,7 @@ export function agentControlPort(value: string | undefined): number | null {
 		return DEFAULT_AGENT_CONTROL_PORT;
 	const port = Number(setting);
 	if (Number.isInteger(port) && port >= 1024 && port <= 65535) return port;
-	throw new Error(
-		`RECORDLY_AGENT_CONTROL must be 1 or a port from 1024 to 65535, not "${value}"`,
-	);
+	throw new Error(`SHOWRUN_AGENT_CONTROL must be 1 or a port from 1024 to 65535, not "${value}"`);
 }
 
 export function isAuthorized(header: string | undefined, token: string): boolean {
@@ -72,7 +70,7 @@ function writeConfig(configPath: string, url: string, token: string) {
 	const config = {
 		url,
 		token,
-		claudeCode: `claude mcp add --transport http recordly-agent ${url} --header "Authorization: Bearer ${token}"`,
+		claudeCode: `claude mcp add --transport http showrun-agent ${url} --header "Authorization: Bearer ${token}"`,
 	};
 	fs.writeFileSync(configPath, `${JSON.stringify(config, null, "\t")}\n`, { mode: 0o600 });
 	fs.chmodSync(configPath, 0o600);
@@ -125,7 +123,7 @@ function createMcpServer(
 	state: { monitor?: string },
 	enqueue: ReturnType<typeof createActionQueue>,
 ) {
-	const server = new McpServer({ name: "recordly-agent", version: "0.1.0" });
+	const server = new McpServer({ name: "showrun-agent", version: "0.1.0" });
 	const monitorFor = (name?: string) => desktop.monitor(name ?? state.monitor);
 	const act = (work: () => Promise<string>) =>
 		enqueue(work).then(text, failure) as Promise<ReturnType<typeof text>>;
@@ -392,7 +390,8 @@ export async function startAgentControlServer(options: {
 	recording: AgentRecordingControl;
 }): Promise<(() => Promise<void>) | null> {
 	const env = options.env ?? process.env;
-	const port = agentControlPort(env.RECORDLY_AGENT_CONTROL);
+	// RECORDLY_AGENT_CONTROL still works for setups made before the rename.
+	const port = agentControlPort(env.SHOWRUN_AGENT_CONTROL ?? env.RECORDLY_AGENT_CONTROL);
 	if (port === null) return null;
 	const desktop = HyprlandDesktop.detect(env);
 	if (!desktop) {
@@ -442,7 +441,7 @@ export async function startAgentControlServer(options: {
 			reject(
 				error.code === "EADDRINUSE"
 					? new Error(
-							`Port ${port} is already in use. Is another copy running? Set RECORDLY_AGENT_CONTROL to a free port from 1024 to 65535.`,
+							`Port ${port} is already in use. Is another copy running? Set SHOWRUN_AGENT_CONTROL to a free port from 1024 to 65535.`,
 						)
 					: error,
 			);

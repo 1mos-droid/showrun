@@ -105,7 +105,7 @@ describe("agent control server", () => {
 		stop = await startAgentControlServer({
 			configPath,
 			env: {
-				RECORDLY_AGENT_CONTROL: String(port),
+				SHOWRUN_AGENT_CONTROL: String(port),
 				HYPRLAND_INSTANCE_SIGNATURE: "test",
 				XDG_RUNTIME_DIR: dir,
 			},
@@ -137,6 +137,23 @@ describe("agent control server", () => {
 				},
 			}),
 		).toBeNull();
+	});
+
+	it("still reads the pre-rename RECORDLY_AGENT_CONTROL setting", async () => {
+		stop = await startAgentControlServer({
+			configPath: path.join(dir, "agent-control.json"),
+			env: {
+				RECORDLY_AGENT_CONTROL: String(port),
+				HYPRLAND_INSTANCE_SIGNATURE: "test",
+				XDG_RUNTIME_DIR: dir,
+			},
+			recording: {
+				isRecording: () => false,
+				requestStart: () => false,
+				requestStop: () => {},
+			},
+		});
+		expect(stop).not.toBeNull();
 	});
 
 	it("rejects requests without the token", async () => {

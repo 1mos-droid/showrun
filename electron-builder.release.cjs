@@ -13,8 +13,8 @@ module.exports = function releaseConfiguration() {
 		publish: [
 			{
 				provider: "github",
-				owner: "webadderallorg",
-				repo: "Recordly",
+				owner: "1mos-droid",
+				repo: "showrun",
 				tagNamePrefix: "v",
 				publishAutoUpdate: true,
 			},

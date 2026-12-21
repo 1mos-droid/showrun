@@ -353,7 +353,7 @@ async function forwardActivationLink(): Promise<boolean> {
 	// server environment, so look for the running development app explicitly.
 	if (!app.isPackaged && findActivationLink(process.argv, "recordly-dev"))
 		return createAppLinkRelay({
-			directory: path.join(app.getPath("appData"), "Recordly-dev", "app-links"),
+			directory: path.join(app.getPath("appData"), "Showrun-dev", "app-links"),
 			protocol: "recordly-dev",
 		}).forward();
 	// Repeated clicks on the shortcut bring the running app forward instead of
@@ -1126,7 +1126,7 @@ function updateTrayMenu(recording: boolean = false) {
 	const trayIcon = recording ? getRecordingTrayIcon() : getDefaultTrayIcon();
 	const trayToolTip = recording
 		? nativeT("stopTooltip", { source: selectedSourceName })
-		: "Recordly";
+		: app.getName();
 	const menuTemplate = recording
 		? [
 				{
@@ -1408,7 +1408,7 @@ app.whenReady().then(async () => {
 	if (process.platform === "win32" && !process.windowsStore) {
 		// Dev gets its own taskbar identity; sharing the installed app's ID makes
 		// Windows show the installed shortcut's icon for dev windows.
-		app.setAppUserModelId(IS_DEV ? "dev.recordly.app.dev" : "dev.recordly.app");
+		app.setAppUserModelId(IS_DEV ? "dev.showrun.app.dev" : "dev.showrun.app");
 	}
 
 	session.defaultSession.setPermissionCheckHandler(

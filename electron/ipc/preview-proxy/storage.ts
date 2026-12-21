@@ -26,7 +26,7 @@ export function previewDirectory(sessionData: string) {
 		app.isPackaged
 			? path.join(process.resourcesPath, "assets")
 			: path.join(app.getAppPath(), "public"),
-		...(process.windowsStore ? [path.join(app.getPath("videos"), "Recordly")] : []),
+		...(process.windowsStore ? [path.join(app.getPath("videos"), "Showrun")] : []),
 	]) {
 		const relative = path.relative(canonical(root), directory);
 		if (
