@@ -178,8 +178,6 @@ describe("desktop distribution notices", () => {
 				"assets/cursors/pixel-glove/LICENSE.GPL",
 			],
 			["src/assets/cursors/pixel-glove/arrow.svg", "assets/cursors/pixel-glove/arrow.svg"],
-			[
-			],
 			["src/assets/fonts/dm-sans/OFL.txt", "assets/fonts/dm-sans/OFL.txt"],
 			["src/assets/fonts/geist/OFL.txt", "assets/fonts/geist/OFL.txt"],
 			["src/assets/fonts/geist-mono/OFL.txt", "assets/fonts/geist-mono/OFL.txt"],
