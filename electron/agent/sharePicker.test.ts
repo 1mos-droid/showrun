@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readShareRecord } from "../ipc/cursor/hyprlandShare";
 import {
 	clearPendingSelection,
 	configurePicker,
@@ -81,6 +82,50 @@ describe("Showrun's share picker", () => {
 		writePendingSelection({ kind: "screen", monitor: "DP-1" }, env);
 		clearPendingSelection(env);
 		expect(runPicker()).toBe("[SELECTION]/screen:ASKED-THE-PERSON");
+	});
+
+	it("notes what the person picked, so the pointer can be followed inside it", () => {
+		const started = Date.now() - 1000;
+		const pick = (line: string, windows = "") => {
+			fs.writeFileSync(
+				path.join(dir, "fallback-bin", "hyprland-share-picker"),
+				`#!/bin/sh\necho 'qt: some log line'\necho '${line}'\n`,
+				{ mode: 0o755 },
+			);
+			return runPicker(windows);
+		};
+		expect(pick("[SELECTION]r/region:DP-1@10,20,640,360")).toBe(
+			"qt: some log line\n[SELECTION]r/region:DP-1@10,20,640,360",
+		);
+		expect(readShareRecord(started, env)).toEqual({
+			kind: "region",
+			monitor: "DP-1",
+			x: 10,
+			y: 20,
+			width: 640,
+			height: 360,
+		});
+		const windows = "41[HC>]kitty[HT>]shell[HE>]5[HA>]42[HC>]firefox[HT>]Docs [HE>]23[HA>]";
+		pick("[SELECTION]/window:42", windows);
+		expect(readShareRecord(started, env)).toEqual({ kind: "window", address: "0x17" });
+	});
+
+	it("notes an agent's choice too, and nothing when the person cancels", () => {
+		const started = Date.now() - 1000;
+		writePendingSelection({ kind: "window", address: "0x17" }, env);
+		runPicker("42[HC>]firefox[HT>]Docs [HE>]23[HA>]");
+		expect(readShareRecord(started, env)).toEqual({ kind: "window", address: "0x17" });
+		fs.rmSync(path.join(dir, "showrun", "last-share-selection"));
+		clearPendingSelection(env);
+		fs.writeFileSync(
+			path.join(dir, "fallback-bin", "hyprland-share-picker"),
+			"#!/bin/sh\nexit 1\n",
+			{
+				mode: 0o755,
+			},
+		);
+		expect(() => runPicker()).toThrow();
+		expect(readShareRecord(started, env)).toBeNull();
 	});
 
 	it("refuses names that could inject another selection", () => {

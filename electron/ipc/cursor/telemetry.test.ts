@@ -42,12 +42,15 @@ import {
 	consumePortalPicker,
 	portalDisplayId,
 	portalMonitorActive,
+	portalShare,
 	reservePortalPicker,
 	setActiveCursorSamples,
 	setCursorCaptureStartTimeMs,
 	setIsCursorCaptureActive,
 	setLinuxCursorScreenPoint,
 	setPendingCursorSamples,
+	setPortalShare,
+	setPortalShareRect,
 	setSelectedSource,
 	setSelectedWindowBounds,
 	setWindowsNativeCaptureActive,
@@ -506,4 +509,77 @@ it("retains cursor visibility edges beyond the ordinary telemetry limit", () => 
 		marker.timeMs,
 	]);
 	expect(samples.slice(-3)).toMatchObject([hide, show, marker]);
+});
+
+it("follows the pointer inside a shared Hyprland window or region, whatever was picked", () => {
+	const platform = process.platform;
+	Object.defineProperty(process, "platform", { value: "linux" });
+	vi.stubEnv("HYPRLAND_INSTANCE_SIGNATURE", "test");
+	vi.stubEnv("XDG_SESSION_TYPE", "wayland");
+	// No Electron display matches: a window share never uses one.
+	vi.mocked(getScreen).mockReturnValue({
+		getCursorScreenPoint: () => ({ x: 0, y: 0 }),
+		getPrimaryDisplay: () => ({ scaleFactor: 1 }),
+		getAllDisplays: () => [],
+	} as unknown as ReturnType<typeof getScreen>);
+	try {
+		setSelectedSource({ id: "screen:linux-portal", name: "Portal" });
+		setPortalShare({ kind: "window", address: "0x5a" });
+		setLinuxCursorScreenPoint({ x: 1500, y: 300, space: "dip", updatedAt: Date.now() });
+		// Until Hyprland reports where the window is, nothing is recorded.
+		expect(getNormalizedCursorPoint()).toBeNull();
+		expect(isWaylandPressInCapture()).toBe(false);
+		// A window on the second monitor, 800 × 600 at x 1366.
+		setPortalShareRect({ x: 1366, y: 100, width: 800, height: 600 });
+		expect(isWaylandPressInCapture()).toBe(true);
+		expect(getNormalizedCursorPoint()).toEqual({ cx: 134 / 800, cy: 200 / 600 });
+		const count = activeCursorSamples.length;
+		sampleCursorPoint();
+		expect(activeCursorSamples).toHaveLength(count + 1);
+		// Pointer outside the window: no sample, and its clicks do not count.
+		setLinuxCursorScreenPoint({ x: 100, y: 300, space: "dip", updatedAt: Date.now() });
+		expect(isWaylandPressInCapture()).toBe(false);
+		expect(getNormalizedCursorPoint()).toBeNull();
+		// The window moved under the pointer, which now counts again.
+		setLinuxCursorScreenPoint({ x: 100, y: 150, space: "dip", updatedAt: Date.now() });
+		setPortalShareRect({ x: 0, y: 0, width: 400, height: 300 });
+		expect(getNormalizedCursorPoint()).toEqual({ cx: 0.25, cy: 0.5 });
+	} finally {
+		vi.unstubAllEnvs();
+		vi.mocked(getScreen).mockReset();
+		Object.defineProperty(process, "platform", { value: platform });
+		setSelectedSource(null);
+		setLinuxCursorScreenPoint(null);
+	}
+});
+
+it("binds a picker share to the recording like a monitor", () => {
+	try {
+		reservePortalPicker(4);
+		beginPortalPicker(4)?.(null, {
+			kind: "region",
+			monitor: "DP-1",
+			x: 10,
+			y: 20,
+			width: 300,
+			height: 200,
+		});
+		consumePortalPicker(4, false, null);
+		expect(portalShare).toEqual({
+			kind: "region",
+			monitor: "DP-1",
+			x: 10,
+			y: 20,
+			width: 300,
+			height: 200,
+		});
+		expect(portalMonitorActive).toBe(false);
+		// A different recorder cannot take it.
+		reservePortalPicker(4);
+		beginPortalPicker(4)?.(null, { kind: "screen", monitor: "DP-1" });
+		consumePortalPicker(5, false, null);
+		expect(portalShare).toBeNull();
+	} finally {
+		clearPortalPicker();
+	}
 });
