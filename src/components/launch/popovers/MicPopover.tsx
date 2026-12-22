@@ -1,12 +1,22 @@
-import type { ReactElement } from "react";
-import { MicrophoneSlashIcon, SpeakerHighIcon, SpeakerXIcon } from "@/components/ui/icons";
+import type { ReactElement, ReactNode } from "react";
+import { AudioLevelMeter } from "@/components/ui/audio-level-meter";
+import {
+	MicrophoneIcon,
+	MicrophoneSlashIcon,
+	SpeakerHighIcon,
+	SpeakerXIcon,
+} from "@/components/ui/icons";
 import { useScopedT } from "@/contexts/I18nContext";
-import styles from "../LaunchWindow.module.css";
+import { useAudioLevelMeter } from "@/hooks/useAudioLevelMeter";
+import type { HudMenuItem } from "@/lib/hudMenu";
+import { HudMenu } from "./HudMenu";
 import { useLaunchPopoverCoordinator } from "./LaunchPopoverCoordinator";
 import type { DeviceOption } from "./launchPopoverTypes";
-import { DropdownItem, HudPopover, MicDeviceRow } from "./PopoverScaffold";
 
 const POPOVER_ID = "mic";
+const SYSTEM_AUDIO_ID = "system-audio";
+const MIC_OFF_ID = "mic-off";
+const MIC_DEVICE_PREFIX = "mic:";
 
 export function MicPopover({
 	trigger,
@@ -52,8 +62,51 @@ export function MicPopover({
 		describeSource(t("recording.systemAudio"), systemAudioEnabled),
 	].join(". ");
 
+	const activeDeviceId = microphoneDeviceId ?? selectedDeviceId;
+	const items: HudMenuItem[] = [
+		{
+			kind: "check",
+			id: SYSTEM_AUDIO_ID,
+			label: t("recording.systemAudio"),
+			checked: systemAudioEnabled,
+		},
+		{ kind: "separator" },
+		{ kind: "heading", label: t("recording.microphone") },
+		microphoneEnabled
+			? { kind: "action", id: MIC_OFF_ID, label: t("recording.turnOffMicrophone") }
+			: { kind: "heading", label: t("recording.selectMicToEnable") },
+		...devices.map(
+			(device): HudMenuItem => ({
+				kind: "check",
+				id: `${MIC_DEVICE_PREFIX}${device.deviceId}`,
+				label: device.label,
+				checked:
+					microphoneEnabled &&
+					(microphoneDeviceId === device.deviceId ||
+						selectedDeviceId === device.deviceId),
+			}),
+		),
+		...(devices.length === 0
+			? [{ kind: "heading", label: t("recording.noMicrophonesFound") } as HudMenuItem]
+			: []),
+	];
+	const icons: Record<string, ReactNode> = {
+		[SYSTEM_AUDIO_ID]: systemAudioEnabled ? (
+			<SpeakerHighIcon size={16} />
+		) : (
+			<SpeakerXIcon size={16} />
+		),
+		[MIC_OFF_ID]: <MicrophoneSlashIcon size={16} />,
+		...Object.fromEntries(
+			devices.map((device) => [
+				`${MIC_DEVICE_PREFIX}${device.deviceId}`,
+				<MicrophoneIcon key={device.deviceId} size={16} />,
+			]),
+		),
+	};
+
 	return (
-		<HudPopover
+		<HudMenu
 			open={open}
 			onOpenChange={(nextOpen) => {
 				if (!nextOpen) {
@@ -66,54 +119,48 @@ export function MicPopover({
 				requestOpen(POPOVER_ID);
 			}}
 			trigger={trigger}
+			items={items}
+			icons={icons}
+			// Devices load when the menu opens; show the menu once they arrive.
+			ready={devices.length > 0}
+			disabled={disabled}
+			onSelect={(id) => {
+				if (id === SYSTEM_AUDIO_ID) {
+					onToggleSystemAudio();
+				} else if (id === MIC_OFF_ID) {
+					onDisableMicrophone();
+				} else if (id.startsWith(MIC_DEVICE_PREFIX)) {
+					const deviceId = id.slice(MIC_DEVICE_PREFIX.length);
+					if (devices.some((device) => device.deviceId === deviceId)) {
+						onSelectDevice(deviceId);
+					}
+				}
+			}}
 			align="start"
 			label={t("recording.audioSettings", "Audio settings")}
 			tooltip={tooltip}
 			description={description}
-		>
-			<DropdownItem
-				icon={
-					systemAudioEnabled ? <SpeakerHighIcon size={16} /> : <SpeakerXIcon size={16} />
-				}
-				selected={systemAudioEnabled}
-				onClick={onToggleSystemAudio}
-			>
-				{t("recording.systemAudio")}
-			</DropdownItem>
-			<div className={styles.ddLabel}>{t("recording.microphone")}</div>
-			{microphoneEnabled && (
-				<DropdownItem
-					icon={<MicrophoneSlashIcon size={16} />}
-					onClick={() => {
-						onDisableMicrophone();
-						requestClose(POPOVER_ID);
-					}}
-				>
-					{t("recording.turnOffMicrophone")}
-				</DropdownItem>
-			)}
-			{!microphoneEnabled && (
-				<div className="px-3 py-2 text-xs text-[var(--launch-text-muted)]">
-					{t("recording.selectMicToEnable")}
-				</div>
-			)}
-			{devices.map((device) => (
-				<MicDeviceRow
-					key={device.deviceId}
-					device={device}
-					selected={
-						microphoneEnabled &&
-						(microphoneDeviceId === device.deviceId ||
-							selectedDeviceId === device.deviceId)
-					}
-					onSelect={() => onSelectDevice(device.deviceId)}
-				/>
-			))}
-			{devices.length === 0 && (
-				<div className="text-center text-xs text-[var(--launch-text-muted)] py-4">
-					{t("recording.noMicrophonesFound")}
-				</div>
-			)}
-		</HudPopover>
+			companion={
+				microphoneEnabled ? (
+					<MicLevelCompanion
+						label={t("recording.microphone")}
+						deviceId={activeDeviceId === "default" ? undefined : activeDeviceId}
+					/>
+				) : null
+			}
+		/>
+	);
+}
+
+/** Live level of the selected microphone, shown beside the native menu. */
+function MicLevelCompanion({ label, deviceId }: { label: string; deviceId?: string }) {
+	const { level } = useAudioLevelMeter({ enabled: true, deviceId });
+	return (
+		<>
+			<span className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--launch-label)]">
+				{label}
+			</span>
+			<AudioLevelMeter level={level} className="w-28" />
+		</>
 	);
 }

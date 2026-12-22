@@ -1,0 +1,30 @@
+/*
+ * Live extras that a native menu cannot hold. The native menu opens upward from
+ * the trigger's left edge, so the companion sits up and to the left of the
+ * trigger, where the menu will not cover it. It stays small enough to fit the
+ * 160 px-tall recording bar window used on Linux.
+ */
+.companion {
+	/* right and bottom are set inline from the trigger's position. */
+	position: fixed;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	max-height: 96px;
+	padding: 8px;
+	border-radius: 10px;
+	border: 1px solid var(--launch-border);
+	background: var(--launch-surface);
+	box-shadow: var(--launch-bar-shadow);
+	color: var(--launch-text);
+	pointer-events: none;
+	white-space: nowrap;
+	z-index: 10;
+}
+
+.divider {
+	height: 1px;
+	margin: 4px 8px;
+	background: var(--launch-border);
+}

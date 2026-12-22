@@ -2,7 +2,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { app, BrowserWindow, type IpcMainEvent, ipcMain, type WebContents } from "electron";
+import { app, BrowserWindow, type IpcMainEvent, ipcMain, Menu, type WebContents } from "electron";
 import {
 	getHudCaptureExcludedProcessIds,
 	shouldProtectHudCapture,
@@ -12,6 +12,7 @@ import { USER_DATA_PATH } from "./appPaths";
 import { registerDesktopPresenceWindow } from "./desktopPresence";
 import { resolveEditorStartupView } from "./editorStartupView";
 import { isHudInEditorMode } from "./hudEditorMode";
+import { registerHudNativeMenuIpc } from "./hudNativeMenu";
 import {
 	getHudOverlayWindowBounds,
 	getX11HudRecordingShape,
@@ -436,22 +437,6 @@ function applyX11HudRecordingShape(win: BrowserWindow, regions?: HudOverlayRegio
 	x11HudRecordingShapeKey = key;
 }
 
-ipcMain.on("hud-overlay-set-popover-open", (event, open: boolean) => {
-	if (
-		!useX11HudWindowDrag() ||
-		hudOverlayRecordingActive ||
-		hudOverlaySourceSelectionActive ||
-		!hudOverlayWindow ||
-		hudOverlayWindow.isDestroyed() ||
-		event.sender !== hudOverlayWindow.webContents ||
-		typeof open !== "boolean" ||
-		open === hudOverlayFallbackExpanded
-	) {
-		return;
-	}
-	setHudOverlayFallbackExpanded(open);
-});
-
 ipcMain.on("hud-overlay-set-source-selection-active", (_event, active: boolean) => {
 	hudOverlaySourceSelectionActive = Boolean(active);
 	if (hudOverlaySourceSelectionActive) {
@@ -660,6 +645,14 @@ function notifyEditorMode() {
 	}
 }
 ipcMain.handle("get-editor-mode", getHudEditorMode);
+// The bar's menus are native OS menus drawn outside the bar window, so the
+// window keeps one size on every platform instead of growing to fit them.
+registerHudNativeMenuIpc({
+	ipcMain,
+	// Read Menu when a menu opens, not when this module loads.
+	Menu: { buildFromTemplate: (template) => Menu.buildFromTemplate(template) },
+	getHudWindow: getHudOverlayWindow,
+});
 
 export function createHudOverlayWindow(): BrowserWindow {
 	const perfStart = Date.now();

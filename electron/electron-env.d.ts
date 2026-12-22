@@ -257,7 +257,9 @@ interface Window {
 		authStorageSetItem: (key: string, value: string) => Promise<void | false>;
 		authStorageRemoveItem: (key: string) => Promise<void>;
 		hudOverlaySetIgnoreMouse: (ignore: boolean) => void;
-		hudOverlaySetPopoverOpen: (open: boolean) => void;
+		hudOverlayShowMenu: (
+			request: import("../src/lib/hudMenu").HudMenuRequest,
+		) => Promise<import("../src/lib/hudMenu").HudMenuResult>;
 		hudOverlaySetSourceSelectionActive: (active: boolean) => void;
 		hudOverlayDrag: (phase: "start" | "move" | "end", screenX: number, screenY: number) => void;
 		hudOverlayHide: () => void;

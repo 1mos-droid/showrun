@@ -7,17 +7,13 @@ import {
 	type ReactNode,
 	useId,
 } from "react";
-import { AudioLevelMeter } from "@/components/ui/audio-level-meter";
 import { Button } from "@/components/ui/button";
-import { MicrophoneIcon, MicrophoneSlashIcon } from "@/components/ui/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SlidingHighlightGroup } from "@/components/ui/sliding-highlight";
-import { useAudioLevelMeter } from "@/hooks/useAudioLevelMeter";
 import { HudTooltip } from "../HudTooltip";
 import styles from "../LaunchWindow.module.css";
 import "../launchTheme.css";
 import { useHudInteraction } from "../contexts/HudInteractionContext";
-import type { DeviceOption } from "./launchPopoverTypes";
 
 export function DropdownItem({
 	onClick,
@@ -57,40 +53,6 @@ export function DropdownItem({
 			onClick={onClick}
 		>
 			{content}
-		</ToggleButton>
-	);
-}
-
-export function MicDeviceRow({
-	device,
-	selected,
-	onSelect,
-}: {
-	device: DeviceOption;
-	selected: boolean;
-	onSelect: () => void;
-}) {
-	const { level } = useAudioLevelMeter({
-		enabled: true,
-		deviceId: device.deviceId,
-	});
-
-	return (
-		<ToggleButton
-			variant="ghost"
-			isSelected={selected}
-			className="w-full justify-start gap-3"
-			onClick={onSelect}
-		>
-			<span className="shrink-0">
-				{selected ? (
-					<MicrophoneIcon weight="fill" size={16} />
-				) : (
-					<MicrophoneSlashIcon size={16} />
-				)}
-			</span>
-			<span className="truncate flex-1">{device.label}</span>
-			<AudioLevelMeter level={level} className="w-16 shrink-0" />
 		</ToggleButton>
 	);
 }
