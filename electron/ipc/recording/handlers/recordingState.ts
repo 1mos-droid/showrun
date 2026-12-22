@@ -27,6 +27,7 @@ import {
 	setPendingCursorSamples,
 	windowsNativeCaptureActive,
 } from "../../state";
+import { agentSteps, beginAgentSteps } from "../agentSteps";
 import { recordingFocus } from "../focus";
 import { isLinuxPortalCaptureActive } from "../linuxPortal";
 import { setRecordingZoomShortcutActive } from "../zoomShortcut";
@@ -83,7 +84,9 @@ export function applyRecordingState(
 		) {
 			startRecordingCursorCapture(recordingStartedAtMs, browser);
 		}
+		beginAgentSteps(recordingStartedAtMs);
 	} else {
+		agentSteps.end();
 		setIsCursorCaptureActive(false);
 		stopCursorCapture();
 		stopInteractionCapture();

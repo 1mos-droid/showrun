@@ -1,0 +1,180 @@
+import fs from "node:fs/promises";
+import {
+	AGENT_STEPS_VERSION,
+	type AgentStep,
+	type AgentStepAction,
+	type AgentStepPoint,
+	type AgentStepsFile,
+	type AgentStepsTarget,
+	agentStepsPath,
+} from "../../src/shared/agentSteps";
+import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
+
+// Keeps a log of what an agent does while a recording runs. It is what lets
+// Showrun shoot a demo again, cut the pauses while the agent thinks, and write
+// chapters and captions from the agent's own words.
+
+/** Enough for a very long demo; a runaway agent cannot fill memory. */
+export const MAX_LOGGED_STEPS = 5000;
+
+/** What a tool adds to its step while it runs. Points are on the desktop. */
+export type StepDraft = Omit<AgentStep, "action" | "startMs" | "endMs" | "at" | "to"> & {
+	at?: ScreenPoint;
+	to?: ScreenPoint;
+};
+
+export type StepRecorder = {
+	/**
+	 * Runs an action, and logs it when a recording is running and it succeeds.
+	 * Work that looks for its target first calls `acting` once it has it, so
+	 * the search counts as a pause and not as part of the step.
+	 */
+	record<T>(
+		action: AgentStepAction,
+		note: string | undefined,
+		work: (draft: StepDraft, acting: () => void) => Promise<T>,
+	): Promise<T>;
+	/** Starts a chapter now; false when nothing is being recorded. */
+	chapter(title: string): boolean;
+	/** What the next recording captures. */
+	setTarget(target: AgentStepsTarget | undefined): void;
+	isLogging(): boolean;
+	/** The steps of the running take, or of the last one. */
+	current(): AgentStepsFile;
+};
+
+export function createStepLog(options: {
+	/** Milliseconds into the video, pauses left out. */
+	elapsedMs: () => number;
+	/** A desktop point as a fraction of the recorded area, or null outside it. */
+	locate: (point: ScreenPoint) => AgentStepPoint | null;
+}) {
+	let logging = false;
+	let steps: AgentStep[] = [];
+	let target: AgentStepsTarget | undefined;
+	let nextTarget: AgentStepsTarget | undefined;
+	/** Changes with every take, so a slow action never lands in the next one. */
+	let take = 0;
+	/** A finished take whose video is still being written. */
+	let finished: AgentStepsFile | undefined;
+
+	const add = (step: AgentStep) => {
+		if (steps.length < MAX_LOGGED_STEPS) steps.push(step);
+	};
+	const now = () => Math.max(0, Math.round(options.elapsedMs()));
+
+	const recorder: StepRecorder = {
+		async record(action, note, work) {
+			const draft: StepDraft = {};
+			if (!logging) return work(draft, () => undefined);
+			const current = take;
+			let startMs = now();
+			// An action that fails throws here and is not logged: a replay should
+			// not repeat it, and its time counts as a pause.
+			const result = await work(draft, () => {
+				startMs = now();
+			});
+			// The take can end during an action; the clock has stopped by then.
+			if (!logging || take !== current) return result;
+			const { at, to, text, secret, ...rest } = draft;
+			const atPoint = at && options.locate(at);
+			const toPoint = to && options.locate(to);
+			add({
+				action,
+				startMs,
+				endMs: Math.max(startMs, now()),
+				...(note?.trim() ? { note: note.trim() } : {}),
+				...rest,
+				...(atPoint ? { at: atPoint } : {}),
+				...(toPoint ? { to: toPoint } : {}),
+				...(secret ? { secret: true } : text !== undefined ? { text } : {}),
+			});
+			return result;
+		},
+		chapter(title) {
+			if (!logging) return false;
+			const at = now();
+			add({ action: "chapter", startMs: at, endMs: at, note: title.trim() });
+			return true;
+		},
+		setTarget(next) {
+			nextTarget = next;
+		},
+		isLogging: () => logging,
+		current: () => ({
+			version: AGENT_STEPS_VERSION,
+			...(target ? { target } : {}),
+			steps: [...steps],
+		}),
+	};
+
+	const end = () => {
+		if (!logging) return;
+		logging = false;
+		finished = recorder.current();
+	};
+
+	return {
+		...recorder,
+		/** A recording started. */
+		begin() {
+			take++;
+			steps = [];
+			target = nextTarget;
+			nextTarget = undefined;
+			logging = true;
+		},
+		/** The recording stopped; its steps wait for the finished video. */
+		end,
+		/**
+		 * Saves the finished take's steps next to its video, once. Native
+		 * recorders finish the video before the recording is marked as stopped,
+		 * so this ends the take when nothing has yet.
+		 */
+		async save(videoPath: string) {
+			if (!finished) end();
+			const file = finished;
+			finished = undefined;
+			if (!file?.steps.length) return;
+			// Only the person's own account can read what was typed.
+			await fs.writeFile(agentStepsPath(videoPath), `${JSON.stringify(file, null, "\t")}\n`, {
+				encoding: "utf8",
+				mode: 0o600,
+			});
+		},
+	};
+}
+
+/** The log as text for an agent, one line per step. */
+export function describeSteps(file: AgentStepsFile): string {
+	if (!file.steps.length) return "No steps were logged.";
+	const percent = (point?: AgentStepPoint) =>
+		point ? ` at ${Math.round(point.cx * 100)}%, ${Math.round(point.cy * 100)}%` : "";
+	const lines = file.steps.map((step) => {
+		const time = (step.startMs / 1000).toFixed(1).padStart(5);
+		const what = {
+			chapter: () => `== ${step.note}`,
+			move: () => `move${percent(step.at)}`,
+			click: () =>
+				`${step.button === "left" ? "" : `${step.button} `}click${(step.count ?? 1) > 1 ? ` ×${step.count}` : ""}${step.label ? ` "${step.label}"` : ""}${percent(step.at)}`,
+			drag: () => `drag${percent(step.at)} to${percent(step.to)}`,
+			scroll: () => `scroll dx=${step.dx ?? 0} dy=${step.dy ?? 0}${percent(step.at)}`,
+			type: () => (step.secret ? "type (private text)" : `type ${JSON.stringify(step.text)}`),
+			keys: () => `press ${step.keys}`,
+			wait: () => `wait ${step.endMs - step.startMs} ms`,
+			focus_window: () => `focus "${step.window?.title ?? "a window"}"`,
+		}[step.action]();
+		return `${time}s ${what}${step.action !== "chapter" && step.note ? ` (${step.note})` : ""}`;
+	});
+	const { target } = file;
+	return [
+		...(target
+			? [
+					target.kind === "screen"
+						? `Recorded screen ${target.name}. Positions are fractions of it.`
+						: `Recorded window "${target.title}". Positions are fractions of it.`,
+				]
+			: []),
+		...lines,
+	].join("\n");
+}

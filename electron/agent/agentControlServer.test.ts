@@ -18,6 +18,7 @@ import {
 	startAgentControlServer,
 } from "./agentControlServer";
 import { ElectronDesktop, type InputDriver } from "./electronDesktop";
+import { createStepLog } from "./stepLog";
 
 describe("agentControlPort", () => {
 	it("is off unless enabled", () => {
@@ -210,6 +211,50 @@ describe("agent control server", () => {
 		expect(moved.result.isError).toBeFalsy();
 		expect(dispatched.at(-1)).toBe("dispatch hl.dsp.cursor.move({x=300, y=200})");
 		expect(dispatched.length).toBeGreaterThan(1);
+	});
+
+	it("logs a take's steps, one by one and in batches", async () => {
+		const steps = createStepLog({
+			elapsedMs: () => 1500,
+			locate: ({ x, y }) => ({ cx: x / 1366, cy: y / 768 }),
+		});
+		const { token } = await start({
+			steps,
+			isRecording: () => true,
+			requestStart: () => false,
+			requestStop: () => {},
+		} as Parameters<typeof start>[0]);
+		const use = async (name: string, args: unknown) =>
+			(
+				await (
+					await call(token, {
+						jsonrpc: "2.0",
+						id: 1,
+						method: "tools/call",
+						params: { name, arguments: args },
+					})
+				).json()
+			).result.content[0].text as string;
+		expect(await use("start_step", { title: "Before the take" })).toContain("Not recording");
+		await use("mouse_move", { x: 10, y: 10 });
+		steps.begin();
+		await use("mouse_move", { x: 683, y: 384, note: "Point at the total" });
+		await use("run_steps", {
+			steps: [
+				{ do: "start_step", text: "Check out" },
+				{ do: "focus_window", window: "0x5a1b2c3d", note: "Open the till" },
+				{ do: "wait", ms: 0 },
+				{ do: "click_text" },
+			],
+		});
+		expect(steps.current().steps).toMatchObject([
+			{ action: "move", note: "Point at the total", at: { cx: 0.5, cy: 0.5 } },
+			{ action: "chapter", note: "Check out", startMs: 1500 },
+			{ action: "focus_window", window: { title: "ScaleUp POS", app: "firefox" } },
+			// The failed click_text is left out.
+			{ action: "wait" },
+		]);
+		expect(await use("recording_steps", {})).toContain("== Check out");
 	});
 
 	it("offers a lite tool set that runs several steps in one call", async () => {

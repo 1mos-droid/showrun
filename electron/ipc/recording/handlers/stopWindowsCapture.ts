@@ -26,6 +26,7 @@ import {
 } from "../../state";
 import type { NativeCaptureDiagnostics } from "../../types";
 import { moveFileWithOverwrite } from "../../utils";
+import { saveAgentSteps } from "../agentSteps";
 import {
 	getFileSizeIfPresent,
 	recordNativeCaptureDiagnostics,
@@ -160,6 +161,7 @@ export async function stopWindowsCapture() {
 		} catch (error) {
 			console.warn("Failed to persist cursor telemetry during native stop:", error);
 		}
+		await saveAgentSteps(finalVideoPath);
 
 		const interruption = parseNativeCaptureInterruption(windowsCaptureOutputBuffer);
 		return {

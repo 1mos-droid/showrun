@@ -7,13 +7,16 @@ import { promisify } from "node:util";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
+import type { AgentStepAction, AgentStepsTarget } from "../../src/shared/agentSteps";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
 import type { AgentDesktop } from "./electronDesktop";
 import { globalToImage, HyprlandDesktop, imageToGlobal, type Monitor } from "./hyprlandDesktop";
 import {
+	noteArg,
 	registerLiteTools,
 	SCREENSHOT_EDGES,
 	type ScreenshotSize,
+	secretArg,
 	withScreenshotEdge,
 } from "./liteTools";
 import {
@@ -25,6 +28,7 @@ import {
 	type ShareTarget,
 	writePendingSelection,
 } from "./sharePicker";
+import { createStepLog, describeSteps, type StepDraft, type StepRecorder } from "./stepLog";
 
 // A local MCP server that lets an agent see and drive the desktop and record
 // what it does. It is off unless SHOWRUN_AGENT_CONTROL is set, listens only on
@@ -41,6 +45,8 @@ const SELECTION_GRACE_MS = 15_000;
 
 export type AgentRecordingControl = {
 	isRecording(): boolean;
+	/** Logs what the agent does during a take; nothing is logged without it. */
+	steps?: StepRecorder;
 	/**
 	 * Chooses what the next recording captures, on desktops where Showrun picks
 	 * the source itself (not Hyprland, whose screen-share picker chooses).
@@ -205,8 +211,15 @@ function createMcpServer(
 	// Pointer coordinates are in the pixels of the latest screenshot's size.
 	const monitorFor = async (name?: string) =>
 		withScreenshotEdge(await desktop.monitor(name ?? state.monitor), state.screenshotEdge);
+	const steps = recording.steps ?? createStepLog({ elapsedMs: () => 0, locate: () => null });
 	const act = (work: () => Promise<string>) =>
 		enqueue(work).then(text, failure) as Promise<ReturnType<typeof text>>;
+	/** An action that belongs in the take's step log. */
+	const step = (
+		action: AgentStepAction,
+		note: string | undefined,
+		work: (draft: StepDraft) => Promise<string>,
+	) => act(() => steps.record(action, note, work));
 	const target = async (monitorName: string | undefined, at: ScreenPoint) =>
 		imageToGlobal(await monitorFor(monitorName), at);
 
@@ -278,10 +291,14 @@ function createMcpServer(
 
 	server.registerTool(
 		"mouse_move",
-		{ description: "Glide the cursor to a point.", inputSchema: { ...point, ...monitorArg } },
-		({ x, y, monitor }) =>
-			act(async () => {
-				await desktop.moveTo(await target(monitor, { x, y }));
+		{
+			description: "Glide the cursor to a point.",
+			inputSchema: { ...point, ...monitorArg, ...noteArg },
+		},
+		({ x, y, monitor, note }) =>
+			step("move", note, async (draft) => {
+				draft.at = await target(monitor, { x, y });
+				await desktop.moveTo(draft.at);
 				return `Moved to (${x}, ${y})`;
 			}),
 	);
@@ -296,14 +313,18 @@ function createMcpServer(
 				button: z.enum(["left", "right", "middle"]).default("left"),
 				count: z.number().int().min(1).max(3).default(1).describe("2 for a double click"),
 				...monitorArg,
+				...noteArg,
 			},
 		},
-		({ x, y, button, count, monitor }) =>
-			act(async () => {
+		({ x, y, button, count, monitor, note }) =>
+			step("click", note, async (draft) => {
 				if ((x === undefined) !== (y === undefined))
 					throw new Error("Give both x and y, or neither");
-				if (x !== undefined && y !== undefined)
-					await desktop.moveTo(await target(monitor, { x, y }));
+				Object.assign(draft, { button, count });
+				if (x !== undefined && y !== undefined) {
+					draft.at = await target(monitor, { x, y });
+					await desktop.moveTo(draft.at);
+				} else if (steps.isLogging()) draft.at = await desktop.cursor();
 				await desktop.click(button, count);
 				return `${button} click ×${count}`;
 			}),
@@ -319,14 +340,14 @@ function createMcpServer(
 				to_x: z.number(),
 				to_y: z.number(),
 				...monitorArg,
+				...noteArg,
 			},
 		},
-		({ from_x, from_y, to_x, to_y, monitor }) =>
-			act(async () => {
-				await desktop.drag(
-					await target(monitor, { x: from_x, y: from_y }),
-					await target(monitor, { x: to_x, y: to_y }),
-				);
+		({ from_x, from_y, to_x, to_y, monitor, note }) =>
+			step("drag", note, async (draft) => {
+				draft.at = await target(monitor, { x: from_x, y: from_y });
+				draft.to = await target(monitor, { x: to_x, y: to_y });
+				await desktop.drag(draft.at, draft.to);
 				return `Dragged (${from_x}, ${from_y}) → (${to_x}, ${to_y})`;
 			}),
 	);
@@ -341,12 +362,16 @@ function createMcpServer(
 				dx: z.number().int().min(-50).max(50).default(0).describe("Positive scrolls right"),
 				dy: z.number().int().min(-50).max(50).describe("Positive scrolls down"),
 				...monitorArg,
+				...noteArg,
 			},
 		},
-		({ x, y, dx, dy, monitor }) =>
-			act(async () => {
-				if (x !== undefined && y !== undefined)
-					await desktop.moveTo(await target(monitor, { x, y }));
+		({ x, y, dx, dy, monitor, note }) =>
+			step("scroll", note, async (draft) => {
+				Object.assign(draft, { dx, dy });
+				if (x !== undefined && y !== undefined) {
+					draft.at = await target(monitor, { x, y });
+					await desktop.moveTo(draft.at);
+				}
 				await desktop.scroll(dx, dy);
 				return `Scrolled dx=${dx} dy=${dy}`;
 			}),
@@ -356,10 +381,11 @@ function createMcpServer(
 		"type_text",
 		{
 			description: "Type text into the focused window.",
-			inputSchema: { text: z.string().min(1).max(10_000) },
+			inputSchema: { text: z.string().min(1).max(10_000), secret: secretArg, ...noteArg },
 		},
-		({ text: value }) =>
-			act(async () => {
+		({ text: value, secret, note }) =>
+			step("type", note, async (draft) => {
+				Object.assign(draft, { text: value, secret });
 				await desktop.typeText(value);
 				return `Typed ${value.length} characters`;
 			}),
@@ -370,13 +396,38 @@ function createMcpServer(
 		{
 			description:
 				'Press a key or chord, such as "enter", "ctrl+l", "ctrl+shift+t" or "super+1".',
-			inputSchema: { keys: z.string().min(1).max(100) },
+			inputSchema: { keys: z.string().min(1).max(100), ...noteArg },
 		},
-		({ keys }) =>
-			act(async () => {
+		({ keys, note }) =>
+			step("keys", note, async (draft) => {
+				draft.keys = keys;
 				await desktop.pressKeys(keys);
 				return `Pressed ${keys}`;
 			}),
+	);
+
+	server.registerTool(
+		"start_step",
+		{
+			description:
+				'While recording, start a named part of the demo, such as "Create a project". Titles become the video\'s chapters.',
+			inputSchema: { title: z.string().trim().min(1).max(120) },
+		},
+		({ title }) =>
+			act(async () =>
+				steps.chapter(title)
+					? `Started "${title}"`
+					: "Not recording, so nothing was marked",
+			),
+	);
+
+	server.registerTool(
+		"recording_steps",
+		{
+			description:
+				"What you did in the current or latest recording, with times, to check a demo or do it again. Text typed as secret is not included.",
+		},
+		() => Promise.resolve(text(describeSteps(steps.current()))),
 	);
 
 	server.registerTool(
@@ -457,9 +508,11 @@ function createMcpServer(
 				}
 				let shareTarget: ShareTarget;
 				let monitorId: number | undefined;
+				let stepsTarget: AgentStepsTarget;
 				if (screen) {
 					monitorId = (await desktop.monitor(screen)).id;
 					shareTarget = { kind: "screen", monitor: screen };
+					stepsTarget = { kind: "screen", name: screen };
 				} else {
 					const windows = await desktop.windows();
 					const match = windows.find(
@@ -471,7 +524,13 @@ function createMcpServer(
 						);
 					}
 					shareTarget = { kind: "window", address: match.address };
+					stepsTarget = {
+						kind: "window",
+						title: match.title,
+						...(match.appClass ? { app: match.appClass } : {}),
+					};
 				}
+				steps.setTarget(stepsTarget);
 				if (desktop.sourcePicker === "system") {
 					// The system's own dialog asks the person what to share.
 					if (!recording.requestStart())
@@ -620,6 +679,7 @@ function createMcpServer(
 			state.monitor = monitor.name;
 		},
 		enqueue,
+		steps,
 	});
 
 	if (options.lite) {

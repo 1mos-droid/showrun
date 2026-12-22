@@ -49,6 +49,12 @@ Agent control works on Windows, macOS and Linux (X11, Hyprland, GNOME, KDE and o
 
 The server is off unless the switch or the variable turns it on, listens only on this computer, refuses requests from web pages and requires the token.
 
+### The step log
+
+While an agent records, Showrun logs each action it takes with its time and place in the video, next to the recording as `<video>.steps.json`. Agents can add a `note` to an action, and `start_step` begins a named chapter. `recording_steps` reads the log back.
+
+Typed text is part of the log. For passwords and other private text, agents pass `secret: true` and only the fact that something was typed is saved.
+
 ### Free plans and local models
 
 Free plans count requests, and local models are slower and less precise at clicking from screenshots. Showrun has a lighter connection for them at `/mcp/lite` (the `liteUrl` in `agent-control.json`). It offers eight tools instead of sixteen:

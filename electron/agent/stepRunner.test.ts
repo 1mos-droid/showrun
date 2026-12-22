@@ -24,6 +24,7 @@ function fakeActions(): StepActions & { log: string[] } {
 			return { x: 100, y: 20 * nth, label: text };
 		},
 		focusWindow: async (address) => void log.push(`focus ${address}`),
+		chapter: (title) => log.push(`chapter ${title}`) > 0,
 	};
 }
 

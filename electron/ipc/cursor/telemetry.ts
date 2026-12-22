@@ -232,7 +232,8 @@ export function isCurrentWaylandEvent(eventMs: number) {
 	return !isCursorCapturePaused() && eventMs >= Math.max(cursorCaptureStartTimeMs, lastResumeMs);
 }
 
-function capturedDisplay() {
+/** The display being recorded, or null for a window. */
+export function capturedDisplay() {
 	const portal = selectedSource?.id === LINUX_PORTAL_SCREEN_SOURCE_ID;
 
 	const id = portal ? portalDisplayId : selectedSource?.display_id;

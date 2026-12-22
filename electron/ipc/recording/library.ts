@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { shell } from "electron";
+import { agentStepsPath } from "../../../src/shared/agentSteps";
 import type { RecordingLibraryEntry } from "../../../src/types/recordingLibrary";
 import { buildMediaUrl, getMediaServerBaseUrl } from "../../mediaServer";
 import { linkOrCopyExclusive } from "../linkOrCopyExclusive";
@@ -109,6 +110,7 @@ function belongsToRecording(name: string, video: string) {
 	return (
 		name === video ||
 		name === `${video}.cursor.json` ||
+		name === agentStepsPath(video) ||
 		(name.startsWith(`${stem}.`) &&
 			/\.(?:system|mic|microphone|audio|webcam)\.(?:wav|webm|mp4|m4a)(?:\.json)?$/i.test(
 				name,
