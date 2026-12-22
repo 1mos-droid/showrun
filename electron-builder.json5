@@ -21,7 +21,7 @@
   "protocols": [
     {
       "name": "Showrun authentication",
-      "schemes": ["recordly"]
+      "schemes": ["showrun"]
     }
   ],
   "npmRebuild": true,
@@ -105,7 +105,7 @@
         {
           "CFBundleTypeName": "Showrun Project",
           "CFBundleTypeRole": "Editor",
-          "CFBundleTypeExtensions": ["recordly"],
+          "CFBundleTypeExtensions": ["showrun"],
           "CFBundleTypeIconFile": "icon.icns",
           "LSHandlerRank": "Owner",
           "LSItemContentTypes": ["dev.showrun.app.project"]
@@ -117,8 +117,8 @@
           "UTTypeDescription": "Showrun Project",
           "UTTypeConformsTo": ["public.json"],
           "UTTypeTagSpecification": {
-            "public.filename-extension": ["recordly"],
-            "public.mime-type": "application/x-recordly-project"
+            "public.filename-extension": ["showrun"],
+            "public.mime-type": "application/x-showrun-project"
           }
         }
       ]

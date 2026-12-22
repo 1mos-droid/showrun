@@ -23,7 +23,7 @@ function decrypt(value: Buffer): string {
 	);
 }
 const callback = (id: string, code = "private-code") =>
-	`recordly://auth/callback?code=${code}&sb_flow_id=${id}`;
+	`showrun://auth/callback?code=${code}&sb_flow_id=${id}`;
 const owner = (id: string): Owner => ({ id, alive: true, allowed: true });
 
 beforeEach(async () => {
@@ -41,7 +41,7 @@ function relay() {
 	const secureAvailable = vi.fn(() => true);
 	const instance = createAuthFlowRelay({
 		directory,
-		protocol: "recordly",
+		protocol: "showrun",
 		secureAvailable,
 		encrypt,
 		decrypt,
@@ -55,7 +55,7 @@ function relay() {
 
 async function record(flowId: string) {
 	const names = await fs.readdir(path.join(directory, "flows"));
-	const name = names.find((name) => name.startsWith(`recordly.${flowId}.`))!;
+	const name = names.find((name) => name.startsWith(`showrun.${flowId}.`))!;
 	const file = path.join(directory, "flows", name);
 	return { file, value: JSON.parse(decrypt(await fs.readFile(file))) };
 }
@@ -136,7 +136,7 @@ it("does not try a different verifier for unknown or missing exact flows", async
 	a.hasVerifier.mockResolvedValue(false);
 	expect(await launcher.instance.route(callback("flow_alice"))).toBe("unavailable");
 	expect(await launcher.instance.route(callback("unknown00"))).toBe("unavailable");
-	expect(await launcher.instance.route("recordly://auth/callback?code=unmatched")).toBe(
+	expect(await launcher.instance.route("showrun://auth/callback?code=unmatched")).toBe(
 		"invalid",
 	);
 	expect(a.hasVerifier).toHaveBeenCalledExactlyOnceWith("exact-verifier");
@@ -263,7 +263,7 @@ it("keeps code and capability secret from a stale-live-PID port's unrelated list
 		expect(observed).not.toContain("HIGHLY_PRIVATE_CODE");
 		expect(observed).not.toContain(value.capability);
 		expect(observed).not.toContain("Bearer");
-		expect(observed).not.toContain("recordly://auth/callback");
+		expect(observed).not.toContain("showrun://auth/callback");
 		expect(a.deliver).not.toHaveBeenCalled();
 		await fs.writeFile(file, encrypt(JSON.stringify(value)));
 		expect(await launcher.instance.route(callback("flow_alice"))).toBe("forwarded");
@@ -313,16 +313,16 @@ it("prevents registration or routing when secure storage is unavailable", async 
 });
 
 it.each([
-	"recordly://auth/callback?code=a",
-	"recordly://auth/callback?code=a&sb_flow_id=../escape",
-	"recordly://auth/callback?code=a&sb_flow_id=flow_alice&sb_flow_id=flow_bob00",
-	"recordly://auth/callback?code=a&code=b&sb_flow_id=flow_alice",
-	"recordly://auth/callback?code=a&error=denied&sb_flow_id=flow_alice",
-	"recordly://auth/callback?code=a&sb_flow_id=flow_alice#private",
-	"recordly://user:password@auth/callback?code=a&sb_flow_id=flow_alice",
+	"showrun://auth/callback?code=a",
+	"showrun://auth/callback?code=a&sb_flow_id=../escape",
+	"showrun://auth/callback?code=a&sb_flow_id=flow_alice&sb_flow_id=flow_bob00",
+	"showrun://auth/callback?code=a&code=b&sb_flow_id=flow_alice",
+	"showrun://auth/callback?code=a&error=denied&sb_flow_id=flow_alice",
+	"showrun://auth/callback?code=a&sb_flow_id=flow_alice#private",
+	"showrun://user:password@auth/callback?code=a&sb_flow_id=flow_alice",
 	"https://auth/callback?code=a&sb_flow_id=flow_alice",
 ])("rejects invalid callback before registry/relay lookup: %s", (url) => {
-	expect(parseFlowCallback(url, "recordly")).toBeNull();
+	expect(parseFlowCallback(url, "showrun")).toBeNull();
 });
 
 it.each([
@@ -335,13 +335,13 @@ it.each([
 	const records = path.join(directory, "flows");
 	await fs.mkdir(records, { recursive: true });
 	const damagedId = "flow_broken";
-	const damaged = path.join(records, `recordly.${damagedId}.${"a".repeat(32)}.enc`);
+	const damaged = path.join(records, `showrun.${damagedId}.${"a".repeat(32)}.enc`);
 	const bytes =
 		failure === "decrypt"
 			? Buffer.from("unreadable ciphertext")
 			: failure === "JSON"
 				? encrypt("{invalid JSON")
-				: encrypt(JSON.stringify({ version: 1, protocol: "recordly" }));
+				: encrypt(JSON.stringify({ version: 1, protocol: "showrun" }));
 	await fs.writeFile(damaged, bytes);
 	const current = owner("new-owner");
 	await a.instance.register("flow_alice", "exact-verifier", current);
@@ -363,7 +363,7 @@ it("counts unreadable generations toward the 128-route limit without deleting th
 	await fs.mkdir(records, { recursive: true });
 	const bytes = Buffer.from("unreadable ciphertext");
 	const files = Array.from({ length: 127 }, (_, n) =>
-		path.join(records, `recordly.corrupt_${String(n).padStart(3, "0")}.${"a".repeat(32)}.enc`),
+		path.join(records, `showrun.corrupt_${String(n).padStart(3, "0")}.${"a".repeat(32)}.enc`),
 	);
 	await Promise.all(files.map((file) => fs.writeFile(file, bytes)));
 	await a.instance.register("flow_alice", "exact-verifier", owner("a"));
@@ -386,9 +386,9 @@ it("still removes only readable proven-dead generations while preserving ancient
 	const deadPid = 2147483647;
 	const deadNonce = "b".repeat(32);
 	const deadRecord = { ...live.value, flowId: "flow_dead0", pid: deadPid, nonce: deadNonce };
-	const deadFile = path.join(directory, "flows", `recordly.flow_dead0.${deadNonce}.enc`);
+	const deadFile = path.join(directory, "flows", `showrun.flow_dead0.${deadNonce}.enc`);
 	await fs.writeFile(deadFile, encrypt(JSON.stringify(deadRecord)));
-	const damaged = path.join(directory, "flows", `recordly.flow_broken.${"c".repeat(32)}.enc`);
+	const damaged = path.join(directory, "flows", `showrun.flow_broken.${"c".repeat(32)}.enc`);
 	const damagedBytes = Buffer.from("unreadable ciphertext");
 	await fs.writeFile(damaged, damagedBytes);
 	const realKill = process.kill.bind(process);

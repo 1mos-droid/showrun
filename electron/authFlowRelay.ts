@@ -171,7 +171,7 @@ function dead(pid: number): boolean {
 
 export function createAuthFlowRelay<Owner>(options: {
 	directory: string;
-	protocol: "recordly" | "recordly-dev";
+	protocol: "showrun" | "showrun-dev";
 	secureAvailable: () => boolean;
 	encrypt: (value: string) => Buffer;
 	decrypt: (value: Buffer) => string;

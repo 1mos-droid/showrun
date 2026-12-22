@@ -22,6 +22,7 @@ import { registerLive } from "./live.mjs";
 import { isWindowsProjectTitle, openLocalFile } from "./localFile.mjs";
 import { addOverlays, overlays, registerMedia } from "./media.mjs";
 import { saveWithPointer, targets } from "./pointer.mjs";
+import { PROJECT_EXTENSION, projectExtension } from "./projectFiles.mjs";
 import { renderRegistry } from "./renderRegistry.mjs";
 
 if (!path.isAbsolute(process.argv[2] ?? ""))
@@ -39,7 +40,10 @@ const server = new McpServer(
 const limit = 32 * 1024 * 1024;
 const name = z
 	.string()
-	.refine((value) => /^[^/\\:\p{Cc}]+\.recordly$/iu.test(value), "Expected a .recordly filename");
+	.refine(
+		(value) => /^[^/\\:\p{Cc}]+$/u.test(value) && projectExtension(value) !== null,
+		"Expected a .showrun or .recordly filename",
+	);
 const revision = z.string().regex(/^[a-f0-9]{64}$/);
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const unit = z.number().min(0).max(1);
@@ -54,7 +58,7 @@ const title = z
 	.min(1)
 	.max(75)
 	.refine((value) => /^(?!\.)[^/\\:\p{Cc}]+$/u.test(value), "Expected a plain filename")
-	.refine((t) => !t.toLowerCase().endsWith(".recordly"))
+	.refine((t) => projectExtension(t) === null)
 	.refine(
 		(value) => process.platform !== "win32" || isWindowsProjectTitle(value),
 		"Choose a different title that is valid for Windows filenames.",
@@ -75,7 +79,9 @@ const changes = z
 		cursorSmoothing: z.number().min(0).max(2).optional(),
 		cursorSize: z.number().min(0.5).max(10).optional(),
 		cursorClickBounce: z.number().min(0).max(5).optional(),
-		cursorClickEffect: z.enum(["none", "spotlight", "ripple", "echo", "burst", "water-ripple", "ink"]).optional(),
+		cursorClickEffect: z
+			.enum(["none", "spotlight", "ripple", "echo", "burst", "water-ripple", "ink"])
+			.optional(),
 		cursorStyle: z
 			.enum(["macos", "tahoe", "windows11", "dot", "figma", "bold-outline", "pixel-hand"])
 			.optional(),
@@ -219,7 +225,7 @@ async function saveCopy(project, title, { projectId = randomUUID(), source } = {
 		}
 		if (source && (await read(source.name)).revision !== source.revision)
 			throw new ProjectError("Project changed. Inspect the latest revision first.");
-		const destination = path.join(root, title + ".recordly");
+		const destination = path.join(root, title + PROJECT_EXTENSION);
 		try {
 			await link(temp, destination);
 		} catch (error) {
@@ -235,7 +241,7 @@ async function saveCopy(project, title, { projectId = randomUUID(), source } = {
 		// cause callers to delete media already referenced by the new file.
 		await retireStagingFile(temp);
 	}
-	return { name: title + ".recordly", revision: digest(data) };
+	return { name: title + PROJECT_EXTENSION, revision: digest(data) };
 }
 
 const scope = await accessLevel();

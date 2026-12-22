@@ -98,10 +98,10 @@ vi.mock("../recording/library", () => ({
 
 import { registerProjectHandlers } from "./project";
 
-const projectAPath = path.resolve("/projects/A.recordly");
-const projectBPath = path.resolve("/projects/B.recordly");
+const projectAPath = path.resolve("/projects/A.showrun");
+const projectBPath = path.resolve("/projects/B.showrun");
 const projectsDirectory = path.resolve("/projects");
-const savedProjectPath = path.resolve("/projects/Saved.recordly");
+const savedProjectPath = path.resolve("/projects/Saved.showrun");
 
 let handlers: Map<string, Parameters<typeof ipcMain.handle>[1]>;
 const event = {} as Electron.IpcMainInvokeEvent;
@@ -125,7 +125,7 @@ beforeEach(() => {
 	mocks.exclusive.mockReset().mockImplementation(mocks.write);
 	mocks.thumbnail.mockReset().mockResolvedValue(undefined);
 	mocks.recent.mockReset().mockResolvedValue(undefined);
-	mocks.create.mockReset().mockResolvedValue(path.resolve("/projects/Untitled Project.recordly"));
+	mocks.create.mockReset().mockResolvedValue(path.resolve("/projects/Untitled Project.showrun"));
 	mocks.saveDialog.mockReset().mockResolvedValue({ filePath: savedProjectPath });
 	setCurrentProjectPath(projectAPath);
 	setCurrentVideoPath(project.videoPath);
@@ -150,7 +150,7 @@ it("keeps the editor visible while locating missing media", async () => {
 });
 
 it("saves the open project even when the default library volume is unavailable", async () => {
-	const external = path.resolve("/external/Current.recordly");
+	const external = path.resolve("/external/Current.showrun");
 	setCurrentProjectPath(external);
 	mocks.getProjectsDir.mockRejectedValue(new Error("EPERM: library unavailable"));
 	const save = handlers.get("save-project-file")!;
@@ -164,7 +164,7 @@ it("saves the open project even when the default library volume is unavailable",
 it("still rejects other files outside the default library", async () => {
 	const save = handlers.get("save-project-file")!;
 	expect(
-		await save(event, project, "Other", path.resolve("/external/Other.recordly")),
+		await save(event, project, "Other", path.resolve("/external/Other.showrun")),
 	).toMatchObject({ success: false });
 	expect(mocks.write).not.toHaveBeenCalled();
 });
@@ -434,7 +434,7 @@ it("keeps source media while an MCP copy is publishing after Trash", async () =>
 	});
 	mocks.trashProjects.mockResolvedValue({ deleted: [projectAPath], errors: [] });
 	mocks.readdir.mockResolvedValueOnce([
-		`.recordly-write-${process.pid}-a24e2910-4dc8-417a-947b-c4e8ef7813d2.tmp`,
+		`.showrun-write-${process.pid}-a24e2910-4dc8-417a-947b-c4e8ef7813d2.tmp`,
 	]);
 	const result = await handlers.get("trash-project-files")!(event, [projectAPath], {
 		includeSources: true,
@@ -486,7 +486,7 @@ it("counts a newly protected source once when another media deletion fails", asy
 });
 
 it("restores a retained external save path only for the editor blocked from reloading", async () => {
-	const external = path.resolve("/external/Retained.recordly");
+	const external = path.resolve("/external/Retained.showrun");
 	const frame = {} as Electron.WebFrameMain;
 	setCurrentProjectPath(null);
 	retainEditorSavePath(frame, external);

@@ -31,7 +31,7 @@ and allowed by the narrow `font-src data:` policy; no remote font or asset reque
 is needed. The default light and dark colours come directly from HeroUI's theme.
 
 App-opening links contain only a fixed app protocol and route, never an auth code,
-customer identifier or query-string redirect. `recordly://app/open` brings the app
+customer identifier or query-string redirect. `showrun://app/open` brings the app
 forward without replacing a pending sign-in callback. Closing a browser tab is left
 to the user, with a clear message once they have returned to Recordly.
 

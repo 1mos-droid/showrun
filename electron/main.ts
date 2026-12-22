@@ -327,7 +327,7 @@ let isCreatingEditorWindow = false;
 
 const authCallbacks = createAuthCallbackController({
 	isDev: IS_DEV,
-	// recordly:// hand-offs depend on the browser's "Open app?" prompt, which can
+	// showrun:// hand-offs depend on the browser's "Open app?" prompt, which can
 	// silently do nothing on Windows. macOS keeps its working open-url route.
 	loopbackReturn: process.platform !== "darwin",
 	focusApp: () => bringAppForward(),
@@ -359,12 +359,12 @@ function bringAppForward() {
 async function forwardActivationLink(): Promise<boolean> {
 	if (process.platform === "darwin") return false;
 	if (findActivationLink(process.argv, authCallbacks.protocol)) return appLinks.forward();
-	// In a source checkout the OS starts `recordly-dev://` links without the dev
+	// In a source checkout the OS starts `showrun-dev://` links without the dev
 	// server environment, so look for the running development app explicitly.
-	if (!app.isPackaged && findActivationLink(process.argv, "recordly-dev"))
+	if (!app.isPackaged && findActivationLink(process.argv, "showrun-dev"))
 		return createAppLinkRelay({
 			directory: path.join(app.getPath("appData"), "Showrun-dev", "app-links"),
-			protocol: "recordly-dev",
+			protocol: "showrun-dev",
 		}).forward();
 	// Repeated clicks on the shortcut bring the running app forward instead of
 	// opening another instance with its own recording controls.

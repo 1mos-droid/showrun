@@ -1,8 +1,9 @@
 import { constants } from "node:fs";
 import { lstat, open } from "node:fs/promises";
 import path from "node:path";
+import { isProjectFileName } from "../src/shared/projectFiles";
 export function isAgentProjectName(name: unknown): name is string {
-	return typeof name === "string" && /^[^/\\:\p{Cc}]+\.recordly$/iu.test(name);
+	return typeof name === "string" && /^[^/\\:\p{Cc}]+$/u.test(name) && isProjectFileName(name);
 }
 
 // Interactive project loading allows links. Both MCP open routes have the

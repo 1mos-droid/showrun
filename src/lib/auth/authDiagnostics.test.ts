@@ -79,7 +79,7 @@ it("includes the SDK's originalError without serializing unrelated nested data",
 });
 
 it("retains bounded causal errors and strips private stack paths and callback codes", () => {
-	const cause = Object.assign(new Error("recordly://auth/callback?code=private-oauth-code"), {
+	const cause = Object.assign(new Error("showrun://auth/callback?code=private-oauth-code"), {
 		stack: "Error\n at sessionSave (/Users/someone/private.ts:4)",
 	});
 	const error = new Error("Storage write failed", { cause });

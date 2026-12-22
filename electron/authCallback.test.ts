@@ -62,7 +62,7 @@ it("forwards the SDK's PKCE flow id through the dev callback without forwarding 
 	expect(response.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
 	expect(state.send).toHaveBeenCalledExactlyOnceWith(
 		"auth:callback",
-		"recordly-dev://auth/callback?code=login-code&sb_flow_id=0123456789abcdef",
+		"showrun-dev://auth/callback?code=login-code&sb_flow_id=0123456789abcdef",
 	);
 	expect(state.foreignSend).not.toHaveBeenCalled();
 	controller.close();
@@ -94,7 +94,7 @@ it("serves the loopback return page in packaged Windows/Linux builds only when e
 		response,
 	);
 	expect(response.writeHead).toHaveBeenCalledWith(200, expect.any(Object));
-	expect(String(response.end.mock.calls[0][0])).toContain('href="recordly://app/open"');
+	expect(String(response.end.mock.calls[0][0])).toContain('href="showrun://app/open"');
 	on.close();
 });
 
@@ -159,7 +159,7 @@ it("restricts callback reads and acknowledgements to the trusted main frame", as
 		focusApp: vi.fn(),
 		flowRoutingEnabled: false,
 	});
-	const url = "recordly://auth/callback?code=private-code";
+	const url = "showrun://auth/callback?code=private-code";
 	controller.dispatch(url);
 	const handlers = new Map(vi.mocked(ipcMain.handle).mock.calls);
 	const frame = { url: `${testAppDocument}?windowType=onboarding` };
@@ -198,7 +198,7 @@ it("shows an actionable failure page without reflecting callback secrets", async
 	);
 	const html = response.end.mock.calls[0][0];
 	expect(html).toContain("request a fresh one");
-	expect(html).toContain('href="recordly-dev://app/open"');
+	expect(html).toContain('href="showrun-dev://app/open"');
 	expect(html).not.toContain("PRIVATE_CALLBACK_VALUE");
 	expect(html).not.toContain("<script");
 	controller.close();
@@ -219,11 +219,11 @@ it("reopens the app without replacing its pending sign-in callback", async () =>
 		.mock.calls.filter(([name]) => name === "open-url")
 		.at(-1)?.[1] as (event: { preventDefault: () => void }, url: string) => void;
 	const event = { preventDefault: vi.fn() };
-	open(event, "recordly://auth/callback?code=pending-private-code");
+	open(event, "showrun://auth/callback?code=pending-private-code");
 	expect(await controller.routeStartup(null)).toBe("local");
 	focusApp.mockClear();
 	state.send.mockClear();
-	open(event, "recordly://app/open");
+	open(event, "showrun://app/open");
 	expect(focusApp).toHaveBeenCalledOnce();
 	expect(state.send).not.toHaveBeenCalled();
 	const read = new Map(vi.mocked(ipcMain.handle).mock.calls).get("auth:get-pending-callback")!;
@@ -234,7 +234,7 @@ it("reopens the app without replacing its pending sign-in callback", async () =>
 			senderFrame: frame,
 		} as unknown as Electron.IpcMainInvokeEvent),
 	).toContain("pending-private-code");
-	open(event, "recordly://app/open?redirect=https://foreign.test");
+	open(event, "showrun://app/open?redirect=https://foreign.test");
 	expect(focusApp).toHaveBeenCalledOnce();
 	ready.mockRestore();
 });
