@@ -678,15 +678,11 @@ for (const platform of ["darwin", "win32", "linux"]) {
 }
 
 for (const signedIn of [true, false]) {
-	test(`dev preview replays welcome and music with signedIn=${signedIn}`, async ({ page }) => {
+	test(`dev preview replays welcome with signedIn=${signedIn}`, async ({ page }) => {
 		await installDesktopBridge(page, "preview.mp4", { signedIn, onboarded: true });
 		await page.addInitScript(() => {
-			localStorage.setItem("recordly.first-boot-music.v1.played", "true");
 			window.electronAPI.getAppSetting = (key) =>
-				key === "recordly.onboarding.v1.seen" ||
-				key === "recordly.first-boot-music.v1.played"
-					? true
-					: null;
+				key === "recordly.onboarding.v1.seen" ? true : null;
 			window.electronAPI.setAppSetting = (key, value) => {
 				localStorage.setItem(`test-write:${key}`, JSON.stringify(value));
 				return true;
@@ -699,38 +695,15 @@ for (const signedIn of [true, false]) {
 		await expect(tour.getByPlaceholder("you@example.com")).toBeVisible();
 		await expect(tour.getByRole("button", { name: "Continue with Google" })).toBeVisible();
 		await expect(tour.getByText("Your account", { exact: true })).toHaveCount(0);
-		const music = tour.getByRole("button", { name: "Mute welcome music", exact: true });
-		const pausedMusic = tour.getByRole("button", { name: "Unmute welcome music", exact: true });
-		const audio = tour.locator("audio");
-		const expectPlaying = async () => {
-			await expect(music.or(pausedMusic)).toBeVisible();
-			if (await pausedMusic.isVisible()) await pausedMusic.click();
-			await expect(music).toBeVisible();
-			await expect(audio).toHaveJSProperty("paused", false);
-			await expect(audio).toHaveJSProperty("muted", false);
-		};
-		await expectPlaying();
+		await expect(tour.locator("audio")).toHaveCount(0);
 		const close = tour.getByRole("button", { name: "Close onboarding window" });
-		for (const button of [music, close]) {
-			await expect(button).toHaveCSS("width", "32px");
-			await expect(button).toHaveCSS("height", "32px");
-			await expect(button).toHaveCSS("top", "8px");
-			await expect(button).toHaveCSS("corner-shape", /^(round|superellipse\(1\))$/);
-			const radius = await button.evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
-			expect(Number.parseFloat(radius)).toBeGreaterThanOrEqual(16);
-		}
-		await expect(music).toHaveCSS("left", "8px");
+		await expect(close).toHaveCSS("width", "32px");
+		await expect(close).toHaveCSS("height", "32px");
+		await expect(close).toHaveCSS("top", "8px");
+		await expect(close).toHaveCSS("corner-shape", /^(round|superellipse\(1\))$/);
+		const radius = await close.evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
+		expect(Number.parseFloat(radius)).toBeGreaterThanOrEqual(16);
 		await expect(close).toHaveCSS("right", "8px");
-		await page.screenshot({
-			path: `test-results/onboarding-sound-toggle-${signedIn}.png`,
-			animations: "disabled",
-		});
-		await music.click();
-		await expect(pausedMusic).toBeVisible();
-		await expect(audio).toHaveJSProperty("muted", true);
-		await expect(audio).toHaveJSProperty("paused", false);
-		await pausedMusic.click();
-		await expect(audio).toHaveJSProperty("muted", false);
 		await tour
 			.getByRole("button", { name: signedIn ? "Next" : "Continue as guest", exact: true })
 			.click();
@@ -745,20 +718,13 @@ for (const signedIn of [true, false]) {
 		await tour.getByRole("button", { name: "Start recording", exact: true }).click();
 		await expect(page.locator("html")).toHaveAttribute("data-hud-opened", "true");
 		await expect(page.locator("html")).toHaveAttribute("data-onboarding-closed", "true");
-		await expect(tour.locator("[data-welcome-music]")).toHaveCount(0);
 		expect(
 			await page.evaluate(() =>
 				localStorage.getItem("test-write:recordly.onboarding.v1.seen"),
 			),
 		).toBeNull();
-		expect(
-			await page.evaluate(() =>
-				localStorage.getItem("test-write:recordly.first-boot-music.v1.played"),
-			),
-		).toBeNull();
 		await page.reload();
 		await expect(tour.getByRole("heading", { name: "Welcome to Showrun" })).toBeVisible();
-		await expectPlaying();
 	});
 }
 
