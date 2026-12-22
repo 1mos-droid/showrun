@@ -140,19 +140,14 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 describe("HUD forwarded mouse movement", () => {
-	it("reports Linux popover state independently of HUD hover", () => {
+	it("never asks the main process to resize the HUD for an open menu", () => {
 		mount(null, "linux");
 		move(500, 730);
-		move(100, 730);
-		expect(setPopoverOpen.mock.calls).toEqual([[false]]);
 		cleanup.forEach((fn) => fn?.());
-
-		mount("microphone", "linux");
-		expect(setPopoverOpen).toHaveBeenLastCalledWith(true);
+		mount("mic", "linux");
 		cleanup.forEach((fn) => fn?.());
-
 		mount(null, "linux");
-		expect(setPopoverOpen).toHaveBeenLastCalledWith(false);
+		expect(setPopoverOpen).not.toHaveBeenCalled();
 	});
 
 	it("cancels a pending close timer when a popover reopens", () => {

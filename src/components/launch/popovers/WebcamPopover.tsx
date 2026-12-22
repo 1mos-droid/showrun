@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import {
 	Eye,
 	EyeSlash as EyeOff,
@@ -6,14 +6,19 @@ import {
 	VideoCameraSlash as VideoOff,
 } from "@/components/ui/icons";
 import { useI18n, useScopedT } from "@/contexts/I18nContext";
+import type { HudMenuItem } from "@/lib/hudMenu";
 import type { WebcamShape } from "../../video-editor/types";
 import { getWebcamClipPath } from "../../video-editor/webcamOverlay";
 import { WebcamUnavailable } from "../WebcamUnavailable";
+import { HudMenu } from "./HudMenu";
 import { useLaunchPopoverCoordinator } from "./LaunchPopoverCoordinator";
 import type { DeviceOption } from "./launchPopoverTypes";
-import { DropdownItem, HudPopover } from "./PopoverScaffold";
 
 const POPOVER_ID = "webcam";
+const WEBCAM_OFF_ID = "webcam-off";
+const FLOATING_PREVIEW_ID = "floating-preview";
+const CAMERA_SETTINGS_ID = "camera-settings";
+const CAMERA_DEVICE_PREFIX = "camera:";
 
 export function WebcamPopover({
 	trigger,
@@ -63,8 +68,65 @@ export function WebcamPopover({
 		value: cameraState,
 	});
 
+	const isSelectedDevice = (deviceId: string) =>
+		webcamEnabled && (webcamDeviceId === deviceId || selectedVideoDeviceId === deviceId);
+	const items: HudMenuItem[] = [{ kind: "heading", label: t("recording.webcam") }];
+	if (webcamEnabled) {
+		items.push({ kind: "action", id: WEBCAM_OFF_ID, label: t("recording.turnOffWebcam") });
+		if (canToggleFloatingPreview) {
+			items.push({
+				kind: "check",
+				id: FLOATING_PREVIEW_ID,
+				label: t("recording.showFloatingWebcamPreview"),
+				checked: showFloatingWebcamPreview,
+			});
+		}
+	}
+	if (cameraAllowed && !webcamEnabled) {
+		items.push({ kind: "heading", label: t("recording.selectWebcamToEnable") });
+	}
+	if (cameraAllowed) {
+		if (items.length > 1) items.push({ kind: "separator" });
+		for (const device of videoDevices) {
+			items.push({
+				kind: "check",
+				id: `${CAMERA_DEVICE_PREFIX}${device.deviceId}`,
+				label: device.label,
+				checked: isSelectedDevice(device.deviceId),
+			});
+		}
+		if (videoDevices.length === 0) {
+			items.push({ kind: "heading", label: t("recording.noWebcamsFound") });
+		}
+	}
+	if (cameraPermission === "checking") {
+		items.push({ kind: "heading", label: appT("settings.permissions.checking") });
+	}
+	if (!cameraAllowed && cameraPermission !== "checking") {
+		items.push({
+			kind: "action",
+			id: CAMERA_SETTINGS_ID,
+			label: appT("settings.permissions.openSystemSettings"),
+		});
+	}
+	const icons: Record<string, ReactNode> = {
+		[WEBCAM_OFF_ID]: <VideoOff size={16} />,
+		[FLOATING_PREVIEW_ID]: showFloatingWebcamPreview ? <EyeOff size={16} /> : <Eye size={16} />,
+		[CAMERA_SETTINGS_ID]: <VideoOff size={16} />,
+		...Object.fromEntries(
+			videoDevices.map((device) => [
+				`${CAMERA_DEVICE_PREFIX}${device.deviceId}`,
+				isSelectedDevice(device.deviceId) ? (
+					<Video key={device.deviceId} size={16} />
+				) : (
+					<VideoOff key={device.deviceId} size={16} />
+				),
+			]),
+		),
+	};
+
 	return (
-		<HudPopover
+		<HudMenu
 			open={open}
 			onOpenChange={(nextOpen) => {
 				if (!nextOpen) {
@@ -77,51 +139,35 @@ export function WebcamPopover({
 				requestOpen(POPOVER_ID);
 			}}
 			trigger={trigger}
+			items={items}
+			icons={icons}
+			// Permission and the camera list load when the menu opens.
+			ready={cameraPermission !== "checking" && (!cameraAllowed || videoDevices.length > 0)}
+			disabled={disabled}
+			onSelect={(id) => {
+				if (id === WEBCAM_OFF_ID) {
+					onDisableWebcam();
+				} else if (id === FLOATING_PREVIEW_ID) {
+					onToggleFloatingPreview();
+				} else if (id === CAMERA_SETTINGS_ID) {
+					void window.electronAPI.openMediaPermissionPreferences("camera");
+				} else if (id.startsWith(CAMERA_DEVICE_PREFIX)) {
+					const deviceId = id.slice(CAMERA_DEVICE_PREFIX.length);
+					if (videoDevices.some((device) => device.deviceId === deviceId)) {
+						onSelectVideoDevice(deviceId);
+					}
+				}
+			}}
 			align="center"
 			label={t("recording.cameraSettings", "Camera settings")}
 			tooltip={tooltip}
 			description={cameraState}
-		>
-			<div className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--launch-label)]">
-				{t("recording.webcam")}
-			</div>
-			{webcamEnabled && (
-				<>
-					<DropdownItem
-						icon={<VideoOff size={16} />}
-						onClick={() => {
-							onDisableWebcam();
-							requestClose(POPOVER_ID);
-						}}
-					>
-						{t("recording.turnOffWebcam")}
-					</DropdownItem>
-					{canToggleFloatingPreview ? (
-						<DropdownItem
-							icon={
-								showFloatingWebcamPreview ? <EyeOff size={16} /> : <Eye size={16} />
-							}
-							selected={showFloatingWebcamPreview}
-							onClick={onToggleFloatingPreview}
-						>
-							{showFloatingWebcamPreview
-								? t("recording.hideFloatingWebcamPreview")
-								: t("recording.showFloatingWebcamPreview")}
-						</DropdownItem>
-					) : null}
-				</>
-			)}
-			{cameraAllowed && !webcamEnabled && (
-				<div className="px-3 py-2 text-xs text-[var(--launch-text-muted)]">
-					{t("recording.selectWebcamToEnable")}
-				</div>
-			)}
-			{showWebcamControls && (
-				<div className="flex justify-center px-3 py-2">
-					{previewError ? (
+			companion={
+				showWebcamControls ? (
+					previewError ? (
 						<WebcamUnavailable error={previewError} />
 					) : (
-						<div className="relative h-24 w-24">
+						<div className="relative h-20 w-20">
 							<video
 								ref={setWebcamPreviewNode}
 								className="h-full w-full object-cover bg-[var(--launch-hover)]"
@@ -129,54 +175,13 @@ export function WebcamPopover({
 								playsInline
 								style={{
 									transform: "scaleX(-1)",
-									clipPath: getWebcamClipPath(roundness, 96, 96, shape),
+									clipPath: getWebcamClipPath(roundness, 80, 80, shape),
 								}}
 							/>
 						</div>
-					)}
-				</div>
-			)}
-			{cameraAllowed &&
-				videoDevices.map((device) => (
-					<DropdownItem
-						key={device.deviceId}
-						icon={
-							webcamEnabled &&
-							(webcamDeviceId === device.deviceId ||
-								selectedVideoDeviceId === device.deviceId) ? (
-								<Video size={16} />
-							) : (
-								<VideoOff size={16} />
-							)
-						}
-						selected={
-							webcamEnabled &&
-							(webcamDeviceId === device.deviceId ||
-								selectedVideoDeviceId === device.deviceId)
-						}
-						onClick={() => onSelectVideoDevice(device.deviceId)}
-					>
-						{device.label}
-					</DropdownItem>
-				))}
-			{cameraAllowed && videoDevices.length === 0 && (
-				<div className="text-center text-xs text-[var(--launch-text-muted)] py-4">
-					{t("recording.noWebcamsFound")}
-				</div>
-			)}
-			{cameraPermission === "checking" && (
-				<p role="status" className="px-3 py-2 text-xs text-[var(--launch-text-muted)]">
-					{appT("settings.permissions.checking")}
-				</p>
-			)}
-			{!cameraAllowed && cameraPermission !== "checking" && (
-				<DropdownItem
-					icon={<VideoOff size={16} />}
-					onClick={() => void window.electronAPI.openMediaPermissionPreferences("camera")}
-				>
-					{appT("settings.permissions.openSystemSettings")}
-				</DropdownItem>
-			)}
-		</HudPopover>
+					)
+				) : null
+			}
+		/>
 	);
 }
