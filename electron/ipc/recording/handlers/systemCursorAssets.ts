@@ -22,8 +22,16 @@ export async function getSystemCursorAssets() {
 		return cachedSystemCursorAssets ?? {};
 	}
 	const sourcePath = getSystemCursorHelperSourcePath();
-	const sourceStat = await fs.stat(sourcePath);
-	if (cachedSystemCursorAssets && cachedSystemCursorAssetsSourceMtimeMs === sourceStat.mtimeMs) {
+	// Packaged apps ship only the built helper, not its Swift source; the
+	// helper then never changes, so one result serves the whole session.
+	const sourceMtimeMs = await fs
+		.stat(sourcePath)
+		.then((stat) => stat.mtimeMs)
+		.catch((error: NodeJS.ErrnoException) => {
+			if (error.code === "ENOENT") return 0;
+			throw error;
+		});
+	if (cachedSystemCursorAssets && cachedSystemCursorAssetsSourceMtimeMs === sourceMtimeMs) {
 		return cachedSystemCursorAssets;
 	}
 	const binaryPath = await ensureSwiftHelperBinary(
@@ -51,6 +59,6 @@ export async function getSystemCursorAssets() {
 		),
 	) as Record<string, import("../../types").SystemCursorAsset>;
 	setCachedSystemCursorAssets(result);
-	setCachedSystemCursorAssetsSourceMtimeMs(sourceStat.mtimeMs);
+	setCachedSystemCursorAssetsSourceMtimeMs(sourceMtimeMs);
 	return result;
 }

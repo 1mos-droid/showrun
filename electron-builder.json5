@@ -15,7 +15,8 @@
     "node_modules/ffprobe-static/**",
     "node_modules/uiohook-napi/**",
     "node_modules/sherpa-onnx-*/**",
-    "electron/native/bin/**"
+    "electron/native/bin/**",
+    "electron/native/nvidia-cuda-compositor/*.{mjs,cjs}"
   ],
   "productName": "Showrun",
   "protocols": [
@@ -40,6 +41,10 @@
     "!dist/wallpapers/**",
     "dist-electron",
     "electron/native/bin",
+    // The experimental CUDA export runs this script and its cursor-atlas helper
+    // next to the packaged compositor; without them it always falls back.
+    "electron/native/nvidia-cuda-compositor/run-mp4-pipeline.mjs",
+    "electron/native/nvidia-cuda-compositor/render-tahoe-cursor-atlas.cjs",
     // Speech model weights belong in userData after an explicit model download.
     "!**/ggml-*.bin",
     "!**/*.onnx",

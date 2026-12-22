@@ -22,6 +22,10 @@ vi.mock("node:fs/promises", () => ({
 	default: { mkdir: mocks.mkdir, rm: mocks.rm, stat: mocks.stat },
 }));
 vi.mock("../../ffmpeg/binary", () => ({ getFfprobeBinaryPath: () => "ffprobe" }));
+vi.mock("../../paths/binaries", () => ({
+	ensureSwiftHelperBinary: async () => "recordly-metal-export",
+	resolveUnpackedAppPath: (...segments: string[]) => segments.join("/"),
+}));
 vi.mock("../../nativeVideoExport", () => ({
 	buildNativeStaticLayoutChunks: () => [{ index: 0, startSec: 0, durationSec: 1 }],
 	buildNativeVideoExportArgs: mocks.buildExportArgs,

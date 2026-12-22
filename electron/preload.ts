@@ -758,9 +758,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			portalFrame,
 		);
 	},
-	setCursorScale: (scale: number) => {
-		return ipcRenderer.invoke("set-cursor-scale", scale);
-	},
 	scanMaskRegions: (request: import("./ipc/register/visionMasks").ScanRequest) =>
 		ipcRenderer.invoke("scan-mask-regions", request),
 	cancelMaskTracking: () => ipcRenderer.invoke("cancel-mask-tracking"),
@@ -1227,21 +1224,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		ipcRenderer.on("update-toast-state", listener);
 		return () => ipcRenderer.removeListener("update-toast-state", listener);
 	},
-	onUpdateReadyToast: (
-		callback: (payload: {
-			version: string;
-			detail: string;
-			delayMs: number;
-			isPreview?: boolean;
-		}) => void,
-	) => {
-		const listener = (
-			_event: Electron.IpcRendererEvent,
-			payload: { version: string; detail: string; delayMs: number; isPreview?: boolean },
-		) => callback(payload);
-		ipcRenderer.on("update-ready-toast", listener);
-		return () => ipcRenderer.removeListener("update-ready-toast", listener);
-	},
+
 	agentCheckpoint: (request: import("../src/shared/editorAgent").CheckpointRequest) =>
 		ipcRenderer.invoke("agent-checkpoint", request),
 	detectAgents: () => ipcRenderer.invoke("detect-agents"),
@@ -1325,9 +1308,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			callback(isFullscreen);
 		ipcRenderer.on("window-fullscreen-changed", listener);
 		return () => ipcRenderer.removeListener("window-fullscreen-changed", listener);
-	},
-	getLinuxWindowSystem: () => {
-		return ipcRenderer.invoke("get-linux-window-system");
 	},
 	ackAuthCallbackUrl: (url: string) => ipcRenderer.invoke("auth:ack-callback", url),
 	getPendingAuthCallbackUrl: () => ipcRenderer.invoke("auth:get-pending-callback"),

@@ -1279,14 +1279,6 @@ interface Window {
 		onUpdateToastStateChanged: (
 			callback: (payload: UpdateToastState | null) => void,
 		) => () => void;
-		onUpdateReadyToast: (
-			callback: (payload: {
-				version: string;
-				detail: string;
-				delayMs: number;
-				isPreview?: boolean;
-			}) => void,
-		) => () => void;
 		agentCheckpoint: (
 			request: import("../src/shared/editorAgent").CheckpointRequest,
 		) => Promise<unknown>;
@@ -1320,7 +1312,6 @@ interface Window {
 		getPlatform: () => Promise<string>;
 		isWindowFullscreen: () => Promise<boolean>;
 		onWindowFullscreenChanged: (callback: (isFullscreen: boolean) => void) => () => void;
-		getLinuxWindowSystem: () => Promise<"wayland" | "x11" | null>;
 		ackAuthCallbackUrl: (url: string) => Promise<void>;
 		getPendingAuthCallbackUrl: () => Promise<string | null>;
 		onAuthCallbackUrl: (callback: (url: string) => void) => () => void;
