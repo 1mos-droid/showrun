@@ -294,5 +294,6 @@
 		"durationSeconds": "Süre (saniye)",
 		"invalidDuration": "Sıfırdan büyük bir süre girin.",
 		"changed": "Kitaplık değişti. Seçiminizi tekrar gözden geçirin."
-	}
+	},
+	"recordTileHint": "Ekran, pencere veya alan"
 }

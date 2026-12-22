@@ -66,6 +66,12 @@
 			"upToDateTitle": "Showrun {{version}} is up to date.",
 			"availableTitle": "Showrun {{version}} is available.",
 			"availableGenericTitle": "An update is available."
+		},
+		"tally": {
+			"ready": "Ready",
+			"onAir": "On air",
+			"hold": "Hold",
+			"saving": "Saving"
 		}
 	},
 	"sourceSelector": {

@@ -294,5 +294,6 @@
 		"durationSeconds": "Dauer (Sekunden)",
 		"invalidDuration": "Gib eine Dauer größer als null ein.",
 		"changed": "Die Bibliothek hat sich geändert. Auswahl erneut prüfen."
-	}
+	},
+	"recordTileHint": "Bildschirm, Fenster oder Bereich"
 }

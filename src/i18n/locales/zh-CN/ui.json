@@ -294,5 +294,6 @@
 		"durationSeconds": "时长（秒）",
 		"invalidDuration": "请输入大于零的时长。",
 		"changed": "媒体库已更改。请重新检查所选项。"
-	}
+	},
+	"recordTileHint": "屏幕、窗口或区域"
 }

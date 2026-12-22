@@ -66,6 +66,12 @@
 			"upToDateTitle": "Showrun {{version}} güncel.",
 			"availableTitle": "Showrun {{version}} hazır.",
 			"availableGenericTitle": "Bir güncelleme mevcut."
+		},
+		"tally": {
+			"ready": "Hazır",
+			"onAir": "Yayında",
+			"hold": "Duraklatıldı",
+			"saving": "Kaydediliyor"
 		}
 	},
 	"sourceSelector": {

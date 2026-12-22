@@ -7,6 +7,7 @@ import { ThemeProvider } from "./contexts/ThemeContext.tsx";
 import { installFeedbackDiagnostics } from "./lib/feedback/diagnostics";
 import "./lib/uiMotion";
 import "./index.css";
+import "./styles/showrun-studio.css";
 
 installFeedbackDiagnostics();
 

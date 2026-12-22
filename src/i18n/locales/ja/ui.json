@@ -294,5 +294,6 @@
 		"durationSeconds": "長さ（秒）",
 		"invalidDuration": "0より大きい長さを入力してください。",
 		"changed": "ライブラリが変更されました。選択内容をもう一度確認してください。"
-	}
+	},
+	"recordTileHint": "画面・ウィンドウ・範囲"
 }

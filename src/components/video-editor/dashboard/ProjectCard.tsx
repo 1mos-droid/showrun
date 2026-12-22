@@ -165,7 +165,7 @@ export function ProjectCard({
 					openEntry(entry, event.detail > 0 && !webUrl ? event.currentTarget : undefined);
 				}}
 				aria-pressed={selecting ? selected.includes(entry.path) : undefined}
-				className={`project-preview-glass relative block h-auto w-full min-w-0 rounded-xl p-0 transition-none focus-visible:ring-2 focus-visible:ring-accent ${dragging ? "opacity-50" : ""}`}
+				className={`project-preview-glass showrun-viewfinder relative block h-auto w-full min-w-0 rounded-xl p-0 transition-none focus-visible:ring-2 focus-visible:ring-accent ${dragging ? "opacity-50" : ""}`}
 			>
 				<div
 					className="w-full rounded-[inherit]"
@@ -291,7 +291,7 @@ export function ProjectCard({
 					>
 						<motion.p
 							{...metadataLayout}
-							className={`text-xs text-muted-foreground tabular-nums ${!webUrl ? "min-w-0 truncate" : "shrink-0 whitespace-nowrap"}`}
+							className={`showrun-mono text-[11px] text-muted-foreground tabular-nums ${!webUrl ? "min-w-0 truncate" : "shrink-0 whitespace-nowrap"}`}
 						>
 							{centerTitle && (
 								<span className="project-card-duration" ref={setDurationTarget} />

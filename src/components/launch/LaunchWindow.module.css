@@ -6,6 +6,8 @@
 	-webkit-app-region: no-drag;
 }
 
+/* The recording bar is a small console: graphite in every theme, with a
+   tally light and a timecode-style status label. */
 .bar {
 	cursor: grab;
 	touch-action: none;
@@ -15,14 +17,62 @@
 	gap: 10px;
 	width: max-content;
 	max-width: 1200px;
-	background: var(--launch-bar-bg);
-	border: 1px solid var(--launch-bar-border);
-	border-radius: var(--radius-xl);
-	padding: 8px 12px;
-	box-shadow: var(--launch-bar-shadow);
+	background:
+		linear-gradient(oklch(100% 0 0 / 0.045), transparent 45%),
+		oklch(17.5% 0.01 45 / 0.97);
+	color: oklch(95% 0.008 75);
+	border: 1px solid oklch(100% 0 0 / 0.11);
+	border-radius: 10px;
+	padding: 7px 10px 7px 12px;
+	box-shadow:
+		0 1px 0 oklch(100% 0 0 / 0.06) inset,
+		0 10px 28px -10px oklch(0% 0 0 / 0.55),
+		0 0 0 1px oklch(0% 0 0 / 0.35);
 	overflow: visible;
 	position: relative;
 	transform-origin: center bottom;
+}
+
+/* A thin line along the top edge lights up while the take is live. */
+.bar::before {
+	content: "";
+	position: absolute;
+	inset: -1px 18% auto;
+	height: 2px;
+	border-radius: 2px;
+	background: var(--showrun-tally);
+	opacity: 0;
+	transition: opacity 200ms ease-out;
+	pointer-events: none;
+}
+.bar[data-recording-state="recording"]::before {
+	opacity: 1;
+	box-shadow: 0 0 12px 1px var(--showrun-tally-glow);
+}
+
+.tally {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding-right: 10px;
+	margin-right: 2px;
+	border-right: 1px solid oklch(100% 0 0 / 0.1);
+	height: 24px;
+	flex-shrink: 0;
+	pointer-events: none;
+}
+
+.tallyLabel {
+	font-family: var(--app-font-mono);
+	font-size: 10.5px;
+	font-weight: 500;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: oklch(80% 0.012 60);
+	min-width: 5.5ch;
+}
+.bar[data-recording-state="recording"] .tallyLabel {
+	color: oklch(86% 0.1 27);
 }
 
 .barStateViewport {
@@ -69,9 +119,17 @@
 	-webkit-app-region: no-drag;
 }
 
-.recordingControls .recordControl {
-	border-radius: 50%;
-	corner-shape: round;
+/* Record is a rounded square with a ring, like a camera's record key. */
+.recordingControls .recordControl,
+.recordControl {
+	border-radius: 9px;
+	background: var(--showrun-tally);
+	box-shadow:
+		0 0 0 1px oklch(100% 0 0 / 0.18) inset,
+		0 0 0 3px oklch(63% 0.23 27 / 0.22);
+}
+.recordControl:hover {
+	background: color-mix(in oklab, var(--showrun-tally) 88%, white);
 }
 
 .recordingControls .sourceControl {
@@ -248,11 +306,11 @@
 }
 
 .recDot {
-	width: 14px;
-	height: 14px;
+	width: 12px;
+	height: 12px;
 	border-radius: 50%;
-	corner-shape: round;
 	background: #fff;
+	box-shadow: 0 0 0 2px oklch(100% 0 0 / 0.25);
 }
 
 .stopSquare {

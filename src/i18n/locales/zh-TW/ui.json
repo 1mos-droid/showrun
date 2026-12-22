@@ -294,5 +294,6 @@
 		"durationSeconds": "長度（秒）",
 		"invalidDuration": "請輸入大於零的長度。",
 		"changed": "媒體庫已變更。請重新檢查所選項目。"
-	}
+	},
+	"recordTileHint": "螢幕、視窗或區域"
 }

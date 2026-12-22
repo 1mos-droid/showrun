@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ErrorReportButton } from "@/components/feedback/ErrorReportButton";
 import { LocalizedError } from "@/components/feedback/LocalizedError";
 import { Button } from "@/components/ui/button";
-import { Cloud, ImageSquare } from "@/components/ui/icons";
+import { Cloud } from "@/components/ui/icons";
 import { VirtualGrid } from "@/components/ui/virtual-grid";
 import { useI18n as useUiLocale } from "@/contexts/I18nContext";
 import { CLOUD_SHARE_ENDPOINT } from "../cloud/endpoint";
@@ -337,11 +337,13 @@ export function DashboardGrid({
 				) : null}
 				{showEmptyState && (
 					<div className="flex min-h-64 flex-col items-center justify-center gap-3 py-8 text-center text-sm text-muted-foreground">
-						<ImageSquare
+						<span
 							aria-hidden="true"
-							weight="fill"
-							className="size-8 opacity-30"
-						/>
+							data-viewfinder="always"
+							className="showrun-viewfinder showrun-empty-frame"
+						>
+							<span className="showrun-tally" data-tone="agent" />
+						</span>
 						<h2 className="text-base font-medium text-foreground">
 							{hasContentFilters
 								? isRaw

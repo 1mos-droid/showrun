@@ -294,5 +294,6 @@
 		"durationSeconds": "Durata (secondi)",
 		"invalidDuration": "Inserisci una durata maggiore di zero.",
 		"changed": "La libreria è cambiata. Verifica di nuovo la selezione."
-	}
+	},
+	"recordTileHint": "Schermo, finestra o area"
 }

@@ -103,7 +103,7 @@ export function Dashboard(props: DashboardProps) {
 							</AppFrameHeader>
 							<div className="flex min-h-0 flex-1">
 								<DashboardSidebar {...view} />
-								<Card className="app-frame-surface my-3 mr-3 flex min-h-0 min-w-0 flex-1 flex-col gap-0 overflow-hidden rounded-3xl bg-surface p-0 shadow-sm">
+								<Card className="app-frame-surface showrun-stage my-3 mr-3 flex min-h-0 min-w-0 flex-1 flex-col gap-0 overflow-hidden rounded-lg bg-surface p-0">
 									{model.section !== "settings" && model.section !== "shared" && (
 										<>
 											<DashboardAnnouncements

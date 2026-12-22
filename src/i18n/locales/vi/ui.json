@@ -294,5 +294,6 @@
 		"durationSeconds": "Thời lượng (giây)",
 		"invalidDuration": "Nhập thời lượng lớn hơn 0.",
 		"changed": "Thư viện đã thay đổi. Hãy xem lại các mục đã chọn."
-	}
+	},
+	"recordTileHint": "Màn hình, cửa sổ hoặc vùng"
 }

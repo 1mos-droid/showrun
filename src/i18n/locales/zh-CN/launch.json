@@ -66,6 +66,12 @@
 			"upToDateTitle": "Showrun {{version}} 已是最新版本。",
 			"availableTitle": "Showrun {{version}} 可更新。",
 			"availableGenericTitle": "有可用更新。"
+		},
+		"tally": {
+			"ready": "就绪",
+			"onAir": "录制中",
+			"hold": "已暂停",
+			"saving": "保存中"
 		}
 	},
 	"sourceSelector": {
