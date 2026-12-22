@@ -80,6 +80,29 @@ function portalDesktop(): AgentDesktop | null {
 	}
 	const desktop = new PortalDesktop({
 		startHelper: () => startPortalHelper(helper),
+		desktopBounds: () => {
+			// Every screen, shared or not, since the Screenshot portal captures them all.
+			const displays = screen.getAllDisplays();
+			if (displays.length === 0) return null;
+			// Some Wayland setups give Electron no screen positions, so every
+			// screen sits at 0,0. Overlapping screens mean the layout is unknown.
+			const overlap = displays.some((a, i) =>
+				displays.some(
+					(b, j) =>
+						i < j &&
+						a.bounds.x < b.bounds.x + b.bounds.width &&
+						b.bounds.x < a.bounds.x + a.bounds.width &&
+						a.bounds.y < b.bounds.y + b.bounds.height &&
+						b.bounds.y < a.bounds.y + a.bounds.height,
+				),
+			);
+			if (overlap) return null;
+			const left = Math.min(...displays.map((d) => d.bounds.x));
+			const top = Math.min(...displays.map((d) => d.bounds.y));
+			const right = Math.max(...displays.map((d) => d.bounds.x + d.bounds.width));
+			const bottom = Math.max(...displays.map((d) => d.bounds.y + d.bounds.height));
+			return { x: left, y: top, width: right - left, height: bottom - top };
+		},
 		decodeImage: (data) => {
 			const image = nativeImage.createFromBuffer(data);
 			if (image.isEmpty()) throw new Error("Could not read the screenshot");

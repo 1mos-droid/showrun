@@ -171,6 +171,61 @@ describe("PortalDesktop", () => {
 		expect(removed).toEqual(["/tmp/shot.png"]);
 	});
 
+	it("cuts out the shared screen when the person shared one of two", async () => {
+		const images: string[] = [];
+		const { helper } = fakeHelper([{ node: 52, position: [1920, 0], size: [1280, 720] }]);
+		const desktop = new PortalDesktop({
+			startHelper: () => helper,
+			// Both screens are in the screenshot, though only the second is shared.
+			desktopBounds: () => ({ x: 0, y: 0, width: 3200, height: 1080 }),
+			decodeImage: () => fakeImage(6400, 2160, images),
+			readFile: async () => Buffer.from("image"),
+			removeFile: async () => undefined,
+			sleep: async () => undefined,
+		});
+		await desktop.screenshot(await desktop.monitor("screen-1"), { scale: 0.5 });
+		expect(images).toEqual(["crop 3840,0 2560x1440", "resize 640x360"]);
+	});
+
+	it("takes the whole shot as it is when one screen is the whole desktop", async () => {
+		const images: string[] = [];
+		const { helper } = fakeHelper([{ node: 51, position: [0, 0], size: [1920, 1080] }]);
+		const desktop = new PortalDesktop({
+			startHelper: () => helper,
+			desktopBounds: () => null,
+			decodeImage: () => fakeImage(1920, 1080, images),
+			readFile: async () => Buffer.from("image"),
+			removeFile: async () => undefined,
+			sleep: async () => undefined,
+		});
+		await desktop.screenshot(await desktop.monitor(), { scale: 1 });
+		expect(images).toEqual(["resize 1920x1080"]);
+	});
+
+	it("starts the helper again after it crashed", async () => {
+		let alive = true;
+		const crashed: PortalHelper = {
+			ready: Promise.resolve(STREAMS),
+			send: vi.fn(async () => {
+				alive = false;
+				throw new Error("The portal helper stopped");
+			}),
+			close: vi.fn(),
+			alive: () => alive,
+		};
+		const { helper, sent } = fakeHelper();
+		const startHelper = vi.fn().mockReturnValueOnce(crashed).mockReturnValue(helper);
+		const desktop = new PortalDesktop({
+			startHelper,
+			decodeImage: () => fakeImage(1, 1, []),
+			sleep: async () => undefined,
+		});
+		await expect(desktop.click("left", 1)).rejects.toThrow("stopped");
+		await desktop.click("left", 1);
+		expect(startHelper).toHaveBeenCalledTimes(2);
+		expect(sent).toHaveLength(2);
+	});
+
 	it("says windows can't be listed or brought forward here", async () => {
 		const { desktop } = make();
 		expect(await desktop.windows()).toEqual([]);

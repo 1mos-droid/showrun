@@ -87,14 +87,25 @@ export function macButtonScript(button: MouseButton, action: "click" | "down" | 
 }
 
 export function macScrollScript(dx: number, dy: number) {
-	// Line units; Quartz counts up and left as positive.
-	// CGEventCreateScrollWheelEvent2 is the non-variadic form scripts can call;
-	// older systems fall back to the vertical-only call.
-	return `${PRELUDE}let event; try { event = $.CGEventCreateScrollWheelEvent2(null, 1, 2, ${-dy}, ${-dx}, 0); } catch (e) { event = $.CGEventCreateScrollWheelEvent(null, 1, 1, ${-dy}); } $.CGEventPost(0, event);`;
+	// Quartz counts up and left as positive. Scripts can't call the variadic
+	// CGEventCreateScrollWheelEvent, so make a plain event, turn it into a
+	// scroll-wheel event (type 22) and set its line deltas: field 11 is the
+	// vertical axis, 12 the horizontal one.
+	return `${PRELUDE}const event = $.CGEventCreate(null); $.CGEventSetType(event, 22); $.CGEventSetIntegerValueField(event, 11, ${-Math.round(dy)}); $.CGEventSetIntegerValueField(event, 12, ${-Math.round(dx)}); $.CGEventPost(0, event);`;
 }
 
+/**
+ * Types text. System Events' keystroke skips line breaks and tabs, so those
+ * are pressed as the Return (36) and Tab (48) keys between the runs of text.
+ */
 export function macTypeScript(text: string) {
-	return `Application("System Events").keystroke(${JSON.stringify(text)});`;
+	const steps: string[] = [];
+	for (const part of text.replace(/\r\n?/g, "\n").split(/([\n\t])/)) {
+		if (part === "\n") steps.push("events.keyCode(36);");
+		else if (part === "\t") steps.push("events.keyCode(48);");
+		else if (part) steps.push(`events.keystroke(${JSON.stringify(part)});`);
+	}
+	return `const events = Application("System Events"); ${steps.join(" ")}`;
 }
 
 export function macKeysScript(chord: Chord) {

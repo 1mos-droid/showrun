@@ -9,6 +9,8 @@ import {
 	parseTesseractTsv,
 	runTesseract,
 	scaleBox,
+	tesseractCommand,
+	tesseractInstallHint,
 } from "./screenText";
 
 // Real `tesseract --psm 11 tsv` output for fixtures/save-dialog.png: a menu
@@ -81,5 +83,26 @@ describe.skipIf(!hasTesseract)("with Tesseract installed", () => {
 		const found = findText(parseTesseractTsv(await runTesseract(image)), "Save");
 		expect(found[0]).toMatchObject({ whole: true });
 		expect(boxCenter(found[0]).x).toBeGreaterThan(380);
+	});
+});
+
+describe("finding Tesseract", () => {
+	it("looks where Homebrew and the Windows installer put it, since apps don't get the shell's PATH", () => {
+		expect(
+			tesseractCommand("darwin", {}, (file) => file === "/opt/homebrew/bin/tesseract"),
+		).toBe("/opt/homebrew/bin/tesseract");
+		expect(
+			tesseractCommand("win32", { ProgramFiles: "C:\\Program Files" }, (file) =>
+				file.includes("Tesseract-OCR"),
+			),
+		).toMatch(/Tesseract-OCR.tesseract\.exe$/);
+		expect(tesseractCommand("linux", {}, () => true)).toBe("tesseract");
+		expect(tesseractCommand("darwin", {}, () => false)).toBe("tesseract");
+	});
+
+	it("says how to install it on each system", () => {
+		expect(tesseractInstallHint("darwin")).toContain("brew install tesseract");
+		expect(tesseractInstallHint("win32")).toContain("UB-Mannheim");
+		expect(tesseractInstallHint("linux")).toContain("apt install tesseract-ocr");
 	});
 });

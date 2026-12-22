@@ -25,7 +25,7 @@ function runJxa(script: string) {
 		CGEventPost: record("post"),
 		CGEventCreate: () => ({}),
 		CGEventGetLocation: () => ({ x: 7, y: 9 }),
-		CGEventCreateScrollWheelEvent2: record("scroll"),
+		CGEventSetType: record("type"),
 	};
 	const systemEvents = { keystroke: record("keystroke"), keyCode: record("keyCode") };
 	const Application = (name: string) =>
@@ -71,12 +71,25 @@ describe("macOS scripts", () => {
 		expect(right[0]).toEqual(["mouse", null, 3, { x: 7, y: 9 }, 1]);
 	});
 
-	it("scrolls down and right as positive numbers", () => {
-		expect(runJxa(macScrollScript(2, 3))[0]).toEqual(["scroll", null, 1, 2, -3, -2, 0]);
+	it("scrolls down and right as positive numbers, with no variadic call", () => {
+		const script = macScrollScript(2, 3);
+		expect(script).not.toContain("CGEventCreateScrollWheelEvent");
+		expect(runJxa(script)).toEqual([
+			["type", {}, 22],
+			["field", {}, 11, -3],
+			["field", {}, 12, -2],
+			["post", 0, {}],
+		]);
 	});
 
 	it("types text and presses chords through System Events", () => {
-		expect(runJxa(macTypeScript('say "hi"\n'))).toEqual([["keystroke", 'say "hi"\n']]);
+		expect(runJxa(macTypeScript('say "hi"\nok\tdone'))).toEqual([
+			["keystroke", 'say "hi"'],
+			["keyCode", 36],
+			["keystroke", "ok"],
+			["keyCode", 48],
+			["keystroke", "done"],
+		]);
 		expect(runJxa(macKeysScript({ modifiers: ["super", "shift"], key: "4" }))).toEqual([
 			["keystroke", "4", { using: ["command down", "shift down"] }],
 		]);
