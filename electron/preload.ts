@@ -1243,6 +1243,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	agentCheckpoint: (request: import("../src/shared/editorAgent").CheckpointRequest) =>
 		ipcRenderer.invoke("agent-checkpoint", request),
 	detectAgents: () => ipcRenderer.invoke("detect-agents"),
+	desktopControl: (enabled?: boolean) => ipcRenderer.invoke("desktop-control", enabled),
 	agentSettings: (action?: import("../src/shared/editorAgent").AgentAction) =>
 		ipcRenderer.invoke("agent-settings", action),
 	agentCaptureReceipt: (receipt: { recordingId: string; fileName: string }) =>

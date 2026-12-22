@@ -4,6 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+// @ts-expect-error The agent server package is plain JavaScript.
+import { registerDesktop } from "../../services/recordly-mcp/desktop.mjs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	agentControlPort,
@@ -287,6 +291,56 @@ describe("agent control server", () => {
 			expect(dispatched.at(-1)).toBe("dispatch hl.dsp.cursor.move({x=5, y=6})");
 		} finally {
 			await client.close();
+		}
+	});
+
+	it("reaches agents connected through Connect agents as desktop_* tools", async () => {
+		await start();
+		// The editor agent server every connected app already runs.
+		const editor = new McpServer({ name: "recordly", version: "0" });
+		editor.registerTool("list_projects", { description: "List." }, async () => ({
+			content: [],
+		}));
+		const stopBridge = registerDesktop({
+			server: editor,
+			canUse: async () => true,
+			configPath: path.join(dir, "agent-control.json"),
+			pollMs: 50,
+		});
+		const [a, b] = InMemoryTransport.createLinkedPair();
+		await editor.connect(a);
+		const agent = new Client({ name: "claude", version: "0" });
+		await agent.connect(b);
+		try {
+			let names: string[] = [];
+			for (let i = 0; i < 60 && !names.includes("desktop_run_steps"); i++) {
+				await new Promise((resolve) => setTimeout(resolve, 50));
+				names = (await agent.listTools()).tools.map((tool) => tool.name);
+			}
+			expect(names).toEqual(
+				expect.arrayContaining([
+					"desktop_screenshot",
+					"desktop_click",
+					"desktop_run_steps",
+					"desktop_read_screen",
+					"desktop_start_recording",
+				]),
+			);
+			const result = await agent.callTool({
+				name: "desktop_run_steps",
+				arguments: { steps: [{ do: "move", x: 7, y: 8 }] },
+			});
+			expect(result.isError).toBeFalsy();
+			expect(dispatched.at(-1)).toBe("dispatch hl.dsp.cursor.move({x=7, y=8})");
+			// Bad arguments are caught before they reach the desktop.
+			const bad = await agent.callTool({
+				name: "desktop_run_steps",
+				arguments: { steps: [{ do: "launch" }] },
+			});
+			expect(bad.isError).toBe(true);
+		} finally {
+			stopBridge();
+			await agent.close();
 		}
 	});
 

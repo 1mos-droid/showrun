@@ -17,7 +17,7 @@ import {
 	Tray,
 } from "electron";
 import { hasCompletedOnboarding } from "../src/shared/onboarding";
-import { startAgentControlServer } from "./agent/agentControlServer";
+import { createDesktopControl } from "./agent/desktopControl";
 import { isDemoSession } from "./agentDemo";
 import { activateFromDesktopIcon } from "./appActivation";
 import { createAppLinkRelay, findActivationLink, shouldForwardPlainLaunch } from "./appLinkRelay";
@@ -1621,8 +1621,10 @@ app.whenReady().then(async () => {
 	);
 	startupWindowsReady = true;
 	refreshHyprlandSharePicker();
-	void startAgentControlServer({
+	const desktopControl = createDesktopControl({
 		configPath: path.join(app.getPath("userData"), "agent-control.json"),
+		readSetting: readAppSetting,
+		writeSetting: (key, value) => writeAppSetting(key, value),
 		recording: {
 			isRecording: () => desktopRecordingActive,
 			requestStart: () => {
@@ -1636,7 +1638,14 @@ app.whenReady().then(async () => {
 			},
 			requestStop: requestStopRecording,
 		},
-	}).catch((error) => console.error("[agent-control] Could not start:", error));
+	});
+	ipcMain.handle("desktop-control", (event, enabled: unknown) => {
+		if (!isTrustedRenderer(event)) throw new Error("Invalid renderer");
+		return desktopControl.apply(typeof enabled === "boolean" ? enabled : undefined);
+	});
+	void desktopControl
+		.init()
+		.catch((error) => console.error("[agent-control] Could not start:", error));
 	if (process.platform !== "darwin") {
 		void appLinks.listen(bringAppForward);
 		app.on("browser-window-focus", () => void appLinks.markFocused());

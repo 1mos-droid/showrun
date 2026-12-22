@@ -593,10 +593,13 @@ export async function startAgentControlServer(options: {
 	env?: NodeJS.ProcessEnv;
 	configPath: string;
 	recording: AgentRecordingControl;
+	/** Serve on this port; without it, the start-up variable decides. */
+	port?: number;
 }): Promise<(() => Promise<void>) | null> {
 	const env = options.env ?? process.env;
 	// RECORDLY_AGENT_CONTROL still works for setups made before the rename.
-	const port = agentControlPort(env.SHOWRUN_AGENT_CONTROL ?? env.RECORDLY_AGENT_CONTROL);
+	const port =
+		options.port ?? agentControlPort(env.SHOWRUN_AGENT_CONTROL ?? env.RECORDLY_AGENT_CONTROL);
 	if (port === null) return null;
 	const desktop = HyprlandDesktop.detect(env);
 	if (!desktop) {
