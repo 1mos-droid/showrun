@@ -32,11 +32,11 @@ Agent control currently supports Linux on Hyprland, using `ydotool` (with `ydoto
 
 2. Showrun writes its address and access token to `agent-control.json` in its user data folder (`~/.config/Showrun-dev/` in development). That file contains a ready-made `claude mcp add …` command for Claude Code.
 3. Ask the agent to record a demo. The agent asks you which screen or window to record, then Showrun starts recording it.
-4. To skip Hyprland's screen-share picker, let the agent run `set_up_screen_picker` once (it asks first). It adds this to `~/.config/hypr/xdph.conf`, keeping a backup:
+4. To skip Hyprland's screen-share picker, let the agent run `set_up_screen_picker` once (it asks first). It adds this to `~/.config/hypr/xdph.conf`, keeping a backup (the path is your own, and `Showrun-dev` in development):
 
    ```
    screencopy {
-       custom_picker_binary = ~/.config/Showrun/bin/showrun-share-picker
+       custom_picker_binary = /home/YOU/.config/Showrun/bin/showrun-share-picker
    }
    ```
 
