@@ -752,6 +752,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		startedAtMs?: number,
 		portalMonitor?: boolean,
 		screenStreamId?: string,
+		portalFrame?: { width: number; height: number },
 	) => {
 		return ipcRenderer.invoke(
 			"set-recording-state",
@@ -759,6 +760,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			startedAtMs,
 			portalMonitor,
 			screenStreamId,
+			portalFrame,
 		);
 	},
 	setCursorScale: (scale: number) => {

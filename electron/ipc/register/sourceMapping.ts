@@ -92,3 +92,34 @@ export async function confirmPortalDisplay(
 	const chosen = available[response - 1];
 	return chosen ? String(chosen.id) : null;
 }
+
+/**
+ * Electron can label a portal monitor stream as a window, so identify a monitor share
+ * by its first frame: it is exactly one display's size in physical pixels.
+ * A window that size covers that display, so treating it as one is harmless.
+ */
+export function findPortalDisplayForFrame(
+	frame: unknown,
+	displays: ReadonlyArray<{
+		id: number;
+		bounds: { width: number; height: number };
+		scaleFactor: number;
+	}>,
+): string | null {
+	const { width, height } = (frame ?? {}) as { width?: unknown; height?: unknown };
+	if (
+		typeof width !== "number" ||
+		typeof height !== "number" ||
+		!Number.isInteger(width) ||
+		!Number.isInteger(height) ||
+		width <= 0 ||
+		height <= 0
+	)
+		return null;
+	const matches = displays.filter((display) => {
+		const w = Math.round(display.bounds.width * display.scaleFactor);
+		const h = Math.round(display.bounds.height * display.scaleFactor);
+		return (w === width && h === height) || (w === height && h === width);
+	});
+	return matches.length === 1 ? String(matches[0].id) : null;
+}

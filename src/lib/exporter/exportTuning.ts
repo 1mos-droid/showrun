@@ -3,6 +3,9 @@ import type { ExportEncodeBackend, ExportEncodingMode } from "./types";
 const DEFAULT_ENCODING_MODE: ExportEncodingMode = "balanced";
 type WebCodecsLatencyMode = "quality" | "realtime";
 const BASELINE_PIXELS_PER_SECOND = 1280 * 720 * 60;
+// Chromium reports navigator.deviceMemory rounded to a power of two, so a ~3.7 GB machine reports 4.
+const LOW_MEMORY_DEVICE_GB = 4;
+const LOW_MEMORY_MAX_ENCODE_QUEUE = 24;
 
 const LATENCY_MODE_PREFERENCES: Record<ExportEncodingMode, readonly WebCodecsLatencyMode[]> = {
 	fast: ["realtime", "quality"],
@@ -58,6 +61,20 @@ function getEffectiveHardwareConcurrency(hardwareConcurrency?: number): number {
 	return 8;
 }
 
+function getEffectiveDeviceMemoryGb(deviceMemory?: number): number | undefined {
+	if (typeof deviceMemory === "number" && Number.isFinite(deviceMemory)) {
+		return deviceMemory;
+	}
+
+	const navigatorDeviceMemory =
+		typeof navigator !== "undefined"
+			? (navigator as Navigator & { deviceMemory?: number }).deviceMemory
+			: undefined;
+	return typeof navigatorDeviceMemory === "number" && Number.isFinite(navigatorDeviceMemory)
+		? navigatorDeviceMemory
+		: undefined;
+}
+
 function getRelativePixelRate(width: number, height: number, frameRate: number): number {
 	return (
 		(Math.max(1, width) * Math.max(1, height) * Math.max(1, frameRate)) /
@@ -80,6 +97,8 @@ interface ExportBackpressureProfileOptions {
 	frameRate: number;
 	encodingMode?: ExportEncodingMode;
 	hardwareConcurrency?: number;
+	/** Device RAM in GB; defaults to navigator.deviceMemory when available. */
+	deviceMemory?: number;
 }
 
 export function getPreferredWebCodecsLatencyModes(
@@ -124,6 +143,20 @@ export function getExportBackpressureProfile(
 	const isHeavyWorkload = relativePixelRate >= 1.5;
 	const isExtremeWorkload = relativePixelRate >= 3;
 	const maxEncodeQueue = getWebCodecsEncodeQueueLimit(options.frameRate, options.encodingMode);
+	const deviceMemoryGb = getEffectiveDeviceMemoryGb(options.deviceMemory);
+
+	// Every queued frame holds a full-resolution buffer in shared memory. On low-RAM machines
+	// the default queues let a slow software encoder fall behind until the OOM killer takes the
+	// renderer, so keep few frames in flight there.
+	if (deviceMemoryGb !== undefined && deviceMemoryGb <= LOW_MEMORY_DEVICE_GB) {
+		return {
+			name: options.encodeBackend === "ffmpeg" ? "breeze-low-memory" : "webcodecs-low-memory",
+			maxEncodeQueue: Math.min(maxEncodeQueue, LOW_MEMORY_MAX_ENCODE_QUEUE),
+			maxDecodeQueue: 4,
+			maxPendingFrames: 8,
+			maxInFlightNativeWrites: 1,
+		};
+	}
 
 	if (options.encodeBackend === "ffmpeg") {
 		if (isLowCoreSystem || isExtremeWorkload) {

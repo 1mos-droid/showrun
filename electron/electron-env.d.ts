@@ -731,6 +731,7 @@ interface Window {
 			startedAtMs?: number,
 			portalMonitor?: boolean,
 			screenStreamId?: string,
+			portalFrame?: { width: number; height: number },
 		) => Promise<void>;
 		scanMaskRegions: (
 			request: import("./ipc/register/visionMasks").ScanRequest,

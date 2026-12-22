@@ -209,12 +209,20 @@ export async function startBrowserRecorder(
 				"No video frames were captured. Please record again.",
 			),
 		);
+
+	const settings = videoTrack.getSettings();
+	// After the first frame this is the shared surface's real size. Main matches
+	// it to a display, since Electron labels every portal stream as a window.
+	const portalFrame =
+		settings.width && settings.height
+			? { width: settings.width, height: settings.height }
+			: undefined;
 	let {
-		displaySurface,
 		width = DEFAULT_WIDTH,
 		height = DEFAULT_HEIGHT,
 		frameRate = TARGET_FRAME_RATE,
-	} = videoTrack.getSettings();
+		displaySurface,
+	} = settings;
 
 	width = Math.floor(width / CODEC_ALIGNMENT) * CODEC_ALIGNMENT;
 	height = Math.floor(height / CODEC_ALIGNMENT) * CODEC_ALIGNMENT;
@@ -411,6 +419,8 @@ export async function startBrowserRecorder(
 			clockStartedAt,
 			Boolean(portalStart && displaySurface === "monitor"),
 			streamId,
+			// Only a portal share needs the frame size to identify its monitor.
+			...(portalStart && portalFrame ? [portalFrame] : []),
 		);
 	} catch (stateError) {
 		console.warn("Failed to notify main process that recording started:", stateError);
