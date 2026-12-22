@@ -286,7 +286,7 @@ export function CapturePicker() {
 						height: target.rect.height,
 						background: "rgba(10,132,255,0.16)",
 						boxShadow: "0 0 0 100vmax rgba(0,0,0,0.38)",
-						outline: "2px solid var(--accent, #d6286a)",
+						outline: "2px solid var(--accent, #3967df)",
 						outlineOffset: -2,
 					}}
 				>

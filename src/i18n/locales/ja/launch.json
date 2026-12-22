@@ -66,12 +66,6 @@
 			"upToDateTitle": "Showrun {{version}}は最新です。",
 			"availableTitle": "Showrun {{version}}が利用可能です。",
 			"availableGenericTitle": "アップデートが利用可能です。"
-		},
-		"tally": {
-			"ready": "待機中",
-			"onAir": "録画中",
-			"hold": "一時停止",
-			"saving": "保存中"
 		}
 	},
 	"sourceSelector": {

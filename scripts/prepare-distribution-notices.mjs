@@ -22,7 +22,6 @@ const archNames = ["ia32", "x64", "armv7l", "arm64", "universal"];
 const assetDirectories = [
 	"src/assets/cursors/community",
 	"src/assets/cursors/pixel-glove",
-	"src/assets/fonts/bricolage-grotesque",
 	"src/assets/fonts/dm-sans",
 	"src/assets/fonts/geist",
 	"src/assets/fonts/geist-mono",
@@ -42,7 +41,6 @@ const requiredLegalFiles = [
 	"src/assets/cursors/pixel-glove/COPYING",
 	"src/assets/cursors/pixel-glove/LICENSE.GPL",
 	"src/assets/cursors/pixel-glove/AUTHORS",
-	"src/assets/fonts/bricolage-grotesque/OFL.txt",
 	"src/assets/fonts/dm-sans/OFL.txt",
 	"src/assets/fonts/geist/OFL.txt",
 	"src/assets/fonts/geist-mono/OFL.txt",

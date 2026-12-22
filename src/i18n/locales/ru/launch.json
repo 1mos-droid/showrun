@@ -54,12 +54,6 @@
 			"upToDateTitle": "У вас актуальная версия Showrun {{version}}.",
 			"availableTitle": "Доступна новая версия Showrun {{version}}.",
 			"availableGenericTitle": "Доступно обновление."
-		},
-		"tally": {
-			"ready": "Готово",
-			"onAir": "В эфире",
-			"hold": "Пауза",
-			"saving": "Сохранение"
 		}
 	},
 	"sourceSelector": {

@@ -6,8 +6,7 @@
 	-webkit-app-region: no-drag;
 }
 
-/* The recording bar is a small console: graphite in every theme, with a
-   tally light and a timecode-style status label. */
+/* The recording bar is a small console: charcoal in every theme. */
 .bar {
 	cursor: grab;
 	touch-action: none;
@@ -17,10 +16,8 @@
 	gap: 10px;
 	width: max-content;
 	max-width: 1200px;
-	background:
-		linear-gradient(oklch(100% 0 0 / 0.045), transparent 45%),
-		oklch(17.5% 0.01 45 / 0.97);
-	color: oklch(95% 0.008 75);
+	background: linear-gradient(oklch(100% 0 0 / 0.045), transparent 45%), oklch(24% 0 0 / 0.97);
+	color: oklch(95% 0 0);
 	border: 1px solid oklch(100% 0 0 / 0.11);
 	border-radius: 10px;
 	padding: 7px 10px 7px 12px;
@@ -31,48 +28,6 @@
 	overflow: visible;
 	position: relative;
 	transform-origin: center bottom;
-}
-
-/* A thin line along the top edge lights up while the take is live. */
-.bar::before {
-	content: "";
-	position: absolute;
-	inset: -1px 18% auto;
-	height: 2px;
-	border-radius: 2px;
-	background: var(--showrun-tally);
-	opacity: 0;
-	transition: opacity 200ms ease-out;
-	pointer-events: none;
-}
-.bar[data-recording-state="recording"]::before {
-	opacity: 1;
-	box-shadow: 0 0 12px 1px var(--showrun-tally-glow);
-}
-
-.tally {
-	display: inline-flex;
-	align-items: center;
-	gap: 8px;
-	padding-right: 10px;
-	margin-right: 2px;
-	border-right: 1px solid oklch(100% 0 0 / 0.1);
-	height: 24px;
-	flex-shrink: 0;
-	pointer-events: none;
-}
-
-.tallyLabel {
-	font-family: var(--app-font-mono);
-	font-size: 10.5px;
-	font-weight: 500;
-	letter-spacing: 0.1em;
-	text-transform: uppercase;
-	color: oklch(80% 0.012 60);
-	min-width: 5.5ch;
-}
-.bar[data-recording-state="recording"] .tallyLabel {
-	color: oklch(86% 0.1 27);
 }
 
 .barStateViewport {

@@ -3,6 +3,7 @@ import { ErrorReportButton } from "@/components/feedback/ErrorReportButton";
 import { LocalizedError } from "@/components/feedback/LocalizedError";
 import { Button } from "@/components/ui/button";
 import { Cloud } from "@/components/ui/icons";
+import { RecordlyMark } from "@/components/ui/RecordlyMark";
 import { VirtualGrid } from "@/components/ui/virtual-grid";
 import { useI18n as useUiLocale } from "@/contexts/I18nContext";
 import { CLOUD_SHARE_ENDPOINT } from "../cloud/endpoint";
@@ -337,13 +338,7 @@ export function DashboardGrid({
 				) : null}
 				{showEmptyState && (
 					<div className="flex min-h-64 flex-col items-center justify-center gap-3 py-8 text-center text-sm text-muted-foreground">
-						<span
-							aria-hidden="true"
-							data-viewfinder="always"
-							className="showrun-viewfinder showrun-empty-frame"
-						>
-							<span className="showrun-tally" data-tone="agent" />
-						</span>
+						<RecordlyMark className="mb-1 size-10 text-muted-foreground/60" />
 						<h2 className="text-base font-medium text-foreground">
 							{hasContentFilters
 								? isRaw
