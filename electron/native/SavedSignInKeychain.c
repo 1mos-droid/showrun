@@ -2,7 +2,7 @@
 #include <Security/Security.h>
 #include <node_api.h>
 
-#define SIGN_IN_CACHE_NAME "Recordly Sign-in Cache"
+#define SIGN_IN_CACHE_NAME "Showrun Sign-in Cache"
 
 enum { KEY_BYTES = 32 };
 
@@ -10,7 +10,7 @@ static CFMutableDictionaryRef key_query(void) {
 	CFMutableDictionaryRef query = CFDictionaryCreateMutable(
 		NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
 	CFDictionarySetValue(query, kSecClass, kSecClassGenericPassword);
-	CFDictionarySetValue(query, kSecAttrService, CFSTR("dev.recordly.app.saved-sign-in"));
+	CFDictionarySetValue(query, kSecAttrService, CFSTR("dev.showrun.app.saved-sign-in"));
 	CFDictionarySetValue(query, kSecAttrAccount, CFSTR("encryption-key"));
 	return query;
 }

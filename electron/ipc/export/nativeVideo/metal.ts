@@ -4,6 +4,7 @@ import path from "node:path";
 import { createInterface } from "node:readline";
 import { app } from "electron";
 import { METAL_FRAME_FLOATS } from "../../../../src/shared/metalFrame";
+import { ensureSwiftHelperBinary, resolveUnpackedAppPath } from "../../paths/binaries";
 import type { NativeStaticGpuAttemptOptions } from "./gpuAttempt";
 import type { createMetalValidation } from "./metalValidation";
 import type { NativeStaticLayoutExportOptions } from "./types";
@@ -40,12 +41,12 @@ export async function renderMetalLayout({
 	onProgress,
 	validation,
 }: NativeStaticGpuAttemptOptions & { validation?: ReturnType<typeof createMetalValidation> }) {
-	const helper = path.join(
-		app.getAppPath().replace(/app\.asar$/, "app.asar.unpacked"),
-		"electron",
-		"native",
-		"bin",
-		"darwin-arm64",
+	// Packaged builds ship the helper; a development checkout builds it from
+	// its Swift source the first time, as the other macOS helpers do.
+	const helper = await ensureSwiftHelperBinary(
+		resolveUnpackedAppPath("electron", "native", "MetalVideoExport.swift"),
+		path.join(app.getPath("userData"), "native-tools", "recordly-metal-export"),
+		"Metal export helper",
 		"recordly-metal-export",
 	);
 	const plan = path.join(chunkDirectory, "metal.json");
