@@ -34,6 +34,8 @@ export type MouseButton = "left" | "right" | "middle";
 
 export type Monitor = {
 	name: string;
+	/** Hyprland's monitor ID, which j/clients uses to say where a window is. */
+	id?: number;
 	focused: boolean;
 	/** Global logical position and size, as Hyprland lays out the desktop. */
 	x: number;
@@ -45,6 +47,7 @@ export type Monitor = {
 };
 
 type HyprlandMonitor = {
+	id?: unknown;
 	name?: unknown;
 	focused?: unknown;
 	x?: unknown;
@@ -78,6 +81,7 @@ export function parseHyprlandMonitors(response: string): Monitor[] {
 			(rotated ? (width as number) : (height as number)) / (scale as number);
 		monitors.push({
 			name,
+			...(finite(raw.id) ? { id: raw.id } : {}),
 			focused: raw.focused === true,
 			x: x as number,
 			y: y as number,
@@ -87,6 +91,57 @@ export function parseHyprlandMonitors(response: string): Monitor[] {
 		});
 	}
 	return monitors;
+}
+
+export type DesktopWindow = {
+	/** Hyprland's window address, such as 0x55d1c0e4a2b0. */
+	address: string;
+	appClass: string;
+	title: string;
+	monitor: string;
+	workspace: string;
+	focused: boolean;
+};
+
+type HyprlandClient = {
+	address?: unknown;
+	class?: unknown;
+	title?: unknown;
+	mapped?: unknown;
+	hidden?: unknown;
+	monitor?: unknown;
+	workspace?: { name?: unknown };
+	focusHistoryID?: unknown;
+};
+
+/** Visible windows from Hyprland's j/clients, with each one's monitor name. */
+export function parseHyprlandClients(response: string, monitors: Monitor[]): DesktopWindow[] {
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(response);
+	} catch {
+		return [];
+	}
+	if (!Array.isArray(parsed)) return [];
+	const windows: DesktopWindow[] = [];
+	for (const raw of parsed as HyprlandClient[]) {
+		if (typeof raw.address !== "string" || !/^0x[0-9a-f]+$/i.test(raw.address)) continue;
+		if (raw.mapped === false || raw.hidden === true) continue;
+		// Hyprland reports a client's monitor by ID.
+		const monitor =
+			typeof raw.monitor === "number"
+				? (monitors.find((candidate) => candidate.id === raw.monitor)?.name ?? "")
+				: "";
+		windows.push({
+			address: raw.address,
+			appClass: typeof raw.class === "string" ? raw.class : "",
+			title: typeof raw.title === "string" ? raw.title : "",
+			monitor,
+			workspace: typeof raw.workspace?.name === "string" ? raw.workspace.name : "",
+			focused: raw.focusHistoryID === 0,
+		});
+	}
+	return windows;
 }
 
 /** Converts a point in a monitor's screenshot to global logical coordinates. */
@@ -276,6 +331,11 @@ export class HyprlandDesktop {
 			);
 		}
 		return found;
+	}
+
+	async windows(): Promise<DesktopWindow[]> {
+		const [clients, monitors] = await Promise.all([this.request("j/clients"), this.monitors()]);
+		return parseHyprlandClients(clients, monitors);
 	}
 
 	async cursor(): Promise<ScreenPoint> {
