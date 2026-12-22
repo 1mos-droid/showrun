@@ -12,7 +12,9 @@ let hasCachedResult = false;
 let pendingFetch: Promise<unknown> | null = null;
 
 function getAnnouncementFeedUrl(): string | null {
-	const configuredUrl = process.env.RECORDLY_ANNOUNCEMENTS_URL?.trim();
+	const configuredUrl = (
+		process.env.SHOWRUN_ANNOUNCEMENTS_URL ?? process.env.RECORDLY_ANNOUNCEMENTS_URL
+	)?.trim();
 	if (configuredUrl?.toLowerCase() === "off") {
 		return null;
 	}
@@ -38,6 +40,14 @@ async function requestAnnouncementFeed(feedUrl: string): Promise<unknown> {
 			headers: { Accept: "application/json" },
 			redirect: "follow",
 		});
+		if (response.status === 404) {
+			// No feed is published (the repository is private or has none yet).
+			// That is a normal state, not an error, so remember it until the next check.
+			cachedFeed = null;
+			cachedAt = Date.now();
+			hasCachedResult = true;
+			return cachedFeed;
+		}
 		if (!response.ok) {
 			throw new Error(`Announcement feed returned HTTP ${response.status}`);
 		}
