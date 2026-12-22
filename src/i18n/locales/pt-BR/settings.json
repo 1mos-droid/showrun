@@ -150,6 +150,10 @@
 			"echo": {
 				"label": "Eco",
 				"description": "Dois anéis suaves se expandem para fora com um pulso mais definido."
+			},
+			"ink": {
+				"description": "Um respingo de tinta se espalha em gotinhas.",
+				"label": "Tinta"
 			}
 		},
 		"cursorMotionBlur": "Desfoque de movimento do cursor",
@@ -289,7 +293,9 @@
 			"end": "Fim",
 			"split": "Dividir",
 			"merge": "Mesclar",
-			"delete": "Excluir"
+			"delete": "Excluir",
+			"splitNeedsWords": "Para dividir, cada idioma precisa ter pelo menos duas palavras.",
+			"mergeNeedsTracks": "Para juntar, as duas legendas precisam das mesmas faixas de idioma e do mesmo idioma ativo."
 		},
 		"generation": "Geração",
 		"useCustomModel": "Usar modelo personalizado",
@@ -419,7 +425,8 @@
 			"fast": "Rápida",
 			"balanced": "Equilibrada",
 			"quality": "Qualidade"
-		}
+		},
+		"nativeMetal": "Usar a exportação nativa com Metal (beta)"
 	},
 	"audio": {
 		"title": "Áudio",

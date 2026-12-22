@@ -150,6 +150,10 @@
 			"echo": {
 				"label": "Eco",
 				"description": "Due anelli soffusi si espandono verso l’esterno con un impulso più netto."
+			},
+			"ink": {
+				"description": "Uno schizzo d’inchiostro si disperde in goccioline.",
+				"label": "Inchiostro"
 			}
 		},
 		"cursorMotionBlur": "Motion blur del cursore",
@@ -289,7 +293,9 @@
 			"end": "Fine",
 			"split": "Dividi",
 			"merge": "Unisci",
-			"delete": "Elimina"
+			"delete": "Elimina",
+			"splitNeedsWords": "Per dividere, ogni lingua deve avere almeno due parole.",
+			"mergeNeedsTracks": "Per unire, entrambi i sottotitoli devono avere le stesse tracce di lingua e la stessa lingua attiva."
 		},
 		"generation": "Generazione",
 		"useCustomModel": "Usa modello personalizzato",
@@ -419,7 +425,8 @@
 			"fast": "Veloce",
 			"balanced": "Bilanciata",
 			"quality": "Qualità"
-		}
+		},
+		"nativeMetal": "Usa l’esportazione nativa Metal (beta)"
 	},
 	"audio": {
 		"title": "Audio",

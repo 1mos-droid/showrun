@@ -17,7 +17,11 @@
 		"addedSuggestions": "已新增 {{count}} 個依互動產生的縮放建議",
 		"label": "縮放 {{index}}",
 		"addZoom": "新增縮放（Z）",
-		"suggestZooms": "依游標動作建議縮放"
+		"suggestZooms": "依游標動作建議縮放",
+		"automaticOne": "已新增 1 個依互動產生的縮放建議",
+		"automaticMany": "已新增 {{count}} 個依互動產生的縮放建議",
+		"stopAutomatic": "關閉",
+		"fit": "調整時間軸以符合視窗"
 	},
 	"trim": {
 		"cannotPlace": "無法在此處新增修剪",
@@ -45,5 +49,6 @@
 		"splitClip": "按 {{binding}} 分割片段",
 		"addAnnotation": "按 {{binding}} 新增註解",
 		"addAudio": "點選音樂圖示以新增音訊"
-	}
+	},
+	"actions": "時間軸動作"
 }

@@ -168,6 +168,10 @@
 			"echo": {
 				"label": "エコー",
 				"description": "2つの柔らかなリングが、すっきりした波動で外側に広がります。"
+			},
+			"ink": {
+				"description": "インクが飛び散り、しずくになって広がります。",
+				"label": "インク"
 			}
 		},
 		"cursorMotionBlur": "カーソルのモーションブラー",
@@ -307,7 +311,9 @@
 			"end": "終了",
 			"split": "分割",
 			"merge": "結合",
-			"delete": "削除"
+			"delete": "削除",
+			"splitNeedsWords": "分割するには、各言語に2語以上が必要です。",
+			"mergeNeedsTracks": "結合するには、両方の字幕の言語トラックと使用中の言語が同じである必要があります。"
 		},
 		"generation": "生成",
 		"useCustomModel": "カスタムモデルを使用",
@@ -437,7 +443,8 @@
 			"fast": "速度優先",
 			"balanced": "バランス",
 			"quality": "画質優先"
-		}
+		},
+		"nativeMetal": "ネイティブ Metal 書き出しを使う（ベータ）"
 	},
 	"audio": {
 		"title": "音声",

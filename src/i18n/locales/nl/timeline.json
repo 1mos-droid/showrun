@@ -17,7 +17,11 @@
 		"addedSuggestions": "{{count}} interactiegebaseerde zoomsuggestie(s) toegevoegd",
 		"label": "Zoom {{index}}",
 		"addZoom": "Zoom toevoegen (Z)",
-		"suggestZooms": "Zooms voorstellen op basis van cursor"
+		"suggestZooms": "Zooms voorstellen op basis van cursor",
+		"automaticOne": "1 zoomvoorstel op basis van interactie toegevoegd",
+		"automaticMany": "{{count}} zoomvoorstellen op basis van interactie toegevoegd",
+		"stopAutomatic": "Uitzetten",
+		"fit": "Tijdlijn passend maken"
 	},
 	"trim": {
 		"cannotPlace": "Kan trim hier niet plaatsen",
@@ -45,5 +49,6 @@
 		"splitClip": "Druk op {{binding}} om de clip te splitsen",
 		"addAnnotation": "Druk op {{binding}} om een annotatie toe te voegen",
 		"addAudio": "Klik op het muziekpictogram om audio toe te voegen"
-	}
+	},
+	"actions": "Tijdlijnacties"
 }

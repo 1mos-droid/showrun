@@ -17,7 +17,11 @@
 		"addedSuggestions": "{{count}} etkileşim tabanlı yakınlaştırma önerisi eklendi",
 		"label": "Yakınlaştırma {{index}}",
 		"addZoom": "Yakınlaştırma Ekle (Z)",
-		"suggestZooms": "İmleçten Yakınlaştırma Öner"
+		"suggestZooms": "İmleçten Yakınlaştırma Öner",
+		"automaticOne": "Etkileşime dayalı 1 yakınlaştırma önerisi eklendi",
+		"automaticMany": "Etkileşime dayalı {{count}} yakınlaştırma önerisi eklendi",
+		"stopAutomatic": "Kapat",
+		"fit": "Zaman çizelgesini sığdır"
 	},
 	"trim": {
 		"cannotPlace": "Kırpma buraya yerleştirilemiyor",
@@ -45,5 +49,6 @@
 		"splitClip": "Klibi bölmek için {{binding}} tuşuna basın",
 		"addAnnotation": "Açıklama eklemek için {{binding}} tuşuna basın",
 		"addAudio": "Ses eklemek için müzik simgesine tıklayın"
-	}
+	},
+	"actions": "Zaman çizelgesi işlemleri"
 }

@@ -17,7 +17,11 @@
 		"addedSuggestions": "{{count}} sugestão(ões) de zoom por interação adicionada(s)",
 		"label": "Zoom {{index}}",
 		"addZoom": "Adicionar zoom (Z)",
-		"suggestZooms": "Sugerir zooms pelo cursor"
+		"suggestZooms": "Sugerir zooms pelo cursor",
+		"automaticOne": "1 sugestão de zoom baseada na interação adicionada",
+		"automaticMany": "{{count}} sugestões de zoom baseadas na interação adicionadas",
+		"stopAutomatic": "Desativar",
+		"fit": "Ajustar linha do tempo"
 	},
 	"trim": {
 		"cannotPlace": "Não é possível inserir corte aqui",
@@ -45,5 +49,6 @@
 		"splitClip": "Pressione {{binding}} para dividir o clipe",
 		"addAnnotation": "Pressione {{binding}} para adicionar uma anotação",
 		"addAudio": "Clique no ícone de música para adicionar áudio"
-	}
+	},
+	"actions": "Ações da linha do tempo"
 }

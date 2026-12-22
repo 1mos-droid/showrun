@@ -321,7 +321,9 @@
 			"end": "End",
 			"split": "Split",
 			"merge": "Merge",
-			"delete": "Delete"
+			"delete": "Delete",
+			"splitNeedsWords": "To split, every language needs at least two words.",
+			"mergeNeedsTracks": "To merge, both captions need the same language tracks and active language."
 		},
 		"generation": "Generation",
 		"useCustomModel": "Use custom",
@@ -441,7 +443,8 @@
 			"fast": "Fast",
 			"balanced": "Balanced",
 			"quality": "Quality"
-		}
+		},
+		"nativeMetal": "Use Native Metal export (beta)"
 	},
 	"audio": {
 		"title": "Audio",
