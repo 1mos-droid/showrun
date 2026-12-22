@@ -6,9 +6,9 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // @ts-expect-error The agent server package is plain JavaScript.
 import { registerDesktop } from "../../services/recordly-mcp/desktop.mjs";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	agentControlPort,
 	DEFAULT_AGENT_CONTROL_PORT,
@@ -521,6 +521,22 @@ describe("agent control server", () => {
 				(await callTool(token, "start_recording", { screen: "Built-in" })).content[0].text,
 			).toBe("Recording screen Built-in");
 			expect(chosen).toEqual([{ kind: "screen", displayId: 7 }]);
+		});
+
+		it("starts one recording at a time", async () => {
+			const { token } = await startOther({
+				...startingRecorder(),
+				selectSource: async () => true,
+			});
+			const [first, second] = await Promise.all([
+				callTool(token, "start_recording", { screen: "Built-in" }),
+				new Promise((resolve) => setTimeout(resolve, 10)).then(() =>
+					callTool(token, "start_recording", { screen: "Built-in" }),
+				),
+			]);
+			expect(first.content[0].text).toBe("Recording screen Built-in");
+			expect(second.isError).toBe(true);
+			expect(second.content[0].text).toContain("already starting");
 		});
 
 		it("records a window by its source id", async () => {

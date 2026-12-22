@@ -5,9 +5,9 @@ import {
 	BUTTON_CODES,
 	charKeysym,
 	chordKeysyms,
+	PortalDesktop,
 	type PortalHelper,
 	type PortalImage,
-	PortalDesktop,
 	startPortalHelper,
 	streamMonitors,
 } from "./portalDesktop";

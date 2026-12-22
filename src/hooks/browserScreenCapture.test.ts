@@ -51,16 +51,20 @@ describe("browser screen capture fallback", () => {
 			.mockRejectedValueOnce(new DOMException("Audio unavailable", "NotSupportedError"))
 			.mockResolvedValueOnce(stream);
 		const onAudioFallback = vi.fn();
+		const onRetry = vi.fn(() => expect(request).toHaveBeenCalledTimes(1));
 		expect(
 			await acquireBrowserScreenCapture({
 				request,
 				audio: true,
 				usePortal: true,
 				onAudioFallback,
+				onRetry,
 			}),
 		).toBe(stream);
 		expect(request.mock.calls).toEqual([[true], [false]]);
 		expect(onAudioFallback).toHaveBeenCalledOnce();
+		// The portal is told before the second request, so it keeps pointer tracking.
+		expect(onRetry).toHaveBeenCalledOnce();
 	});
 	it("does not retry video-only capture failures", async () => {
 		const error = new Error("Closed window");

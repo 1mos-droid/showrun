@@ -1,18 +1,18 @@
 import { existsSync } from "node:fs";
 import { desktopCapturer, nativeImage, screen } from "electron";
-import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
 import { getNativeMacWindowSources } from "../ipc/cursor/bounds";
+import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
+import { getLinuxPortalCaptureBinaryPath } from "../ipc/paths/binaries";
 import { broadcastSelectedSourceChange, getDesktopSources } from "../ipc/register/sources";
 import { setSelectedSource } from "../ipc/state";
 import { parseWindowId } from "../ipc/utils";
 import { desktopKind } from "./desktopKind";
 import { type AgentDesktop, ElectronDesktop, type InputDriver } from "./electronDesktop";
-import { getLinuxPortalCaptureBinaryPath } from "../ipc/paths/binaries";
 import { HyprlandDesktop } from "./hyprlandDesktop";
 import { createMacInput } from "./input/macInput";
 import { createWindowsInput } from "./input/windowsInput";
 import { createX11Input } from "./input/x11Input";
-import { type PortalImage, PortalDesktop, startPortalHelper } from "./portalDesktop";
+import { PortalDesktop, type PortalImage, startPortalHelper } from "./portalDesktop";
 
 // Picks the desktop control that fits this session. Electron provides the
 // displays, cursor and screenshots everywhere but Wayland; the input driver

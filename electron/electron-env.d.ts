@@ -360,6 +360,8 @@ interface Window {
 			token: string;
 		}>;
 		releaseRecordingStartup: (token: string) => void;
+		/** The recorder is asking the screen-share portal again, without system audio. */
+		retryPortalPicker?: () => void;
 		stopNativeScreenRecording: () => Promise<{
 			success: boolean;
 			path?: string;

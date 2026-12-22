@@ -676,6 +676,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	},
 	recoverRecordingOwner: () => ipcRenderer.invoke("recover-recording-owner"),
 	reserveRecordingSession: () => invokeWithDiagnostics("reserve-recording-session"),
+	retryPortalPicker: () => ipcRenderer.send("retry-portal-picker"),
 	releaseRecordingStartup: (token: string) =>
 		ipcRenderer.send("recording-startup-finished", token),
 	recoverNativeScreenRecording: () => {
