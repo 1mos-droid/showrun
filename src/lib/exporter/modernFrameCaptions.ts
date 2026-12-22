@@ -1,6 +1,9 @@
 import { Sprite, Texture } from "pixi.js";
 import { getCaptionFontFamily } from "@/components/video-editor/captionFonts";
-import { buildActiveCaptionLayout } from "@/components/video-editor/captionLayout";
+import {
+	type ActiveCaptionLayout,
+	prepareCaptionLayout,
+} from "@/components/video-editor/captionLayout";
 import {
 	drawCaptionBoxBorder,
 	getCaptionBackground,
@@ -28,6 +31,8 @@ export class FrameCaptions {
 	captionMeasureCanvas: HTMLCanvasElement | null = null;
 
 	captionMeasureCtx: CanvasRenderingContext2D | null = null;
+	/** Words, line wrapping and pages are laid out once per export, not per frame. */
+	private preparedCaptionLayout: ((timeMs: number) => ActiveCaptionLayout | null) | null = null;
 
 	captionCanvas: HTMLCanvasElement | null = null;
 
@@ -60,6 +65,7 @@ export class FrameCaptions {
 	}
 
 	setupCaptionResources(): void {
+		this.preparedCaptionLayout = null;
 		if (!this.context.config.autoCaptions?.length || !this.context.config.autoCaptionSettings) {
 			return;
 		}
@@ -90,9 +96,8 @@ export class FrameCaptions {
 		const preset = getCaptionPreset(settings.style);
 		measureCtx.font = `${preset.italic ? "italic " : ""}${preset.fontWeight} ${fontSize}px ${fontFamily}`;
 
-		const layout = buildActiveCaptionLayout({
+		this.preparedCaptionLayout ??= prepareCaptionLayout({
 			cues,
-			timeMs,
 			settings,
 			maxWidthPx: getCaptionTextMaxWidth(
 				this.context.config.width,
@@ -102,6 +107,7 @@ export class FrameCaptions {
 			),
 			measureText: (text) => measureCtx.measureText(text).width,
 		});
+		const layout = this.preparedCaptionLayout(timeMs);
 		if (!layout) {
 			return null;
 		}

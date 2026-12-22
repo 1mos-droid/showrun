@@ -1,5 +1,8 @@
 import { getCaptionFontFamily } from "@/components/video-editor/captionFonts";
-import { buildActiveCaptionLayout } from "@/components/video-editor/captionLayout";
+import {
+	type ActiveCaptionLayout,
+	prepareCaptionLayout,
+} from "@/components/video-editor/captionLayout";
 import {
 	drawCaptionBoxBorder,
 	getCaptionBackground,
@@ -16,6 +19,44 @@ import {
 import { type AutoCaptionSettings, type CaptionCue } from "@/components/video-editor/types";
 import { drawSquircleOnCanvas, SQUIRCLE_RADIUS_SCALE } from "@/lib/geometry/squircle";
 import { drawCaptionLine } from "./captionText";
+
+let preparedLayout: {
+	cues: CaptionCue[];
+	settings: AutoCaptionSettings;
+	width: number;
+	font: string;
+	layoutAt: (timeMs: number) => ActiveCaptionLayout | null;
+} | null = null;
+
+/**
+ * Words, line wrapping and pages depend only on the captions, their settings
+ * and the output width, so an export lays them out once instead of per frame.
+ */
+function getPreparedLayout(
+	ctx: CanvasRenderingContext2D,
+	cues: CaptionCue[],
+	settings: AutoCaptionSettings,
+	width: number,
+	fontSize: number,
+) {
+	if (
+		preparedLayout?.cues === cues &&
+		preparedLayout.settings === settings &&
+		preparedLayout.width === width &&
+		preparedLayout.font === ctx.font
+	) {
+		return preparedLayout.layoutAt;
+	}
+	const layoutAt = prepareCaptionLayout({
+		cues,
+		settings,
+		maxWidthPx: getCaptionTextMaxWidth(width, settings.maxWidth, fontSize, settings.style),
+		// Only called while preparing, with the font set just above.
+		measureText: (text) => ctx.measureText(text).width,
+	});
+	preparedLayout = { cues, settings, width, font: ctx.font, layoutAt };
+	return layoutAt;
+}
 
 /** Draw the active caption using the same typography and timing as preview. */
 export function renderCaptions(
@@ -36,13 +77,7 @@ export function renderCaptions(
 	ctx.font = `${getCaptionPreset(settings.style).fontWeight} ${fontSize}px ${getCaptionFontFamily(settings)}`;
 	const padding = getCaptionPadding(fontSize, settings.style);
 
-	const activeCaptionLayout = buildActiveCaptionLayout({
-		cues,
-		timeMs,
-		settings,
-		maxWidthPx: getCaptionTextMaxWidth(width, settings.maxWidth, fontSize, settings.style),
-		measureText: (text) => ctx.measureText(text).width,
-	});
+	const activeCaptionLayout = getPreparedLayout(ctx, cues, settings, width, fontSize)(timeMs);
 	if (!activeCaptionLayout) {
 		ctx.restore();
 		return;
