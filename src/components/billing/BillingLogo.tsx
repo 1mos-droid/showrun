@@ -1,5 +1,5 @@
 import "./SplitPricingModal.css";
-const upgradeIconUrl = `${import.meta.env.BASE_URL}app-icons/recordlymac-512.png`;
+const upgradeIconUrl = `${import.meta.env.BASE_URL}app-icons/showrunmac-512.png`;
 
 export function BillingLogo() {
 	return (

@@ -5,9 +5,10 @@ import { chromium } from "@playwright/test";
 // Match the existing website wordmark: original app mark + bundled DM Sans,
 // medium weight, -0.04em tracking. Rasterise at 2x so Stripe needs no web font.
 const root = new URL("../../../", import.meta.url);
-const mark = (
-	await readFile(new URL("public/app-icons/showrun-mark.svg", root), "utf8")
-).replaceAll("#FFFFFF", "#006fee");
+const mark = (await readFile(new URL("public/app-icons/showrun-mark.svg", root), "utf8")).replace(
+	/(fill|stroke)="#(?:000|000000|fff|ffffff)"/gi,
+	'$1="#006fee"',
+);
 const font = await readFile(new URL("src/assets/fonts/dm-sans/DMSans-Variable.ttf", root));
 const browser = await chromium.launch({ headless: true });
 try {

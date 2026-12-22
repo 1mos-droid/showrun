@@ -52,6 +52,15 @@ const COMPANION_GAP_PX = 8;
 // from an unfocused window), use the in-app menu for the rest of the session.
 let nativeHudMenusUnavailable = false;
 
+// A native menu takes focus from the bar window while it is open. That blur is
+// not the person leaving the bar, so nothing should close the menu for it.
+let nativeHudMenusShowing = 0;
+
+/** True while a native recording-bar menu is on screen. */
+export function isNativeHudMenuShowing(): boolean {
+	return nativeHudMenusShowing > 0;
+}
+
 export function canUseNativeHudMenus(): boolean {
 	return (
 		!nativeHudMenusUnavailable &&
@@ -137,6 +146,11 @@ export function HudMenu({
 		const anchor = anchorRef.current;
 		const showMenu = window.electronAPI?.hudOverlayShowMenu;
 		if (!anchor || typeof showMenu !== "function") return;
+		// Another menu found native menus refused since this one mounted.
+		if (nativeHudMenusUnavailable) {
+			setUseFallback(true);
+			return;
+		}
 		shownRef.current = true;
 		const rect = anchor.getBoundingClientRect();
 		const fallBack = () => {
@@ -144,18 +158,32 @@ export function HudMenu({
 			// The menu stays open and now renders in-app.
 			setUseFallback(true);
 		};
+		nativeHudMenusShowing += 1;
+		let settled = false;
+		const settle = () => {
+			if (settled) return;
+			settled = true;
+			nativeHudMenusShowing -= 1;
+		};
 		showMenu({
 			anchor: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom },
 			items: latest.current.items,
-		}).then((result: HudMenuResult) => {
-			if (result.status === "unavailable") {
+		}).then(
+			(result: HudMenuResult) => {
+				settle();
+				if (result.status === "unavailable") {
+					fallBack();
+					return;
+				}
+				if (result.status === "dismissed") replayDismissingPress(anchor);
+				if (result.status === "picked") latest.current.onSelect(result.id);
+				latest.current.onOpenChange(false);
+			},
+			() => {
+				settle();
 				fallBack();
-				return;
-			}
-			if (result.status === "dismissed") replayDismissingPress(anchor);
-			if (result.status === "picked") latest.current.onSelect(result.id);
-			latest.current.onOpenChange(false);
-		}, fallBack);
+			},
+		);
 	}, [open, useFallback, ready, readyWaitExpired]);
 
 	if (useFallback) {
@@ -193,6 +221,7 @@ export function HudMenu({
 									key={item.id}
 									icon={icons?.[item.id] ?? null}
 									selected={item.kind === "check" ? item.checked : undefined}
+									disabled={item.enabled === false}
 									onClick={() => {
 										if (item.enabled === false) return;
 										onSelect(item.id);
