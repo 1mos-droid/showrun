@@ -22,7 +22,7 @@ Showrun is an independent fork of [Recordly](https://github.com/webadderallorg/R
 
 ## Let an agent record a demo
 
-Agent control works on Windows, macOS, Linux on X11, and Linux on Hyprland. GNOME and KDE on Wayland are not supported yet.
+Agent control works on Windows, macOS and Linux (X11, Hyprland, GNOME, KDE and other Wayland desktops with the RemoteDesktop portal).
 
 | Desktop | What it uses | What to install |
 | --- | --- | --- |
@@ -30,12 +30,13 @@ Agent control works on Windows, macOS, Linux on X11, and Linux on Hyprland. GNOM
 | macOS | macOS's own events | Nothing. macOS asks once for Accessibility permission (System Settings > Privacy & Security > Accessibility). |
 | Linux on X11 | `xdotool` | `xdotool` |
 | Linux on Hyprland | Hyprland, `ydotool` (with `ydotoold` running), `wtype`, `grim` | Those four |
+| GNOME, KDE and other Wayland desktops | The system's RemoteDesktop and Screenshot portals, through Showrun's portal helper | Nothing. The desktop asks once to allow remote control. |
 
 `tesseract` is optional everywhere. With it, agents can read text on screen and click a button by its label.
 
 1. Turn on **Desktop control** in Connect agents. Agents you connect there get the desktop tools straight away. You can also start Showrun with `SHOWRUN_AGENT_CONTROL=1`, which keeps it on.
 2. Showrun writes its address and access token to `agent-control.json` in its user data folder (`~/.config/Showrun-dev/` in development). That file contains a ready-made `claude mcp add …` command for Claude Code.
-3. Ask the agent to record a demo. The agent asks you which screen or window to record, then Showrun starts recording it. On Windows, macOS and X11, Showrun selects it itself, with no picker.
+3. Ask the agent to record a demo. The agent asks you which screen or window to record, then Showrun starts recording it. On Windows, macOS and X11, Showrun selects it itself, with no picker. On GNOME, KDE and other Wayland desktops, you pick it in the system's sharing dialog.
 4. On Hyprland, to skip its screen-share picker, let the agent run `set_up_screen_picker` once (it asks first). It adds this to `~/.config/hypr/xdph.conf`, keeping a backup (the path is your own, and `Showrun-dev` in development):
 
    ```

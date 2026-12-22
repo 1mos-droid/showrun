@@ -3,6 +3,7 @@ mod cli;
 mod clicks;
 mod pipewire_capture;
 mod portal;
+mod remote_desktop;
 mod video;
 
 use anyhow::{Context, Result};
@@ -59,6 +60,14 @@ fn main() {
 }
 
 async fn run(cli: &Cli) -> Result<i32> {
+    if cli.remote_desktop {
+        let token_path = cli
+            .restore_token_file
+            .clone()
+            .unwrap_or_else(token::default_remote_desktop_path);
+        return remote_desktop::serve(&token_path, !cli.no_persist).await;
+    }
+
     let modes = portal::available_cursor_modes().await?;
     let metadata_supported = modes & (CursorMode::Metadata as u32) != 0;
 

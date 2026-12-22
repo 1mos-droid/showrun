@@ -1,4 +1,5 @@
-import { desktopCapturer, screen } from "electron";
+import { existsSync } from "node:fs";
+import { desktopCapturer, nativeImage, screen } from "electron";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
 import { getNativeMacWindowSources } from "../ipc/cursor/bounds";
 import { broadcastSelectedSourceChange, getDesktopSources } from "../ipc/register/sources";
@@ -6,10 +7,12 @@ import { setSelectedSource } from "../ipc/state";
 import { parseWindowId } from "../ipc/utils";
 import { desktopKind } from "./desktopKind";
 import { type AgentDesktop, ElectronDesktop, type InputDriver } from "./electronDesktop";
+import { getLinuxPortalCaptureBinaryPath } from "../ipc/paths/binaries";
 import { HyprlandDesktop } from "./hyprlandDesktop";
 import { createMacInput } from "./input/macInput";
 import { createWindowsInput } from "./input/windowsInput";
 import { createX11Input } from "./input/x11Input";
+import { type PortalImage, PortalDesktop, startPortalHelper } from "./portalDesktop";
 
 // Picks the desktop control that fits this session. Electron provides the
 // displays, cursor and screenshots everywhere but Wayland; the input driver
@@ -56,6 +59,38 @@ function electronDesktop(name: string, input: InputDriver): AgentDesktop {
 	});
 }
 
+function portalImage(image: Electron.NativeImage): PortalImage {
+	const { width, height } = image.getSize();
+	return {
+		width,
+		height,
+		crop: (rect) => portalImage(image.crop(rect)),
+		resize: (size) => portalImage(image.resize({ ...size, quality: "good" })),
+		toPNG: () => image.toPNG(),
+		toJPEG: (quality) => image.toJPEG(quality),
+	};
+}
+
+/** GNOME, KDE and other Wayland desktops, through the RemoteDesktop portal. */
+function portalDesktop(): AgentDesktop | null {
+	const helper = getLinuxPortalCaptureBinaryPath();
+	if (!existsSync(helper)) {
+		console.warn("[agent-control] The portal helper is missing:", helper);
+		return null;
+	}
+	const desktop = new PortalDesktop({
+		startHelper: () => startPortalHelper(helper),
+		decodeImage: (data) => {
+			const image = nativeImage.createFromBuffer(data);
+			if (image.isEmpty()) throw new Error("Could not read the screenshot");
+			return portalImage(image);
+		},
+	});
+	// Ask now, while the person who turned it on is there to answer.
+	desktop.prepare();
+	return desktop;
+}
+
 export function createAgentDesktop(env: NodeJS.ProcessEnv = process.env): AgentDesktop | null {
 	switch (desktopKind(env)) {
 		case "hyprland":
@@ -79,6 +114,8 @@ export function createAgentDesktop(env: NodeJS.ProcessEnv = process.env): AgentD
 				"X11",
 				createX11Input({ toNative: toPhysical, fromNative: toDip }),
 			);
+		case "wayland":
+			return portalDesktop();
 		default:
 			return null;
 	}

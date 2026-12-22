@@ -548,6 +548,30 @@ describe("agent control server", () => {
 			expect(starts).toBe(0);
 		});
 
+		it("leaves the choice to the system's dialog where the system chooses", async () => {
+			const configPath = path.join(dir, "agent-control.json");
+			let starts = 0;
+			stop = await startAgentControlServer({
+				configPath,
+				env: { SHOWRUN_AGENT_CONTROL: String(port) },
+				recording: { ...startingRecorder(() => starts++), selectSource: async () => false },
+				createDesktop: () =>
+					new Proxy(otherDesktop(), {
+						get: (target, key) =>
+							key === "sourcePicker" ? "system" : Reflect.get(target, key, target),
+					}),
+			});
+			const { token } = JSON.parse(fs.readFileSync(configPath, "utf8"));
+			const choices = await callTool(token, "start_recording", {});
+			expect(choices.content[0].text).toContain("the system's own dialog asks the user");
+			const result = await callTool(token, "start_recording", { screen: "Built-in" });
+			expect(result.isError).toBeFalsy();
+			expect(result.content[0].text).toContain(
+				"check with them that screen Built-in was picked",
+			);
+			expect(starts).toBe(1);
+		});
+
 		it("moves, clicks and types through the desktop's own input", async () => {
 			moves.length = 0;
 			const { token } = await startOther(startingRecorder());

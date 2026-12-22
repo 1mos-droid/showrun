@@ -108,13 +108,29 @@ describe("desktop control switch", () => {
 		});
 	});
 
-	it("shows the reason on GNOME or KDE with Wayland, and never starts there", async () => {
+	it("works on GNOME and KDE with Wayland through the system's portal", async () => {
 		delete env.HYPRLAND_INSTANCE_SIGNATURE;
 		env.XDG_SESSION_TYPE = "wayland";
 		const { control, start } = make();
 		const state = await control.apply(true);
-		expect(state).toMatchObject({ supported: false, running: false, desktop: "wayland" });
-		expect(state.unsupported).toMatch(/GNOME or KDE with Wayland/);
+		expect(state).toMatchObject({ supported: true, running: true, desktop: "wayland" });
+		expect(state.unsupported).toBeUndefined();
+		expect(state.missing).toEqual(["tesseract"]);
+		expect(start).toHaveBeenCalledOnce();
+	});
+
+	it("stays off where there is no desktop to control", async () => {
+		const start = vi.fn();
+		const other = createDesktopControl({
+			configPath: path.join(dir, "other.json"),
+			recording,
+			env: {},
+			platform: "aix",
+			readSetting: () => null,
+			writeSetting: () => undefined,
+			start,
+		});
+		expect(await other.apply(true)).toMatchObject({ supported: false, running: false });
 		expect(start).not.toHaveBeenCalled();
 	});
 
@@ -132,7 +148,7 @@ describe("desktop control switch", () => {
 		expect(isDesktopControlSupported({}, "win32")).toBe(true);
 		expect(isDesktopControlSupported({}, "darwin")).toBe(true);
 		expect(isDesktopControlSupported({}, "freebsd")).toBe(false);
-		expect(isDesktopControlSupported({ WAYLAND_DISPLAY: "wayland-0" }, "linux")).toBe(false);
+		expect(isDesktopControlSupported({ WAYLAND_DISPLAY: "wayland-0" }, "linux")).toBe(true);
 		expect(isDesktopControlSupported({ DISPLAY: ":0" }, "linux")).toBe(true);
 	});
 });

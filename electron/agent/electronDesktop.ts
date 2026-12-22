@@ -33,6 +33,13 @@ export interface AgentDesktop {
 	typeText(text: string): Promise<void>;
 	pressKeys(chord: string): Promise<void>;
 	focusWindow(address: string): Promise<void>;
+	/**
+	 * Who chooses what gets recorded: Showrun itself, or the system's own
+	 * dialog. Hyprland has its own picker set-up and leaves this out.
+	 */
+	readonly sourcePicker?: "showrun" | "system";
+	/** Releases helpers when desktop control turns off. */
+	close?(): void;
 }
 
 /** Moves the pointer and types on one kind of desktop. */
@@ -100,6 +107,7 @@ export function monitorNames(displays: Array<{ id: number; label?: string }>): M
 
 export class ElectronDesktop implements AgentDesktop {
 	readonly name: string;
+	readonly sourcePicker = "showrun" as const;
 
 	constructor(private readonly options: ElectronDesktopOptions) {
 		this.name = options.name;
@@ -215,6 +223,10 @@ export class ElectronDesktop implements AgentDesktop {
 
 	async pressKeys(chord: string) {
 		await this.options.input.keys(parseChord(chord));
+	}
+
+	close() {
+		this.options.input.close?.();
 	}
 
 	async focusWindow(address: string) {

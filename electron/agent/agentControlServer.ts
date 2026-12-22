@@ -33,6 +33,8 @@ import {
 export const DEFAULT_AGENT_CONTROL_PORT = 47615;
 const MAX_BODY_BYTES = 1024 * 1024;
 const RECORDING_START_TIMEOUT_MS = 90_000;
+/** The person answers the system's sharing dialog, which can take a while. */
+const SYSTEM_PICKER_TIMEOUT_MS = 180_000;
 const RECORDING_STOP_TIMEOUT_MS = 30_000;
 /** How long an agent's screen choice stays after capture starts. */
 const SELECTION_GRACE_MS = 15_000;
@@ -379,7 +381,10 @@ function createMcpServer(
 		() =>
 			act(async () => {
 				const windows = await desktop.windows();
-				if (windows.length === 0) return "No windows are open.";
+				if (windows.length === 0)
+					return desktop.sourcePicker === "system"
+						? `${desktop.name} does not let apps list windows. To record one, call start_recording with any screen and ask the user to pick the window in the system's dialog.`
+						: "No windows are open.";
 				return windows
 					.map(
 						(w) =>
@@ -398,7 +403,13 @@ function createMcpServer(
 				(w) =>
 					`- window "${w.address}": ${w.title || "(untitled)"}${w.appClass ? ` [${w.appClass}]` : ""}`,
 			);
-		return [...screens, ...apps].join("\n");
+		const note =
+			desktop.sourcePicker === "system"
+				? [
+						`On ${desktop.name} the system's own dialog asks the user what to record, a screen or a window. Pass any screen; the user picks in the dialog.`,
+					]
+				: [];
+		return [...screens, ...apps, ...note].join("\n");
 	};
 
 	server.registerTool(
@@ -444,6 +455,22 @@ function createMcpServer(
 						);
 					}
 					shareTarget = { kind: "window", address: match.address };
+				}
+				if (desktop.sourcePicker === "system") {
+					// The system's own dialog asks the person what to share.
+					if (!recording.requestStart())
+						return failure("The recorder window is not open");
+					const started = await waitFor(
+						() => recording.isRecording(),
+						SYSTEM_PICKER_TIMEOUT_MS,
+					);
+					return started
+						? text(
+								`Recording started. On ${desktop.name} the system asks the user what to share, so check with them that ${screen ? `screen ${screen}` : "the right window"} was picked.`,
+							)
+						: failure(
+								"Recording did not start. The system's screen-sharing dialog may be waiting for the user: ask them to pick what to record there.",
+							);
 				}
 				if (!(desktop instanceof HyprlandDesktop)) {
 					// Showrun picks the source itself here; no system picker is involved.
@@ -650,7 +677,9 @@ export async function startAgentControlServer(options: {
 	const port =
 		options.port ?? agentControlPort(env.SHOWRUN_AGENT_CONTROL ?? env.RECORDLY_AGENT_CONTROL);
 	if (port === null) return null;
-	const desktop = options.createDesktop ? options.createDesktop() : HyprlandDesktop.detect(env);
+	const desktop: AgentDesktop | null = options.createDesktop
+		? options.createDesktop()
+		: HyprlandDesktop.detect(env);
 	if (!desktop) {
 		console.warn("[agent-control] This desktop is not supported yet; not starting.");
 		return null;
@@ -706,6 +735,7 @@ export async function startAgentControlServer(options: {
 
 	await new Promise<void>((resolve, reject) => {
 		httpServer.once("error", (error: NodeJS.ErrnoException) => {
+			desktop.close?.();
 			reject(
 				error.code === "EADDRINUSE"
 					? new Error(
@@ -725,6 +755,7 @@ export async function startAgentControlServer(options: {
 	console.log(`[agent-control] Listening on ${url}; connection details in ${options.configPath}`);
 	return () =>
 		new Promise<void>((resolve) => {
+			desktop.close?.();
 			httpServer.close(() => resolve());
 			// Idle keep-alive connections would otherwise hold the port open.
 			httpServer.closeAllConnections();

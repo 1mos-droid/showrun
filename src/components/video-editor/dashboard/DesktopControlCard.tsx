@@ -95,6 +95,12 @@ export function DesktopControlCard() {
 			{state.unsupported && (
 				<p className="text-xs text-muted-foreground">{state.unsupported}</p>
 			)}
+			{state.desktop === "wayland" && state.enabled && (
+				<p className="text-xs text-muted-foreground">
+					Your desktop asks once to allow remote control and screenshots. When an agent
+					records, you pick the screen or window in the system's sharing dialog.
+				</p>
+			)}
 			{state.desktop === "macos" && state.enabled && (
 				<p className="text-xs text-muted-foreground">
 					macOS asks once to let Showrun control your computer: allow it in System

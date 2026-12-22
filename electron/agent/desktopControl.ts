@@ -34,14 +34,11 @@ export function isDesktopControlSupported(
 	env: NodeJS.ProcessEnv = process.env,
 	platform: NodeJS.Platform = process.platform,
 ) {
-	const kind = desktopKind(env, platform);
-	return kind !== "wayland" && kind !== "other";
+	return desktopKind(env, platform) !== "other";
 }
 
 /** Why the switch cannot be used here, in words for the person. */
 export function unsupportedReason(kind: DesktopKind): string | undefined {
-	if (kind === "wayland")
-		return "Desktop control doesn't work on GNOME or KDE with Wayland yet. It works on X11, Hyprland, Windows and macOS.";
 	if (kind === "other") return "Desktop control doesn't work on this system yet.";
 	return undefined;
 }

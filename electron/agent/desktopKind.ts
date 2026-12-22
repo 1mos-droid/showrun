@@ -1,6 +1,6 @@
 import { isLikelyLinuxWaylandSession } from "../ipc/register/sourceMapping";
 
-/** Which desktop control fits this session. "wayland" is GNOME, KDE and others without one yet. */
+/** Which desktop control fits this session. "wayland" is GNOME, KDE and others, through the portal. */
 export type DesktopKind = "hyprland" | "windows" | "macos" | "x11" | "wayland" | "other";
 
 export function desktopKind(
@@ -20,6 +20,6 @@ export const DESKTOP_PROGRAMS: Record<DesktopKind, string[]> = {
 	x11: ["xdotool", "tesseract"],
 	windows: ["tesseract"],
 	macos: ["tesseract"],
-	wayland: [],
+	wayland: ["tesseract"],
 	other: [],
 };
