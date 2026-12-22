@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -82,12 +83,15 @@ if [ -f "$pending" ] && [ ! -L "$pending" ]; then
 	expires=$(sed -n 's/^expires=//p' "$pending")
 	uses=$(sed -n 's/^uses=//p' "$pending")
 	target=$(sed -n 's/^target=//p' "$pending")
+	id=$(sed -n 's/^id=//p' "$pending")
 	case "$expires$uses" in *[!0-9]*|'') expires=0; uses=0 ;; esac
 	if [ "$now" -le "$expires" ] && [ "$uses" -gt 0 ] && [ -n "$target" ]; then
 		if [ "$uses" -le 1 ]; then
 			rm -f "$pending"
 		else
-			printf 'expires=%s\\nuses=%s\\ntarget=%s\\n' "$expires" "$((uses - 1))" "$target" > "$pending"
+			# Replace the file whole, so Showrun never reads it half written.
+			printf 'expires=%s\\nuses=%s\\ntarget=%s\\nid=%s\\n' "$expires" "$((uses - 1))" "$target" "$id" > "$pending.$$" &&
+				mv -f "$pending.$$" "$pending"
 		fi
 		case "$target" in
 			screen:*)
@@ -125,40 +129,79 @@ export function installPickerScript(userDataDir: string): string {
 	return scriptPath;
 }
 
-/** Hands the next portal requests to this target. */
+/**
+ * Hands the next portal requests to this target. Returns the choice's id, so
+ * only this choice is withdrawn later and never a newer one.
+ */
 export function writePendingSelection(
 	target: ShareTarget,
 	env: NodeJS.ProcessEnv = process.env,
 	now = Date.now(),
-): void {
+	id: string = randomUUID(),
+): string {
 	const file = pendingSelectionPath(env);
 	fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
 	const expires = Math.floor(now / 1000) + SELECTION_LIFETIME_S;
-	const body = `expires=${expires}\nuses=${SELECTION_USES}\ntarget=${selectionLine(target)}\n`;
+	const body = `expires=${expires}\nuses=${SELECTION_USES}\ntarget=${selectionLine(target)}\nid=${id}\n`;
 	const temporary = `${file}.${process.pid}.tmp`;
 	fs.writeFileSync(temporary, body, { mode: 0o600 });
 	fs.renameSync(temporary, file);
+	return id;
 }
 
-/** Withdraws an unused choice so a later share by another app gets the usual prompt. */
-export function clearPendingSelection(env: NodeJS.ProcessEnv = process.env): void {
-	fs.rmSync(pendingSelectionPath(env), { force: true });
+/**
+ * Withdraws an unused choice so a later share by another app gets the usual
+ * prompt. With an id, only that choice goes, so an earlier recording's timer
+ * cannot remove a newer recording's choice.
+ */
+export function clearPendingSelection(env: NodeJS.ProcessEnv = process.env, id?: string): void {
+	const file = pendingSelectionPath(env);
+	if (id !== undefined) {
+		let current: string;
+		try {
+			current = fs.readFileSync(file, "utf8");
+		} catch {
+			return;
+		}
+		if (current.match(/^id=(.*)$/m)?.[1] !== id) return;
+	}
+	fs.rmSync(file, { force: true });
 }
 
-const PICKER_SETTING = /^\s*custom_picker_binary\s*=\s*(.+?)\s*$/m;
+/**
+ * The picker line in xdph.conf, in a screencopy block or written flat as
+ * screencopy:custom_picker_binary, with any # comment after the path left out.
+ */
+const PICKER_SETTING =
+	/^\s*(?:screencopy:)?custom_picker_binary\s*=\s*((?:[^#\n]|##)+?)\s*(?:#(?!#).*)?$/m;
+
+/** Hyprlang writes a literal # as ##. */
+function pickerPath(match: RegExpMatchArray | null): string | undefined {
+	return match?.[1]?.replace(/##/g, "#");
+}
+
+/** A path as hyprlang reads it back: # doubled. */
+function hyprlangValue(value: string) {
+	return value.replace(/#/g, "##");
+}
+
+/** Another copy of Showrun's own picker, such as the development build's. */
+function isShowrunPicker(value: string) {
+	return path.basename(value) === "showrun-share-picker";
+}
 
 /** Whether xdph already runs Showrun's picker. */
 export function isPickerConfigured(scriptPath: string, env: NodeJS.ProcessEnv = process.env) {
 	try {
 		const config = fs.readFileSync(xdphConfigPath(env), "utf8");
-		return config.match(PICKER_SETTING)?.[1] === scriptPath;
+		return pickerPath(config.match(PICKER_SETTING)) === scriptPath;
 	} catch {
 		return false;
 	}
 }
 
 export function pickerConfigSnippet(scriptPath: string): string {
-	return `screencopy {\n    custom_picker_binary = ${scriptPath}\n}\n`;
+	return `screencopy {\n    custom_picker_binary = ${hyprlangValue(scriptPath)}\n}\n`;
 }
 
 export const PORTAL_RESTART_COMMAND = "systemctl --user restart xdg-desktop-portal-hyprland";
@@ -173,9 +216,9 @@ export function configurePicker(
 ): { changed: boolean; configPath: string; backupPath?: string } {
 	const configPath = xdphConfigPath(env);
 	const existing = fs.existsSync(configPath) ? fs.readFileSync(configPath, "utf8") : "";
-	const current = existing.match(PICKER_SETTING)?.[1];
+	const current = pickerPath(existing.match(PICKER_SETTING));
 	if (current === scriptPath) return { changed: false, configPath };
-	if (current) {
+	if (current && !isShowrunPicker(current)) {
 		throw new Error(
 			`${configPath} already uses another picker (${current}). Replace that line with "custom_picker_binary = ${scriptPath}" if you want Showrun to choose screens.`,
 		);
@@ -187,9 +230,21 @@ export function configurePicker(
 		fs.writeFileSync(backupPath, existing);
 	}
 	const insideScreencopy = /^(\s*screencopy\s*\{[^\n]*\n)/m;
-	const updated = insideScreencopy.test(existing)
-		? existing.replace(insideScreencopy, `$1    custom_picker_binary = ${scriptPath}\n`)
-		: `${existing}${existing && !existing.endsWith("\n") ? "\n" : ""}${pickerConfigSnippet(scriptPath)}`;
+	// Switching between the development and packaged builds swaps the path in place.
+	const updated = current
+		? existing.replace(PICKER_SETTING, (line) =>
+				line.replace(
+					/=\s*((?:[^#\n]|##)+?)(\s*(?:#(?!#).*)?)$/,
+					(_whole, _path, comment: string) => `= ${hyprlangValue(scriptPath)}${comment}`,
+				),
+			)
+		: insideScreencopy.test(existing)
+			? existing.replace(
+					insideScreencopy,
+					(opening: string) =>
+						`${opening}    custom_picker_binary = ${hyprlangValue(scriptPath)}\n`,
+				)
+			: `${existing}${existing && !existing.endsWith("\n") ? "\n" : ""}${pickerConfigSnippet(scriptPath)}`;
 	fs.writeFileSync(configPath, updated);
 	return { changed: true, configPath, backupPath };
 }

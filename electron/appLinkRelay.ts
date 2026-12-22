@@ -4,7 +4,7 @@ import { createServer, request as httpRequest, type Server } from "node:http";
 import path from "node:path";
 
 // Showrun allows several app instances, so on Windows/Linux a browser link such
-// as `recordly://app/open` starts a brand-new process instead of reaching the
+// as `showrun://app/open` starts a brand-new process instead of reaching the
 // running one (macOS delivers `open-url` to the running app instead). Each
 // normal instance therefore exposes a tiny loopback endpoint that only brings
 // its window forward. A link-launched process asks the most recently focused
@@ -17,7 +17,7 @@ const TOKEN = /^[0-9a-f]{32}$/;
 const MAX_RECORD_BYTES = 1024;
 const REQUEST_TIMEOUT_MS = 2000;
 
-/** "recordly" or "recordly-dev"; matches the protocol the app registered. */
+/** "showrun" or "showrun-dev"; matches the protocol the app registered. */
 export type AppLinkProtocol = string;
 
 type InstanceRecord = {

@@ -4,6 +4,7 @@ import { assertRegion } from "../src/shared/agentRegion";
 import { listCapturePickerWindows } from "./ipc/capturePickerSources";
 import { validateCaptureSource } from "./ipc/captureSelection";
 import { stopWindowBoundsCapture } from "./ipc/cursor/bounds";
+import { isLinuxPortalCaptureActive } from "./ipc/recording/linuxPortal";
 import { broadcastSelectedSourceChange, getDesktopSources } from "./ipc/register/sources";
 import { createWindowSource, MIN_CAPTURE_AREA_SIZE } from "./ipc/sourceArea";
 import * as state from "./ipc/state";
@@ -44,7 +45,9 @@ function checkIdle() {
 		state.isCursorCaptureActive ||
 		state.nativeScreenRecordingActive ||
 		state.windowsNativeCaptureActive ||
-		state.ffmpegScreenRecordingActive
+		state.ffmpegScreenRecordingActive ||
+		// The Wayland portal recorder keeps no flag in state; ask it directly.
+		isLinuxPortalCaptureActive()
 	) {
 		throw Error("A Showrun recording is already active.");
 	}

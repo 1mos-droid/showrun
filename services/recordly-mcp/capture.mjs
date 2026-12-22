@@ -6,6 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { FileReplacedError, openLocalFile } from "./localFile.mjs";
+import { PROJECT_EXTENSIONS, projectExtension } from "./projectFiles.mjs";
 
 const recordingId = z.string().uuid();
 const receiptSchema = z.object({
@@ -71,7 +72,17 @@ export function registerCapture({
 			if (error.code === "ENOENT" || error instanceof SyntaxError) return;
 			throw error;
 		}
-		return lookupProject(intent.title + ".recordly", intent.projectId, videoPath, findRenamed);
+		// Takes started before Showrun named projects .showrun still end in .recordly.
+		for (const extension of PROJECT_EXTENSIONS) {
+			const found = await lookupProject(
+				intent.title + extension,
+				intent.projectId,
+				videoPath,
+				findRenamed && extension === PROJECT_EXTENSIONS.at(-1),
+			);
+			if (found) return found;
+		}
+		return;
 	}
 	async function lookupProject(original, projectId, videoPath, findRenamed) {
 		const match = async (name) => {
@@ -118,11 +129,8 @@ export function registerCapture({
 		let project;
 		if (info.project) {
 			const { name, projectId } = info.project;
-			const extension = ".recordly";
-			if (
-				!name.endsWith(extension) ||
-				!title.safeParse(name.slice(0, -extension.length)).success
-			)
+			const extension = projectExtension(name);
+			if (!extension || !title.safeParse(name.slice(0, -extension.length)).success)
 				throw new ProjectError("Invalid project name in capture receipt.");
 			project = await lookupProject(name, projectId, videoPath, findRenamed);
 		} else if (!known) {

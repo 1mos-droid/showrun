@@ -23,6 +23,11 @@ type Grant = { hash: string; scope: Scope; connection: Connection; sealed?: stri
 type Grants = Partial<Record<AgentClient, Grant>>;
 const start = "# Showrun managed MCP begin",
 	end = "# Showrun managed MCP end";
+/** Blocks written before the rename are still ours to replace. */
+const MANAGED_BLOCKS = [
+	[start, end],
+	["# Recordly managed MCP begin", "# Recordly managed MCP end"],
+] as const;
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 const execute = promisify(execFile);
 function canSeal() {
@@ -134,9 +139,10 @@ export function updateConfig(
 	};
 	if (client === "codex") {
 		let text = original;
-		const i = text.indexOf(start),
-			j = text.indexOf(end);
-		if (i >= 0 || j >= 0) {
+		for (const [blockStart, blockEnd] of MANAGED_BLOCKS) {
+			const i = text.indexOf(blockStart),
+				j = text.indexOf(blockEnd);
+			if (i < 0 && j < 0) continue;
 			if (
 				i < 0 ||
 				j < i ||
@@ -144,7 +150,7 @@ export function updateConfig(
 					(!previous || !text.slice(i, j).includes(previous.env.RECORDLY_AGENT_TOKEN)))
 			)
 				return conflict();
-			text = text.slice(0, i) + text.slice(j + end.length).replace(/^\r?\n/, "");
+			text = text.slice(0, i) + text.slice(j + blockEnd.length).replace(/^\r?\n/, "");
 		}
 		const servers = serversIn(client, text);
 		if (

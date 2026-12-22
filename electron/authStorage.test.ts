@@ -294,7 +294,7 @@ it("persists the installed Supabase SDK's concurrent OAuth verifiers across a ma
 	for (let i = 0; i < 7; i++) {
 		const result = await client.auth.signInWithOAuth({
 			provider: "google",
-			options: { redirectTo: "recordly://auth/callback", skipBrowserRedirect: true },
+			options: { redirectTo: "showrun://auth/callback", skipBrowserRedirect: true },
 		});
 		expect(result.error).toBeNull();
 		expect(result.data.url).toContain("code_challenge=");
@@ -306,7 +306,7 @@ it("persists the installed Supabase SDK's concurrent OAuth verifiers across a ma
 		await invoke("set", `${storageKey}-signup-consent-${letter.repeat(43)}`, "{}");
 	const nextFlow = await client.auth.signInWithOAuth({
 		provider: "apple",
-		options: { redirectTo: "recordly://auth/callback", skipBrowserRedirect: true },
+		options: { redirectTo: "showrun://auth/callback", skipBrowserRedirect: true },
 	});
 	expect(nextFlow.error).toBeNull();
 	expect(await invoke("get", storageKey)).toBe("session-fixture");
@@ -353,7 +353,7 @@ it("binds the installed SDK's actual redirect flow ID to its trusted initiating 
 	const result = await client.auth.signInWithOAuth({
 		provider: "apple",
 		options: {
-			redirectTo: "recordly://auth/callback",
+			redirectTo: "showrun://auth/callback",
 			skipBrowserRedirect: true,
 		},
 	});
@@ -454,7 +454,7 @@ it("rejects oversized acknowledgement metadata without replacing authentication 
 
 it.each([
 	"raw-code",
-	"recordly://auth/callback?code=private",
+	"showrun://auth/callback?code=private",
 	"a".repeat(63),
 	"a".repeat(65),
 ])("rejects non-fingerprint callback bookkeeping: %s", (value) => {
@@ -741,7 +741,7 @@ it.each([
 			[a, b].map((client) =>
 				client.auth.signInWithOAuth({
 					provider: "apple",
-					options: { redirectTo: "recordly://auth/callback", skipBrowserRedirect: true },
+					options: { redirectTo: "showrun://auth/callback", skipBrowserRedirect: true },
 				}),
 			),
 		);

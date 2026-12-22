@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 		ffmpegScreenRecordingActive: false,
 		setSelectedSource: vi.fn(),
 	},
+	portalActive: false,
 	selection: vi.fn(async (source: unknown) => source),
 	sources: vi.fn(async () => [
 		{ id: "screen:2:0", display_id: "2", name: "Screen", thumbnail: "secret" },
@@ -30,6 +31,9 @@ vi.mock("./ipc/register/sources", () => ({
 	getDesktopSources: mocks.sources,
 }));
 vi.mock("./ipc/state", () => mocks.state);
+vi.mock("./ipc/recording/linuxPortal", () => ({
+	isLinuxPortalCaptureActive: () => mocks.portalActive,
+}));
 vi.mock("./ipc/utils", () => ({
 	getScreen: () => ({
 		getAllDisplays: () => [{ id: 2, bounds: { x: 0, y: 0, width: 1024, height: 768 } }],
@@ -44,6 +48,7 @@ beforeEach(() => {
 afterEach(() => {
 	Object.defineProperty(process, "platform", { value: platform });
 	mocks.state.isCursorCaptureActive = false;
+	mocks.portalActive = false;
 });
 
 async function list() {
@@ -78,6 +83,10 @@ it("guards busy, disconnected and stale starts", async () => {
 	mocks.sources.mockResolvedValueOnce([]);
 	await expect(prepareAgentCapture(start)).rejects.toThrow(/changed/);
 	mocks.state.isCursorCaptureActive = true;
+	await expect(prepareAgentCapture(start)).rejects.toThrow(/already active/);
+	mocks.state.isCursorCaptureActive = false;
+	// A Wayland portal recording is just as busy, though it sets no flag in state.
+	mocks.portalActive = true;
 	await expect(prepareAgentCapture(start)).rejects.toThrow(/already active/);
 	expect(mocks.state.setSelectedSource).not.toHaveBeenCalled();
 });

@@ -170,7 +170,7 @@ export function DesktopGift({
 					</p>
 					<Button
 						className="w-full"
-						onPress={() => location.assign("recordly://app/open")}
+						onPress={() => location.assign("showrun://app/open")}
 					>
 						Open Recordly
 					</Button>

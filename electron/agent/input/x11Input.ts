@@ -1,0 +1,138 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import type { ScreenPoint } from "../../ipc/cursor/linuxWaylandPointer";
+import type { InputDriver } from "../electronDesktop";
+import type { MouseButton } from "../hyprlandDesktop";
+import { type Chord, PUNCTUATION_KEYSYMS } from "../keyChord";
+
+// Linux on X11, through xdotool. A whole glide is one xdotool run, chaining
+// moves and short sleeps, so the cursor moves smoothly without a process per
+// frame.
+
+const run = promisify(execFile);
+const TIMEOUT_MS = 10_000;
+const TYPE_DELAY_MS = 12;
+
+const BUTTONS: Record<MouseButton, string> = { left: "1", middle: "2", right: "3" };
+
+const KEYSYMS: Record<string, string> = {
+	enter: "Return",
+	escape: "Escape",
+	tab: "Tab",
+	backspace: "BackSpace",
+	delete: "Delete",
+	insert: "Insert",
+	space: "space",
+	up: "Up",
+	down: "Down",
+	left: "Left",
+	right: "Right",
+	home: "Home",
+	end: "End",
+	pageup: "Prior",
+	pagedown: "Next",
+	capslock: "Caps_Lock",
+	print: "Print",
+	...PUNCTUATION_KEYSYMS,
+};
+
+const MODIFIERS = { ctrl: "ctrl", shift: "shift", alt: "alt", super: "super" } as const;
+
+export function xdotoolKey(chord: Chord): string {
+	const key =
+		KEYSYMS[chord.key] ?? (/^f\d+$/.test(chord.key) ? chord.key.toUpperCase() : chord.key);
+	if (!/^[A-Za-z0-9_]+$/.test(key)) throw new Error(`xdotool cannot press "${chord.key}"`);
+	return [...chord.modifiers.map((modifier) => MODIFIERS[modifier]), key].join("+");
+}
+
+export function xdotoolGlideArgs(points: ScreenPoint[], frameMs: number): string[] {
+	const args: string[] = [];
+	points.forEach((point, index) => {
+		if (index > 0) args.push("sleep", (frameMs / 1000).toFixed(3));
+		args.push("mousemove", "--", String(Math.round(point.x)), String(Math.round(point.y)));
+	});
+	return args;
+}
+
+/** xdotool's scroll buttons: 4 up, 5 down, 6 left, 7 right. */
+export function xdotoolScrollArgs(dx: number, dy: number): string[] {
+	const args: string[] = [];
+	if (dy) args.push("click", "--repeat", String(Math.abs(dy)), dy > 0 ? "5" : "4");
+	if (dx) args.push("click", "--repeat", String(Math.abs(dx)), dx > 0 ? "7" : "6");
+	return args;
+}
+
+/** "window:<xid>:0" from the source list. */
+export function x11WindowId(address: string): string {
+	const match = address.match(/^window:(\d+):/);
+	if (!match) throw new Error(`Bad window address "${address}"`);
+	return match[1];
+}
+
+/** Reads `xdotool getmouselocation --shell`. */
+export function parseMouseLocation(output: string): ScreenPoint {
+	const x = output.match(/^X=(-?\d+)/m);
+	const y = output.match(/^Y=(-?\d+)/m);
+	if (!x || !y) throw new Error("xdotool did not report the pointer");
+	return { x: Number(x[1]), y: Number(y[1]) };
+}
+
+export function createX11Input(options: {
+	/** Display coordinates (DIP) to X11 pixels. */
+	toNative(point: ScreenPoint): ScreenPoint;
+	/** X11 pixels back to display coordinates. */
+	fromNative?(point: ScreenPoint): ScreenPoint;
+	exec?: (args: string[]) => Promise<unknown>;
+}): InputDriver {
+	const runXdotool =
+		options.exec ??
+		(async (args: string[]) => {
+			try {
+				// Typing waits between keys, so long text needs longer.
+				const typed = args[0] === "type" ? (args[args.length - 1] ?? "").length : 0;
+				const { stdout } = await run("xdotool", args, {
+					timeout: TIMEOUT_MS + typed * TYPE_DELAY_MS * 3,
+				});
+				return stdout;
+			} catch (error) {
+				if ((error as NodeJS.ErrnoException).code === "ENOENT")
+					throw new Error("xdotool is not installed");
+				const stderr = String((error as { stderr?: unknown }).stderr ?? "").trim();
+				throw new Error(`xdotool failed${stderr ? `: ${stderr}` : ""}`);
+			}
+		});
+	const xdotool = async (args: string[]): Promise<void> => {
+		await runXdotool(args);
+	};
+	return {
+		glide: async (points, frameMs) => {
+			if (points.length)
+				await xdotool(xdotoolGlideArgs(points.map(options.toNative), frameMs));
+		},
+		button: async (button, action, count = 1) => {
+			if (action === "click")
+				await xdotool([
+					"click",
+					"--repeat",
+					String(count),
+					"--delay",
+					"60",
+					BUTTONS[button],
+				]);
+			else await xdotool([action === "down" ? "mousedown" : "mouseup", BUTTONS[button]]);
+		},
+		scroll: async (dx, dy) => {
+			const args = xdotoolScrollArgs(dx, dy);
+			if (args.length) await xdotool(args);
+		},
+		type: (text) => xdotool(["type", "--delay", String(TYPE_DELAY_MS), "--", text]),
+		keys: (chord) => xdotool(["key", "--", xdotoolKey(chord)]),
+		cursor: async () => {
+			const point = parseMouseLocation(
+				String(await runXdotool(["getmouselocation", "--shell"])),
+			);
+			return options.fromNative ? options.fromNative(point) : point;
+		},
+		focus: (window) => xdotool(["windowactivate", "--sync", x11WindowId(window.address)]),
+	};
+}

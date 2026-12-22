@@ -591,12 +591,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		return () => ipcRenderer.removeListener("onboarding-intro-shown", listener);
 	},
 	waitForOnboardingBanner: () => ipcRenderer.invoke("wait-for-onboarding-banner"),
-	onOnboardingSoundtrackStart: (callback: () => void) => {
-		const listener = () => callback();
-		ipcRenderer.on("onboarding-soundtrack-start", listener);
-		ipcRenderer.send("onboarding-soundtrack-ready");
-		return () => ipcRenderer.removeListener("onboarding-soundtrack-start", listener);
-	},
 	createProjectFile: (data: unknown, thumbnail?: string | null) =>
 		invokeWithDiagnostics("create-project-file", data, thumbnail),
 	renameLibraryProject: (path: string, name: string) =>
@@ -676,6 +670,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	},
 	recoverRecordingOwner: () => ipcRenderer.invoke("recover-recording-owner"),
 	reserveRecordingSession: () => invokeWithDiagnostics("reserve-recording-session"),
+	retryPortalPicker: () => ipcRenderer.send("retry-portal-picker"),
 	releaseRecordingStartup: (token: string) =>
 		ipcRenderer.send("recording-startup-finished", token),
 	recoverNativeScreenRecording: () => {
@@ -786,6 +781,13 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	onStartRecordingFromAgent: (callback: () => void) => {
 		const listener = () => callback();
 		ipcRenderer.on("start-recording-from-agent", listener);
+		// An agent may have asked while this bar was closed or loading.
+		void ipcRenderer
+			.invoke("agent-start-listener-ready")
+			.then((pending: unknown) => {
+				if (pending === true) callback();
+			})
+			.catch(() => undefined);
 		return () => ipcRenderer.removeListener("start-recording-from-agent", listener);
 	},
 	onRecordingStateChanged: (
@@ -1243,6 +1245,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	agentCheckpoint: (request: import("../src/shared/editorAgent").CheckpointRequest) =>
 		ipcRenderer.invoke("agent-checkpoint", request),
 	detectAgents: () => ipcRenderer.invoke("detect-agents"),
+	desktopControl: (enabled?: boolean) => ipcRenderer.invoke("desktop-control", enabled),
 	agentSettings: (action?: import("../src/shared/editorAgent").AgentAction) =>
 		ipcRenderer.invoke("agent-settings", action),
 	agentCaptureReceipt: (receipt: { recordingId: string; fileName: string }) =>

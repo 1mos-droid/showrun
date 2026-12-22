@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { flushSync } from "react-dom";
 import { BUILT_IN_WALLPAPERS } from "@/lib/wallpapers";
 import type { CheckpointRequest } from "@/shared/editorAgent";
+import { isProjectFileName } from "@/shared/projectFiles";
 import type { CommitTranscription } from "../captions/useAutoCaptionController";
 import type { useEditorExportController } from "../export/useEditorExportController";
 import type { useVideoEditorPresets } from "../presets/useVideoEditorPresets";
@@ -327,7 +328,7 @@ export function useEditorAgent({
 					switch (e.action) {
 						case "open": {
 							if (
-								!e.name.toLowerCase().endsWith(".recordly") ||
+								!isProjectFileName(e.name) ||
 								e.name.startsWith(".") ||
 								/[\\/]/.test(e.name)
 							)

@@ -16,12 +16,14 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { accessLevel, allowed } from "./authorization.mjs";
 import { registerCapture } from "./capture.mjs";
+import { registerDesktop } from "./desktop.mjs";
 import { registerDoctor } from "./doctor.mjs";
 import { registerInspection } from "./inspection.mjs";
 import { registerLive } from "./live.mjs";
 import { isWindowsProjectTitle, openLocalFile } from "./localFile.mjs";
 import { addOverlays, overlays, registerMedia } from "./media.mjs";
 import { saveWithPointer, targets } from "./pointer.mjs";
+import { PROJECT_EXTENSION, projectExtension } from "./projectFiles.mjs";
 import { renderRegistry } from "./renderRegistry.mjs";
 
 if (!path.isAbsolute(process.argv[2] ?? ""))
@@ -32,14 +34,17 @@ const server = new McpServer(
 	{ name: "recordly", version: "1.0.0" },
 	{
 		instructions: desktop
-			? "Start a named begin_review before related edits and save the reviewId. Use preview_frames before editing, compare_preview after, and review_edits before exporting. Let Recordly render and style the cursor. Never draw a pointer overlay into a walkthrough. Preserve existing pointer tracks. For background window recordings, operate the real controls and log coordinates and press and release times for set_pointer_track. After editing the pointer or clips, run edit_timeline auto_zoom. Recordly shifts both zoom boundaries 500 ms later where space permits. Do not anticipate clicks with manual zooms or add a second offset. Leave click effects and bounce off unless requested. Use drag gestures for continuous adjustments."
+			? "Start a named begin_review before related edits and save the reviewId. Use preview_frames before editing, compare_preview after, and review_edits before exporting. Let Recordly render and style the cursor. Never draw a pointer overlay into a walkthrough. Preserve existing pointer tracks. For background window recordings, operate the real controls and log coordinates and press and release times for set_pointer_track. After editing the pointer or clips, run edit_timeline auto_zoom. Recordly shifts both zoom boundaries 500 ms later where space permits. Do not anticipate clicks with manual zooms or add a second offset. Leave click effects and bounce off unless requested. Use drag gestures for continuous adjustments. When desktop_* tools are listed, they see and operate the whole desktop. Ask the user which screen or window to record before desktop_start_recording. Prefer desktop_run_steps, desktop_click_text and desktop_read_screen, which take fewer requests than single clicks and screenshots."
 			: "Inspect the saved revision before editing. Save edits under a new title. Use a managed desktop connection for live editing and export.",
 	},
 );
 const limit = 32 * 1024 * 1024;
 const name = z
 	.string()
-	.refine((value) => /^[^/\\:\p{Cc}]+\.recordly$/iu.test(value), "Expected a .recordly filename");
+	.refine(
+		(value) => /^[^/\\:\p{Cc}]+$/u.test(value) && projectExtension(value) !== null,
+		"Expected a .showrun or .recordly filename",
+	);
 const revision = z.string().regex(/^[a-f0-9]{64}$/);
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const unit = z.number().min(0).max(1);
@@ -54,7 +59,7 @@ const title = z
 	.min(1)
 	.max(75)
 	.refine((value) => /^(?!\.)[^/\\:\p{Cc}]+$/u.test(value), "Expected a plain filename")
-	.refine((t) => !t.toLowerCase().endsWith(".recordly"))
+	.refine((t) => projectExtension(t) === null)
 	.refine(
 		(value) => process.platform !== "win32" || isWindowsProjectTitle(value),
 		"Choose a different title that is valid for Windows filenames.",
@@ -75,7 +80,9 @@ const changes = z
 		cursorSmoothing: z.number().min(0).max(2).optional(),
 		cursorSize: z.number().min(0.5).max(10).optional(),
 		cursorClickBounce: z.number().min(0).max(5).optional(),
-		cursorClickEffect: z.enum(["none", "spotlight", "ripple", "echo", "burst", "water-ripple", "ink"]).optional(),
+		cursorClickEffect: z
+			.enum(["none", "spotlight", "ripple", "echo", "burst", "water-ripple", "ink"])
+			.optional(),
 		cursorStyle: z
 			.enum(["macos", "tahoe", "windows11", "dot", "figma", "bold-outline", "pixel-hand"])
 			.optional(),
@@ -219,7 +226,7 @@ async function saveCopy(project, title, { projectId = randomUUID(), source } = {
 		}
 		if (source && (await read(source.name)).revision !== source.revision)
 			throw new ProjectError("Project changed. Inspect the latest revision first.");
-		const destination = path.join(root, title + ".recordly");
+		const destination = path.join(root, title + PROJECT_EXTENSION);
 		try {
 			await link(temp, destination);
 		} catch (error) {
@@ -235,7 +242,7 @@ async function saveCopy(project, title, { projectId = randomUUID(), source } = {
 		// cause callers to delete media already referenced by the new file.
 		await retireStagingFile(temp);
 	}
-	return { name: title + ".recordly", revision: digest(data) };
+	return { name: title + PROJECT_EXTENSION, revision: digest(data) };
 }
 
 const scope = await accessLevel();
@@ -425,4 +432,8 @@ if (media) registerInspection({ tool, media, ProjectError, resolveExport: regist
 if (desktop)
 	registerLive({ tool, root, media, ProjectError, read, name, create, title, ...registry });
 else registerDoctor({ tool, root, media });
+// Showrun's desktop control, when its switch is on. The bridge adds the
+// desktop_* tools only while Showrun's local control server is running.
+if (desktop && allowed(scope, "desktop"))
+	registerDesktop({ server, canUse: async () => allowed(await accessLevel(), "desktop") });
 await server.connect(new StdioServerTransport());

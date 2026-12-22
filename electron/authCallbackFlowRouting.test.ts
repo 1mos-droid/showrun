@@ -106,7 +106,7 @@ const event = (sender: Owner) =>
 function handlers() {
 	return new Map(vi.mocked(ipcMain.handle).mock.calls);
 }
-const url = "recordly://auth/callback?code=private-owner-code&sb_flow_id=flow_alice";
+const url = "showrun://auth/callback?code=private-owner-code&sb_flow_id=flow_alice";
 const key = "sb-recordlytest-auth-token-flow-flow_alice-code-verifier";
 
 beforeEach(() => {
@@ -181,7 +181,7 @@ it("drains events arriving during an ACK wait and does not quit on a partial suc
 	state.remote.set("flow_bob00", "unavailable");
 	openUrl(url);
 	const startup = controller.routeStartup(null);
-	const second = "recordly://auth/callback?code=bob-private&sb_flow_id=flow_bob00";
+	const second = "showrun://auth/callback?code=bob-private&sb_flow_id=flow_bob00";
 	openUrl(second);
 	acknowledge("forwarded");
 	expect(await startup).toBe("unavailable");
@@ -227,7 +227,7 @@ it("bounds startup callbacks and fails safely when an additional raw callback ca
 	});
 	for (let index = 0; index < 9; index++) {
 		state.remote.set(`flow_num${index}`, "forwarded");
-		openUrl(`recordly://auth/callback?code=private${index}&sb_flow_id=flow_num${index}`);
+		openUrl(`showrun://auth/callback?code=private${index}&sb_flow_id=flow_num${index}`);
 	}
 	expect(await controller.routeStartup(null)).toBe("unavailable");
 	expect(
@@ -269,7 +269,7 @@ it("switches to running callback handling even after an unexpected startup routi
 	openUrl(url);
 	expect(await controller.routeStartup(null)).toBe("unavailable");
 	state.remote.set("flow_bob00", "forwarded");
-	const next = "recordly://auth/callback?code=new-code&sb_flow_id=flow_bob00";
+	const next = "showrun://auth/callback?code=new-code&sb_flow_id=flow_bob00";
 	openUrl(next);
 	await vi.waitFor(() => expect(state.routed).toHaveBeenCalledWith(next));
 	expect(app.quit).not.toHaveBeenCalled();
@@ -333,7 +333,7 @@ it("sends and acknowledges only the registered window's callback, including over
 	const ack = handlers().get("auth:ack-callback")!;
 	ack(event(bob), url);
 	expect(read(event(alice))).toBe(url);
-	const bobUrl = "recordly://auth/callback?code=bob-code&sb_flow_id=flow_bob00";
+	const bobUrl = "showrun://auth/callback?code=bob-code&sb_flow_id=flow_bob00";
 	await controller.route(bobUrl);
 	expect(read(event(bob))).toBe(bobUrl);
 	ack(event(alice), bobUrl);
@@ -369,7 +369,7 @@ it.each([
 		for (const args of candidate.send.mock.calls)
 			expect(args[1]).not.toContain("private-owner-code");
 	expect(handlers().get("auth:get-pending-callback")!(event(bob))).toBe(
-		"recordly://auth/callback?error=flow_unavailable",
+		"showrun://auth/callback?error=flow_unavailable",
 	);
 	controller.close();
 });
@@ -385,14 +385,14 @@ it("retains disabled broadcast compatibility and installs no flow hooks", async 
 	const bob = owner(2);
 	state.windows = [alice, bob];
 	expect(controller.flowStorageHooks).toBeUndefined();
-	expect(await controller.route("recordly://auth/callback?code=legacy-code")).toBe("local");
+	expect(await controller.route("showrun://auth/callback?code=legacy-code")).toBe("local");
 	expect(alice.send).toHaveBeenCalledWith(
 		"auth:callback",
-		"recordly://auth/callback?code=legacy-code",
+		"showrun://auth/callback?code=legacy-code",
 	);
 	expect(bob.send).toHaveBeenCalledWith(
 		"auth:callback",
-		"recordly://auth/callback?code=legacy-code",
+		"showrun://auth/callback?code=legacy-code",
 	);
 	controller.close();
 });

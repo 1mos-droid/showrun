@@ -50,7 +50,7 @@ export function createAuthCallbackController({
 	flowRoutingEnabled = oauthFlowIdRedirectsEnabled,
 	loopbackReturn = false,
 }: AuthCallbackOptions) {
-	const protocol = isDev ? "recordly-dev" : "recordly";
+	const protocol = isDev ? "showrun-dev" : "showrun";
 	let pendingUrl: string | null = null;
 	let server: Server | null = null;
 	let serverRetry: ReturnType<typeof setTimeout> | undefined;
@@ -251,7 +251,7 @@ export function createAuthCallbackController({
 	}
 
 	// Development, and Windows/Linux builds, return from the browser through this
-	// loopback page instead of a recordly:// link: no browser "Open app?" prompt
+	// loopback page instead of a showrun:// link: no browser "Open app?" prompt
 	// is involved, so the return cannot be lost when that hand-off fails.
 	function startDevServer() {
 		if (!(isDev || loopbackReturn) || server || closed) return;

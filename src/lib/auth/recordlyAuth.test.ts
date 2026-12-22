@@ -184,9 +184,9 @@ it("rejects opt-in OAuth before provider initiation when the secure native store
 });
 
 it.each([
-	"recordly://auth/callback?code=private",
-	"recordly://auth/callback?code=private&sb_flow_id=flow_missing",
-	"recordly://auth/callback?code=private&sb_flow_id=flow_alice&sb_flow_id=flow_bob00",
+	"showrun://auth/callback?code=private",
+	"showrun://auth/callback?code=private&sb_flow_id=flow_missing",
+	"showrun://auth/callback?code=private&sb_flow_id=flow_alice&sb_flow_id=flow_bob00",
 ])("never borrows the legacy verifier in opt-in callbacks: %s", async (url) => {
 	vi.stubEnv("VITE_OAUTH_FLOW_ID_REDIRECTS", "true");
 	const { auth } = await pendingOAuthFixture(false);
@@ -202,14 +202,14 @@ it("uses only the explicit stored flow verifier for opt-in completion", async ()
 		JSON.stringify("exact-flow-verifier"),
 	);
 	await auth.completeAuthCallback(
-		"recordly://auth/callback?code=matching-code&sb_flow_id=flow_alice",
+		"showrun://auth/callback?code=matching-code&sb_flow_id=flow_alice",
 	);
 	expect(exchange).toHaveBeenCalledExactlyOnceWith("matching-code", { flowId: "flow_alice" });
 });
 
 it("exchanges a callback once when live and pending delivery overlap", async () => {
 	const { completeAuthCallback } = await import("./recordlyAuth");
-	const url = "recordly://auth/callback?code=one-time-code";
+	const url = "showrun://auth/callback?code=one-time-code";
 	await Promise.all([completeAuthCallback(url), completeAuthCallback(url)]);
 	await completeAuthCallback(url);
 	expect(exchange).toHaveBeenCalledExactlyOnceWith("one-time-code");
@@ -219,7 +219,7 @@ it("shows provider errors without attempting a code exchange", async () => {
 	const { completeAuthCallback } = await import("./recordlyAuth");
 	await expect(
 		completeAuthCallback(
-			"recordly://auth/callback?error=denied&error_description=Sign-in+cancelled",
+			"showrun://auth/callback?error=denied&error_description=Sign-in+cancelled",
 		),
 	).rejects.toThrow("Sign-in cancelled");
 	expect(exchange).not.toHaveBeenCalled();
@@ -228,7 +228,7 @@ it("shows provider errors without attempting a code exchange", async () => {
 it("exchanges the verifier for the callback's PKCE flow rather than the latest login", async () => {
 	const { completeAuthCallback } = await import("./recordlyAuth");
 	await completeAuthCallback(
-		"recordly://auth/callback?code=older-login-code&sb_flow_id=0123456789abcdef0123456789abcdef",
+		"showrun://auth/callback?code=older-login-code&sb_flow_id=0123456789abcdef0123456789abcdef",
 	);
 	expect(exchange).toHaveBeenCalledExactlyOnceWith("older-login-code", {
 		flowId: "0123456789abcdef0123456789abcdef",
@@ -299,7 +299,7 @@ for (const dev of [true, false]) {
 			options: {
 				emailRedirectTo: dev
 					? "http://127.0.0.1:43821/auth/callback"
-					: "recordly://auth/callback",
+					: "showrun://auth/callback",
 				shouldCreateUser: true,
 				data: expect.objectContaining({
 					signup_consent: expect.objectContaining({
@@ -315,7 +315,7 @@ for (const dev of [true, false]) {
 it("does not accept dashboard implicit session tokens as a PKCE callback", async () => {
 	const { completeAuthCallback } = await import("./recordlyAuth");
 	await expect(
-		completeAuthCallback("recordly://auth/callback#access_token=test&refresh_token=test"),
+		completeAuthCallback("showrun://auth/callback#access_token=test&refresh_token=test"),
 	).rejects.toThrow("Request a new sign-in link from Showrun");
 	expect(exchange).not.toHaveBeenCalled();
 });
@@ -341,7 +341,7 @@ for (const existing of [false, true]) {
 			: {};
 		user.user_metadata = previous;
 		exchange.mockResolvedValueOnce(consentExchange(previous));
-		await auth.completeAuthCallback("recordly://auth/callback?code=consent-test");
+		await auth.completeAuthCallback("showrun://auth/callback?code=consent-test");
 		const writes = requests.mock.calls.filter(([, init]) => init?.method === "PUT");
 		expect(writes).toHaveLength(existing ? 0 : 1);
 		if (!existing)
@@ -476,7 +476,7 @@ it("completes OAuth in another renderer with blocked browser storage and keeps a
 		consentExchange({ email_preferences: { marketing_emails: false } }, "2020-01-01T00:00:00Z"),
 	);
 	await expect(
-		nextRenderer.completeAuthCallback("recordly://auth/callback?code=accepted-flow"),
+		nextRenderer.completeAuthCallback("showrun://auth/callback?code=accepted-flow"),
 	).resolves.toBeUndefined();
 	expect(exchange).toHaveBeenCalledExactlyOnceWith("accepted-flow");
 	expect(requests.mock.calls.filter(([, init]) => init?.method === "PUT")).toHaveLength(1);
@@ -495,7 +495,7 @@ it.each([
 	await auth.signInWithSocial("apple", { legalAccepted: true });
 	vi.setSystemTime(new Date(callbackTime));
 	exchange.mockResolvedValueOnce(consentExchange());
-	await auth.completeAuthCallback("recordly://auth/callback?code=clock-independent");
+	await auth.completeAuthCallback("showrun://auth/callback?code=clock-independent");
 	expect(requests.mock.calls.filter(([, init]) => init?.method === "PUT")).toHaveLength(1);
 	expect(updateUser).not.toHaveBeenCalled();
 });
@@ -507,14 +507,14 @@ it.each([
 	const { auth } = await pendingOAuthFixture();
 	await auth.signInWithSocial("google", { legalAccepted: true });
 	exchange.mockResolvedValueOnce(consentExchange({ signup_consent: stored }));
-	await auth.completeAuthCallback("recordly://auth/callback?code=stored-preference");
+	await auth.completeAuthCallback("showrun://auth/callback?code=stored-preference");
 	expect(updateUser).not.toHaveBeenCalled();
 });
 
 it("does not create consent when a successful callback has no matching acknowledgement", async () => {
 	const { auth } = await pendingOAuthFixture(false);
 	exchange.mockResolvedValueOnce(consentExchange());
-	await auth.completeAuthCallback("recordly://auth/callback?code=no-choice");
+	await auth.completeAuthCallback("showrun://auth/callback?code=no-choice");
 	expect(updateUser).not.toHaveBeenCalled();
 });
 
@@ -524,14 +524,14 @@ it("does not turn consent cleanup failure into an authentication failure", async
 	remove.mockRejectedValueOnce(new Error("Cleanup unavailable"));
 	exchange.mockResolvedValueOnce(consentExchange());
 	await expect(
-		auth.completeAuthCallback("recordly://auth/callback?code=cleanup-failure"),
+		auth.completeAuthCallback("showrun://auth/callback?code=cleanup-failure"),
 	).resolves.toBeUndefined();
 	expect(requests.mock.calls.filter(([, init]) => init?.method === "PUT")).toHaveLength(1);
 	expect(updateUser).not.toHaveBeenCalled();
 	getSession.mockResolvedValue({ data: { session: { user: { id: "signed-in" } } }, error: null });
 	vi.resetModules();
 	await (await import("./recordlyAuth")).completeAuthCallback(
-		"recordly://auth/callback?code=cleanup-failure",
+		"showrun://auth/callback?code=cleanup-failure",
 	);
 	expect(exchange).toHaveBeenCalledOnce();
 });
@@ -553,7 +553,7 @@ it("serializes simultaneous renderer callbacks before reading their shared compl
 		await hold;
 		return consentExchange();
 	});
-	const url = "recordly://auth/callback?code=simultaneous-code";
+	const url = "showrun://auth/callback?code=simultaneous-code";
 	const first = auth.completeAuthCallback(url);
 	await exchanging;
 	const second = secondRenderer.completeAuthCallback(url);
@@ -570,7 +570,7 @@ it("keeps single-renderer completion working when Web Locks are unavailable", as
 	const { auth, get } = await pendingOAuthFixture(false);
 	vi.stubGlobal("navigator", {});
 	exchange.mockResolvedValueOnce(consentExchange());
-	const url = "recordly://auth/callback?code=no-locks";
+	const url = "showrun://auth/callback?code=no-locks";
 	await Promise.all([auth.completeAuthCallback(url), auth.completeAuthCallback(url)]);
 	expect(exchange).toHaveBeenCalledExactlyOnceWith("no-locks");
 	expect(get.mock.calls.some(([key]) => key.endsWith("-completed-callback"))).toBe(false);
@@ -580,7 +580,7 @@ it("does not consume a verifier-bound callback when Web Crypto is unavailable", 
 	const { auth, requests } = await pendingOAuthFixture(false);
 	vi.stubGlobal("crypto", { subtle: undefined });
 	await expect(
-		auth.completeAuthCallback("recordly://auth/callback?code=no-crypto"),
+		auth.completeAuthCallback("showrun://auth/callback?code=no-crypto"),
 	).rejects.toThrow();
 	expect(exchange).not.toHaveBeenCalled();
 	expect(requests).not.toHaveBeenCalled();
@@ -591,7 +591,7 @@ it("ignores an optional fingerprint read failure and deduplicates the completed 
 	await auth.signInWithSocial("google", { legalAccepted: true });
 	get.mockRejectedValueOnce(new Error("Bookkeeping read unavailable"));
 	exchange.mockResolvedValueOnce(consentExchange());
-	const url = "recordly://auth/callback?code=fingerprint-read";
+	const url = "showrun://auth/callback?code=fingerprint-read";
 	await expect(auth.completeAuthCallback(url)).resolves.toBeUndefined();
 	getSession.mockResolvedValue({ data: { session: { user: { id: "signed-in" } } }, error: null });
 	vi.resetModules();
@@ -607,7 +607,7 @@ it("deduplicates another renderer when native fingerprint persistence failed aft
 		throw new Error("Persistence unavailable");
 	});
 	exchange.mockResolvedValueOnce(consentExchange());
-	const url = "recordly://auth/callback?code=fingerprint-write";
+	const url = "showrun://auth/callback?code=fingerprint-write";
 	await expect(auth.completeAuthCallback(url)).resolves.toBeUndefined();
 	getSession.mockResolvedValue({ data: { session: { user: { id: "signed-in" } } }, error: null });
 	vi.resetModules();
@@ -619,7 +619,7 @@ it("does not treat a completion fingerprint as a session or retry its used code 
 	const { auth } = await pendingOAuthFixture();
 	await auth.signInWithSocial("google", { legalAccepted: true });
 	exchange.mockResolvedValueOnce(consentExchange());
-	const url = "recordly://auth/callback?code=completed-before-signout";
+	const url = "showrun://auth/callback?code=completed-before-signout";
 	await auth.completeAuthCallback(url);
 	getSession.mockResolvedValue({ data: { session: null }, error: null });
 	vi.resetModules();
@@ -641,7 +641,7 @@ it("does not infer legal acceptance if its persisted record cannot be read", asy
 	exchange.mockResolvedValueOnce(consentExchange());
 	await expect(
 		(await import("./recordlyAuth")).completeAuthCallback(
-			"recordly://auth/callback?code=unreadable-choice",
+			"showrun://auth/callback?code=unreadable-choice",
 		),
 	).resolves.toBeUndefined();
 	expect(updateUser).not.toHaveBeenCalled();
@@ -671,7 +671,7 @@ it("does not send an old flow's legal acceptance after another account takes ove
 		return Response.json(user);
 	});
 	await expect(
-		auth.completeAuthCallback("recordly://auth/callback?code=account-switch-during-read"),
+		auth.completeAuthCallback("showrun://auth/callback?code=account-switch-during-read"),
 	).resolves.toBeUndefined();
 	expect(requests.mock.calls.map(([, init]) => init?.method)).toEqual(["GET"]);
 	expect(user.user_metadata.signup_consent).toBeUndefined();
@@ -704,7 +704,7 @@ it("binds the legal-only write to the exchanged account even if the active accou
 		return Response.json(user);
 	});
 	await expect(
-		auth.completeAuthCallback("recordly://auth/callback?code=account-switch-at-write"),
+		auth.completeAuthCallback("showrun://auth/callback?code=account-switch-at-write"),
 	).resolves.toBeUndefined();
 	expect(user.user_metadata.signup_consent).toMatchObject({ legal_accepted: true });
 	expect(user.user_metadata.email_preferences).toEqual({ marketing_emails: false });
@@ -720,7 +720,7 @@ it.each([
 	await auth.signInWithSocial("google", { legalAccepted: true });
 	exchange.mockResolvedValueOnce(consentExchange());
 	user.user_metadata.signup_consent = stored;
-	await auth.completeAuthCallback("recordly://auth/callback?code=already-accepted-on-server");
+	await auth.completeAuthCallback("showrun://auth/callback?code=already-accepted-on-server");
 	expect(requests.mock.calls.map(([, init]) => init?.method)).toEqual(["GET"]);
 	expect(user.user_metadata.signup_consent).toBe(stored);
 	expect(updateUser).not.toHaveBeenCalled();
@@ -733,7 +733,7 @@ it("rejects a private auth key before exchanging a pending legal-consent callbac
 	vi.stubEnv("VITE_SUPABASE_PUBLISHABLE_KEY", "sb_secret_fixture");
 	const callback = await import("./recordlyAuth");
 	await expect(
-		callback.completeAuthCallback("recordly://auth/callback?code=invalid-public-config"),
+		callback.completeAuthCallback("showrun://auth/callback?code=invalid-public-config"),
 	).rejects.toThrow("Secure signup preferences configuration is unavailable");
 	expect(exchange).not.toHaveBeenCalled();
 	expect(requests).not.toHaveBeenCalled();
@@ -744,7 +744,7 @@ it("does not attribute an abandoned OAuth choice to another login flow", async (
 	await auth.signInWithSocial("google", { legalAccepted: true });
 	native.set("sb-auth-auth-token-code-verifier", JSON.stringify("another-flow-verifier"));
 	exchange.mockResolvedValueOnce(consentExchange());
-	await auth.completeAuthCallback("recordly://auth/callback?code=different-flow");
+	await auth.completeAuthCallback("showrun://auth/callback?code=different-flow");
 	expect(updateUser).not.toHaveBeenCalled();
 	expect(native.has(`sb-auth-auth-token-signup-consent-${challenge}`)).toBe(true);
 });
@@ -859,7 +859,7 @@ it("marks a consumed callback complete, cleans flow consent, and retries persist
 	await auth.signInWithSocial("apple", { legalAccepted: true });
 	exchange.mockResolvedValueOnce(consentExchange());
 	requests.mockResolvedValueOnce(new Response("unavailable", { status: 503 }));
-	const url = "recordly://auth/callback?code=consent-save-retry";
+	const url = "showrun://auth/callback?code=consent-save-retry";
 	await expect(auth.completeAuthCallback(url)).resolves.toBeUndefined();
 	expect(native.has(`sb-auth-auth-token-signup-consent-${challenge}`)).toBe(false);
 	expect(native.get("sb-auth-auth-token-completed-callback")).toMatch(/^[a-f0-9]{64}$/);
@@ -885,7 +885,7 @@ it("retains an account-scoped consent retry across account switches without writ
 	await auth.signInWithSocial("google", { legalAccepted: true });
 	exchange.mockResolvedValueOnce(consentExchange());
 	requests.mockRejectedValueOnce(new Error("offline"));
-	await auth.completeAuthCallback("recordly://auth/callback?code=retry-account-scope");
+	await auth.completeAuthCallback("showrun://auth/callback?code=retry-account-scope");
 	requests.mockClear();
 	getSession.mockResolvedValue({
 		data: { session: { user: { id: "account-b" }, access_token: "account-b-token" } },
@@ -1024,7 +1024,7 @@ it("rechecks Keychain on browser return before exchanging the single-use code", 
 		return original(key);
 	});
 	await expect(
-		auth.completeAuthCallback("recordly://auth/callback?code=single-use"),
+		auth.completeAuthCallback("showrun://auth/callback?code=single-use"),
 	).rejects.toThrow(SAVED_SIGN_IN_LOCKED);
 	expect(exchange).not.toHaveBeenCalled();
 });
@@ -1033,7 +1033,7 @@ it("keeps the unlock error when the SDK cannot reread the verifier before exchan
 	const { auth } = await pendingOAuthFixture(false);
 	const { SAVED_SIGN_IN_LOCKED } = await import("./savedSignIn");
 	exchange.mockRejectedValueOnce(new Error(SAVED_SIGN_IN_LOCKED));
-	await expect(auth.completeAuthCallback("recordly://auth/callback?code=unused")).rejects.toThrow(
+	await expect(auth.completeAuthCallback("showrun://auth/callback?code=unused")).rejects.toThrow(
 		SAVED_SIGN_IN_LOCKED,
 	);
 	expect(exchange).toHaveBeenCalledOnce();
@@ -1048,7 +1048,7 @@ it("requests a fresh flow when Keychain access fails during verifier removal", a
 		throw new Error(SAVED_SIGN_IN_LOCKED);
 	});
 	await expect(
-		auth.completeAuthCallback("recordly://auth/callback?code=exchanged"),
+		auth.completeAuthCallback("showrun://auth/callback?code=exchanged"),
 	).rejects.toThrow(SESSION_SAVE_FAILED);
 	expect(exchange).toHaveBeenCalledOnce();
 });

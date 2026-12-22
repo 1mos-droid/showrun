@@ -21,9 +21,9 @@ const messages = {
 	},
 };
 
-export function renderReturnPage(state, protocol = "recordly", theme = "system") {
+export function renderReturnPage(state, protocol = "showrun", theme = "system") {
 	if (!Object.hasOwn(messages, state)) throw new Error("Unknown return page state");
-	if (!["recordly", "recordly-dev"].includes(protocol)) throw new Error("Unknown app protocol");
+	if (!["showrun", "showrun-dev"].includes(protocol)) throw new Error("Unknown app protocol");
 	if (!["system", "light", "dark"].includes(theme)) throw new Error("Unknown theme");
 	const { title, message, note } = messages[state];
 	const appLink = `${protocol}://${state === "billing-return" ? "billing/return" : "app/open"}`;

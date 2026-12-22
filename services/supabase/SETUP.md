@@ -29,7 +29,7 @@ Existing `wallpapers`, `user_limits`, `users`, `favorites`, and `moderation_queu
 
 - Email sign-in and Google are enabled. Microsoft/Azure and SAML are disabled.
 - New signups and email confirmation are enabled. Anonymous sign-ins and manual identity linking are disabled.
-- Redirect allowlist: `recordly://auth/callback`, `recordly-dev://auth/callback`, `http://127.0.0.1:43821/auth/callback`.
+- Redirect allowlist: `showrun://auth/callback`, `showrun-dev://auth/callback`, `http://127.0.0.1:43821/auth/callback`.
 - Default site URL remains `http://localhost:3000`; choose the intended production fallback before launch.
 - Resend SMTP is connected and confirmed enabled after reload. `auth.recordly.dev` is verified; the sender is `Recordly <noreply@auth.recordly.dev>`. The key has sending-only access restricted to this domain and is stored only in Supabase SMTP. An owner-authorized magic-link email was sent through Supabase and reported Delivered by Resend. See `EMAIL_SETUP.md`.
 - CAPTCHA and leaked-password protection are disabled. Enabling CAPTCHA also requires client integration; do not toggle it without implementing the client flow.

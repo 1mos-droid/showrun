@@ -416,6 +416,6 @@ test("a volume without hard links can publish once even when staging cleanup fai
 	const collision = attempts.find((result) => result.isError);
 	assert.ok(collision.isError);
 	assert.match(collision.content[0].text, /unused title/);
-	const published = JSON.parse(await readFile(join(dir, "New.recordly"), "utf8"));
+	const published = JSON.parse(await readFile(join(dir, "New.showrun"), "utf8"));
 	assert.equal(published.editor.padding.left, attempts[0].isError ? 20 : 10);
 });

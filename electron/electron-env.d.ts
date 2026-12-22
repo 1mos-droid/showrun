@@ -360,6 +360,8 @@ interface Window {
 			token: string;
 		}>;
 		releaseRecordingStartup: (token: string) => void;
+		/** The recorder is asking the screen-share portal again, without system audio. */
+		retryPortalPicker?: () => void;
 		stopNativeScreenRecording: () => Promise<{
 			success: boolean;
 			path?: string;
@@ -1147,7 +1149,6 @@ interface Window {
 		reportOnboardingIntro: (stage: "ready" | "finished" | "skipped") => void;
 		onOnboardingIntroShown: (callback: () => void) => () => void;
 		waitForOnboardingBanner: () => Promise<void>;
-		onOnboardingSoundtrackStart: (callback: () => void) => () => void;
 		createProjectFile: (
 			data: unknown,
 			thumbnail?: string | null,
@@ -1290,6 +1291,9 @@ interface Window {
 			request: import("../src/shared/editorAgent").CheckpointRequest,
 		) => Promise<unknown>;
 		detectAgents?: () => Promise<import("../src/shared/editorAgent").AgentClient[]>;
+		desktopControl?: (
+			enabled?: boolean,
+		) => Promise<import("../src/shared/desktopControl").DesktopControlStatus>;
 		agentSettings?: (
 			action?: import("../src/shared/editorAgent").AgentAction,
 		) => Promise<import("../src/shared/editorAgent").AgentStatus>;

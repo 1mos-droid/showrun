@@ -14,6 +14,36 @@ import styles from "../LaunchWindow.module.css";
 import menuStyles from "./HudMenu.module.css";
 import { DropdownItem, HudPopover } from "./PopoverScaffold";
 
+/**
+ * A native menu closes when the user clicks elsewhere, and the OS keeps that
+ * press: the button under it never sees it. On Linux the release still
+ * arrives, a few milliseconds after the menu closes. A release on another
+ * button of the bar in that window is the click that closed the menu, so it
+ * presses that button. Escape and clicks outside the bar deliver no release.
+ */
+export const HUD_MENU_REPLAY_WINDOW_MS = 400;
+
+export function replayDismissingPress(
+	trigger: Element,
+	target: EventTarget = window,
+	windowMs = HUD_MENU_REPLAY_WINDOW_MS,
+) {
+	const stop = () => {
+		target.removeEventListener("pointerup", onRelease, { capture: true });
+		clearTimeout(timer);
+	};
+	const onRelease = (event: Event) => {
+		stop();
+		const button = (event.target as Element | null)?.closest?.("button");
+		if (!button || trigger.contains(button) || button.contains(trigger)) return;
+		if (button.disabled || !button.closest("[data-hud-surface]")) return;
+		button.click();
+	};
+	const timer = setTimeout(stop, windowMs);
+	target.addEventListener("pointerup", onRelease, { capture: true });
+	return stop;
+}
+
 /** How long to wait for a menu's devices or permission state before showing it anyway. */
 export const HUD_MENU_READY_TIMEOUT_MS = 1000;
 const COMPANION_GAP_PX = 8;
@@ -122,6 +152,7 @@ export function HudMenu({
 				fallBack();
 				return;
 			}
+			if (result.status === "dismissed") replayDismissingPress(anchor);
 			if (result.status === "picked") latest.current.onSelect(result.id);
 			latest.current.onOpenChange(false);
 		}, fallBack);

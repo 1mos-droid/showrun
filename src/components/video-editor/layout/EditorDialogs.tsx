@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useI18n as useUiLocale } from "@/contexts/I18nContext";
+import { PROJECT_FILE_EXTENSION } from "@/shared/projectFiles";
 import { Dashboard } from "../dashboard/Dashboard";
 import type { DashboardProps } from "../dashboard/types";
 import type { ProjectLibraryEntry } from "../ProjectBrowserDialog";
@@ -148,7 +149,7 @@ export function EditorDialogs({
 									aria-label={t("editor.project.saveNameLabel", "Project name")}
 								/>
 								<span className="shrink-0 px-3 text-xs font-medium text-muted-foreground/70">
-									{".recordly"}
+									{`.${PROJECT_FILE_EXTENSION}`}
 								</span>
 							</Card>
 						</div>

@@ -41,11 +41,14 @@ export async function acquireBrowserScreenCapture({
 	audio,
 	usePortal,
 	onAudioFallback,
+	onRetry,
 }: {
 	request: (audio: boolean) => Promise<MediaStream>;
 	audio: boolean;
 	usePortal: boolean;
 	onAudioFallback: () => void;
+	/** Runs just before asking again without audio. */
+	onRetry?: () => void;
 }): Promise<MediaStream> {
 	let stream: MediaStream;
 	try {
@@ -53,6 +56,7 @@ export async function acquireBrowserScreenCapture({
 	} catch (error) {
 		if (!audio || (usePortal && isCapturePermissionDismissed(error))) throw error;
 		onAudioFallback();
+		onRetry?.();
 		return request(false);
 	}
 	if (audio && stream.getAudioTracks().length === 0) onAudioFallback();

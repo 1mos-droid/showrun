@@ -17,12 +17,9 @@ import {
 	Tray,
 } from "electron";
 import { hasCompletedOnboarding } from "../src/shared/onboarding";
-import { startAgentControlServer } from "./agent/agentControlServer";
-import { isDemoSession } from "./agentDemo";
-import { activateFromDesktopIcon } from "./appActivation";
-import { createAppLinkRelay, findActivationLink, shouldForwardPlainLaunch } from "./appLinkRelay";
-import { initializeInstanceSession, RECORDINGS_DIR, usesPrimaryInstanceSession } from "./appPaths";
-import { readAppSetting, writeAppSetting } from "./appSettingsStore";
+import { createDesktopControl } from "./agent/desktopControl";
+import { createHudStartRequests } from "./agent/hudStartRequests";
+import { createAgentDesktop, selectAgentRecordingSource } from "./agent/platformDesktop";
 import {
 	configurePicker,
 	installPickerScript,
@@ -30,6 +27,11 @@ import {
 	PORTAL_RESTART_COMMAND,
 	pickerScriptPath,
 } from "./agent/sharePicker";
+import { isDemoSession } from "./agentDemo";
+import { activateFromDesktopIcon } from "./appActivation";
+import { createAppLinkRelay, findActivationLink, shouldForwardPlainLaunch } from "./appLinkRelay";
+import { initializeInstanceSession, RECORDINGS_DIR, usesPrimaryInstanceSession } from "./appPaths";
+import { readAppSetting, writeAppSetting } from "./appSettingsStore";
 import { createAuthCallbackController } from "./authCallback";
 import { showCursor } from "./cursorHider";
 import {
@@ -326,7 +328,7 @@ let isCreatingEditorWindow = false;
 
 const authCallbacks = createAuthCallbackController({
 	isDev: IS_DEV,
-	// recordly:// hand-offs depend on the browser's "Open app?" prompt, which can
+	// showrun:// hand-offs depend on the browser's "Open app?" prompt, which can
 	// silently do nothing on Windows. macOS keeps its working open-url route.
 	loopbackReturn: process.platform !== "darwin",
 	focusApp: () => bringAppForward(),
@@ -358,12 +360,12 @@ function bringAppForward() {
 async function forwardActivationLink(): Promise<boolean> {
 	if (process.platform === "darwin") return false;
 	if (findActivationLink(process.argv, authCallbacks.protocol)) return appLinks.forward();
-	// In a source checkout the OS starts `recordly-dev://` links without the dev
+	// In a source checkout the OS starts `showrun-dev://` links without the dev
 	// server environment, so look for the running development app explicitly.
-	if (!app.isPackaged && findActivationLink(process.argv, "recordly-dev"))
+	if (!app.isPackaged && findActivationLink(process.argv, "showrun-dev"))
 		return createAppLinkRelay({
 			directory: path.join(app.getPath("appData"), "Showrun-dev", "app-links"),
-			protocol: "recordly-dev",
+			protocol: "showrun-dev",
 		}).forward();
 	// Repeated clicks on the shortcut bring the running app forward instead of
 	// opening another instance with its own recording controls.
@@ -1595,7 +1597,7 @@ app.whenReady().then(async () => {
 			return true;
 		},
 	);
-	registerIpcHandlers(
+	const { showRecordingHud } = registerIpcHandlers(
 		() => {
 			if (getOnboardingWindow()) focusOnboardingWindow();
 			else createEditorWindowWrapper();
@@ -1621,22 +1623,47 @@ app.whenReady().then(async () => {
 	);
 	startupWindowsReady = true;
 	refreshHyprlandSharePicker();
-	void startAgentControlServer({
+	const agentHudStarts = createHudStartRequests({
+		getHudContents: () => {
+			const hud = getHudOverlayWindow();
+			return hud && !hud.isDestroyed() ? hud.webContents : null;
+		},
+		openHud: () => showRecordingHud(null),
+	});
+	ipcMain.handle("agent-start-listener-ready", (event) =>
+		agentHudStarts.listenerReady(event.sender),
+	);
+	const desktopControl = createDesktopControl({
 		configPath: path.join(app.getPath("userData"), "agent-control.json"),
+		readSetting: readAppSetting,
+		writeSetting: (key, value) => writeAppSetting(key, value),
+		createDesktop: () => createAgentDesktop(),
 		recording: {
+			selectSource: (target) => selectAgentRecordingSource(target),
 			isRecording: () => desktopRecordingActive,
 			requestStart: () => {
-				const hud = getHudOverlayWindow();
-				if (!hud || hud.isDestroyed() || hud.webContents.isDestroyed()) return false;
-				// Agent control runs only on Hyprland, where the system picker chooses
-				// the screen; without a source the recorder would block on an alert.
-				if (!selectedSource) selectLinuxPortalSource();
-				hud.webContents.send("start-recording-from-agent");
+				// On Hyprland the system picker chooses the screen; without a source
+				// the recorder would block on an alert. Elsewhere the agent chose one.
+				if (!selectedSource && process.platform === "linux") selectLinuxPortalSource();
+				agentHudStarts.request();
 				return true;
 			},
+			cancelStart: () => agentHudStarts.cancel(),
 			requestStop: requestStopRecording,
 		},
-	}).catch((error) => console.error("[agent-control] Could not start:", error));
+	});
+	// Close the control server and any input helper with the app, so the port
+	// and the portal session are free for the next start.
+	app.once("will-quit", () => {
+		void desktopControl.stop();
+	});
+	ipcMain.handle("desktop-control", (event, enabled: unknown) => {
+		if (!isTrustedRenderer(event)) throw new Error("Invalid renderer");
+		return desktopControl.apply(typeof enabled === "boolean" ? enabled : undefined);
+	});
+	void desktopControl
+		.init()
+		.catch((error) => console.error("[agent-control] Could not start:", error));
 	if (process.platform !== "darwin") {
 		void appLinks.listen(bringAppForward);
 		app.on("browser-window-focus", () => void appLinks.markFocused());

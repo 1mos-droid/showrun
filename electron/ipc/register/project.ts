@@ -3,6 +3,7 @@ import { constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { stripProjectFileExtension } from "../../../src/shared/projectFiles";
 import {
 	checkpointScopePath,
 	finishNamedRename,
@@ -14,7 +15,11 @@ import { buildMediaUrl, getMediaServerBaseUrl, inspectMediaPreview } from "../..
 import { nativeT } from "../../nativeI18n";
 import { recordingEditorLoading } from "../../recordingEditorLoading";
 import { isTrustedRenderer } from "../../trustedRenderer";
-import { LEGACY_PROJECT_FILE_EXTENSIONS, PROJECT_FILE_EXTENSION } from "../constants";
+import {
+	IN_PLACE_PROJECT_FILE_EXTENSIONS,
+	LEGACY_PROJECT_FILE_EXTENSIONS,
+	PROJECT_FILE_EXTENSION,
+} from "../constants";
 import {
 	createProjectFileExclusively,
 	getProjectBackupPaths,
@@ -227,10 +232,7 @@ function normalizeProjectSaveName(projectName?: string | null) {
 		return null;
 	}
 
-	const withoutExtension = trimmedName.replace(
-		new RegExp(`\\.${PROJECT_FILE_EXTENSION}$`, "i"),
-		"",
-	);
+	const withoutExtension = stripProjectFileExtension(trimmedName);
 	const withoutInvalidFilesystemChars = withoutExtension.replace(/[<>:"/\\|?*]/g, "");
 	const withoutControlChars = Array.from(withoutInvalidFilesystemChars)
 		.filter((character) => character.charCodeAt(0) > 31)
@@ -720,8 +722,9 @@ export function registerProjectHandlers(onEditorOpen?: (sender: Electron.WebCont
 				// The open project may still be writable when the library volume is offline.
 				const trustedExistingProjectPath =
 					existingProjectPath &&
-					path.extname(existingProjectPath).toLowerCase() ===
-						`.${PROJECT_FILE_EXTENSION}` &&
+					IN_PLACE_PROJECT_FILE_EXTENSIONS.includes(
+						path.extname(existingProjectPath).slice(1).toLowerCase(),
+					) &&
 					(isTrustedProjectPath(existingProjectPath) ||
 						canSaveRetainedProject(event.senderFrame, existingProjectPath) ||
 						isPathInsideDirectory(existingProjectPath, await getProjectsDir()))

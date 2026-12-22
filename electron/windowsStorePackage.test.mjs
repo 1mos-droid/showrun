@@ -73,7 +73,7 @@ describe("Microsoft Store packaging", () => {
 			);
 			expect(manifest).toContain('Id="Showrun" Executable="app\\Showrun.exe"');
 			expect(manifest).toContain('EntryPoint="Windows.FullTrustApplication"');
-			expect(manifest).toContain('<uap:Protocol Name="recordly">');
+			expect(manifest).toContain('<uap:Protocol Name="showrun">');
 			for (const capability of ["runFullTrust", "microphone", "webcam"]) {
 				expect(manifest).toContain(`Name="${capability}"`);
 			}

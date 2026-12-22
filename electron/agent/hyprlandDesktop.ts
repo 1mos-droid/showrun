@@ -6,6 +6,7 @@ import {
 	queryHyprland,
 	type ScreenPoint,
 } from "../ipc/cursor/linuxWaylandPointer";
+import { PUNCTUATION_KEYSYMS, splitChord } from "./keyChord";
 
 // Desktop control for agents on Hyprland. Hyprland's socket moves the cursor
 // in global logical coordinates, ydotoold's uinput device presses buttons and
@@ -221,11 +222,7 @@ const KEY_ALIASES: Record<string, string> = {
  * keysym names; common names (enter, esc, pageup, f5) are translated.
  */
 export function chordToWtypeArgs(chord: string): string[] {
-	const parts = chord
-		.split("+")
-		.map((part) => part.trim())
-		.filter(Boolean);
-	if (parts.length === 0) throw new Error("Empty key chord");
+	const parts = splitChord(chord);
 	const key = parts[parts.length - 1];
 	const modifiers = parts.slice(0, -1).map((part) => {
 		const modifier = MODIFIERS[part.toLowerCase()];
@@ -234,7 +231,9 @@ export function chordToWtypeArgs(chord: string): string[] {
 	});
 	const lower = key.toLowerCase();
 	const keysym =
-		KEY_ALIASES[lower] ?? (/^f([1-9]|1[0-9]|2[0-4])$/.test(lower) ? key.toUpperCase() : key);
+		KEY_ALIASES[lower] ??
+		PUNCTUATION_KEYSYMS[key] ??
+		(/^f([1-9]|1[0-9]|2[0-4])$/.test(lower) ? key.toUpperCase() : key);
 	if (!/^[A-Za-z0-9_]+$/.test(keysym) && [...keysym].length !== 1) {
 		throw new Error(`Unknown key "${key}" in "${chord}"`);
 	}
@@ -291,7 +290,14 @@ export const CURSOR_MOVE_SYNTAXES = [
 	(point: ScreenPoint) => `movecursor ${point.x} ${point.y}`,
 ];
 
+/** Focusing a window, in the Lua (0.57+) and hyprlang dispatch syntaxes. */
+export const FOCUS_WINDOW_SYNTAXES = [
+	(address: string) => `hl.dsp.focus({window="address:${address}"})`,
+	(address: string) => `focuswindow address:${address}`,
+];
+
 export class HyprlandDesktop {
+	readonly name = "Hyprland";
 	private cursorMove: ((point: ScreenPoint) => string) | null = null;
 
 	private constructor(private readonly socketPath: string) {}
@@ -344,13 +350,35 @@ export class HyprlandDesktop {
 		return point;
 	}
 
-	async screenshot(monitor: Monitor): Promise<Buffer> {
-		const { stdout } = await tool(
-			"grim",
-			["-o", monitor.name, "-s", String(monitor.imageScale), "-t", "png", "-"],
-			{ encoding: "buffer" },
-		);
+	/**
+	 * Captures a monitor at `scale` image pixels per logical pixel (the
+	 * monitor's screenshot scale by default). JPEG is several times smaller
+	 * than PNG, which matters for models and plans that count every image.
+	 */
+	async screenshot(
+		monitor: Monitor,
+		options: { scale?: number; format?: "png" | "jpeg"; quality?: number } = {},
+	): Promise<Buffer> {
+		const { scale = monitor.imageScale, format = "png", quality = 70 } = options;
+		const args = ["-o", monitor.name, "-s", String(scale), "-t", format];
+		if (format === "jpeg")
+			args.push("-q", String(Math.round(Math.min(100, Math.max(1, quality)))));
+		const { stdout } = await tool("grim", [...args, "-"], { encoding: "buffer" });
 		return stdout as unknown as Buffer;
+	}
+
+	/** Brings a window to the front by its Hyprland address. */
+	async focusWindow(address: string) {
+		if (!/^0x[0-9a-f]+$/i.test(address)) throw new Error(`Bad window address "${address}"`);
+		let failure: unknown;
+		for (const syntax of FOCUS_WINDOW_SYNTAXES) {
+			try {
+				return await this.dispatch(syntax(address));
+			} catch (error) {
+				failure = error;
+			}
+		}
+		throw failure;
 	}
 
 	private async moveCursor(point: ScreenPoint) {

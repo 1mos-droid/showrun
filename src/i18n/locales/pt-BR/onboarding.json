@@ -56,8 +56,6 @@
 	"welcomeLabel": "Boas-vindas ao Showrun",
 	"signInLabel": "Entrar no Showrun",
 	"closeWindow": "Fechar janela de boas-vindas",
-	"muteMusic": "Silenciar música de boas-vindas",
-	"unmuteMusic": "Ativar música de boas-vindas",
 	"checkFailed": "Não foi possível verificar as permissões. Tente novamente.",
 	"accessibilityFailed": "Não foi possível solicitar acesso à acessibilidade.",
 	"openSettingsFailed": "Não foi possível abrir os Ajustes do Sistema.",

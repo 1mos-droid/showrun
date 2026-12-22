@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useEffect, useMemo } from "react";
+import { stripProjectFileExtension } from "@/shared/projectFiles";
 import type { AspectRatio } from "@/utils/aspectRatioUtils";
 import {
 	fromFileUrl,
@@ -43,7 +44,7 @@ export function useProjectSnapshotModel({
 	const projectDisplayName = useMemo(() => {
 		const fileName = project.currentProjectPath?.split(/[\\/]/).pop() ?? "";
 		return (
-			fileName.replace(/\.recordly$/i, "").replace(/\.[^.]+$/, "") ||
+			stripProjectFileExtension(fileName).replace(/\.[^.]+$/, "") ||
 			t("editor.project.untitled", "Untitled Project")
 		);
 	}, [project.currentProjectPath, t]);

@@ -103,6 +103,13 @@ describe("chordToWtypeArgs", () => {
 			"logo",
 		]);
 		expect(chordToWtypeArgs("f5")).toEqual(["-k", "F5"]);
+		// wtype needs keysym names for punctuation, and "ctrl++" is ctrl and plus.
+		expect(chordToWtypeArgs("ctrl++")).toEqual(["-M", "ctrl", "-k", "plus", "-m", "ctrl"]);
+		expect(chordToWtypeArgs("ctrl+-")).toEqual(["-M", "ctrl", "-k", "minus", "-m", "ctrl"]);
+		expect(chordToWtypeArgs("ctrl+/")).toContain("slash");
+		expect(chordToWtypeArgs("ctrl+[")).toContain("bracketleft");
+		expect(chordToWtypeArgs(".")).toEqual(["-k", "period"]);
+		expect(chordToWtypeArgs("+")).toEqual(["-k", "plus"]);
 	});
 
 	it("rejects unknown modifiers and malformed keys", () => {
