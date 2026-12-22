@@ -150,6 +150,10 @@
 			"echo": {
 				"label": "回聲",
 				"description": "兩個柔和的圓環向外擴散，呈現更清晰的脈衝效果。"
+			},
+			"ink": {
+				"description": "一滴墨水濺開，散成細小的墨點。",
+				"label": "墨水"
 			}
 		},
 		"cursorMotionBlur": "游標動態模糊",
@@ -289,7 +293,9 @@
 			"end": "結束",
 			"split": "分割",
 			"merge": "合併",
-			"delete": "刪除"
+			"delete": "刪除",
+			"splitNeedsWords": "若要分割，每種語言至少需要兩個字詞。",
+			"mergeNeedsTracks": "若要合併，兩段字幕需要有相同的語言音軌和目前語言。"
 		},
 		"generation": "產生",
 		"useCustomModel": "使用自訂模型",
@@ -419,7 +425,8 @@
 			"fast": "快速",
 			"balanced": "平衡",
 			"quality": "畫質"
-		}
+		},
+		"nativeMetal": "使用原生 Metal 匯出（測試版）"
 	},
 	"audio": {
 		"title": "音訊",

@@ -150,6 +150,10 @@
 			"echo": {
 				"label": "Echo",
 				"description": "Twee zachte ringen verspreiden zich naar buiten met een duidelijkere puls."
+			},
+			"ink": {
+				"description": "Een spat inkt valt uiteen in druppeltjes.",
+				"label": "Inkt"
 			}
 		},
 		"cursorMotionBlur": "Cursor-bewegingsonscherpte",
@@ -289,7 +293,9 @@
 			"end": "Einde",
 			"split": "Splitsen",
 			"merge": "Samenvoegen",
-			"delete": "Verwijderen"
+			"delete": "Verwijderen",
+			"splitNeedsWords": "Om te splitsen heeft elke taal minstens twee woorden nodig.",
+			"mergeNeedsTracks": "Om samen te voegen hebben beide ondertitels dezelfde taalsporen en actieve taal nodig."
 		},
 		"generation": "Genereren",
 		"useCustomModel": "Eigen model gebruiken",
@@ -419,7 +425,8 @@
 			"fast": "Snel",
 			"balanced": "Gebalanceerd",
 			"quality": "Kwaliteit"
-		}
+		},
+		"nativeMetal": "Native Metal-export gebruiken (bèta)"
 	},
 	"audio": {
 		"title": "Audio",

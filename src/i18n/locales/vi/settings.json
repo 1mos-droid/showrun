@@ -168,6 +168,10 @@
 			"echo": {
 				"label": "Vọng",
 				"description": "Hai vòng tròn dịu lan rộng ra ngoài với nhịp nhấn rõ nét hơn."
+			},
+			"ink": {
+				"description": "Một vệt mực bắn ra thành những giọt nhỏ.",
+				"label": "Mực"
 			}
 		},
 		"cursorMotionBlur": "Làm mờ chuyển động con trỏ",
@@ -317,7 +321,9 @@
 			"end": "Kết thúc",
 			"split": "Tách",
 			"merge": "Gộp",
-			"delete": "Xóa"
+			"delete": "Xóa",
+			"splitNeedsWords": "Để tách, mỗi ngôn ngữ cần ít nhất hai từ.",
+			"mergeNeedsTracks": "Để gộp, cả hai phụ đề cần có cùng các bản ngôn ngữ và cùng ngôn ngữ đang dùng."
 		},
 		"generation": "Tạo phụ đề",
 		"useCustomModel": "Dùng mô hình tùy chỉnh",
@@ -437,7 +443,8 @@
 			"fast": "Nhanh",
 			"balanced": "Cân bằng",
 			"quality": "Chất lượng cao"
-		}
+		},
+		"nativeMetal": "Dùng xuất Metal gốc (beta)"
 	},
 	"audio": {
 		"title": "Âm thanh",

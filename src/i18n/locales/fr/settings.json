@@ -150,6 +150,10 @@
 			"echo": {
 				"label": "Écho",
 				"description": "Deux anneaux doux se propagent vers l’extérieur avec une pulsation plus nette."
+			},
+			"ink": {
+				"description": "Une éclaboussure d’encre se disperse en gouttelettes.",
+				"label": "Encre"
 			}
 		},
 		"cursorMotionBlur": "Flou de mouvement du curseur",
@@ -289,7 +293,9 @@
 			"end": "Fin",
 			"split": "Scinder",
 			"merge": "Fusionner",
-			"delete": "Supprimer"
+			"delete": "Supprimer",
+			"splitNeedsWords": "Pour scinder, chaque langue doit contenir au moins deux mots.",
+			"mergeNeedsTracks": "Pour fusionner, les deux sous-titres doivent avoir les mêmes pistes de langue et la même langue active."
 		},
 		"generation": "Génération",
 		"useCustomModel": "Utiliser un modèle personnalisé",
@@ -419,7 +425,8 @@
 			"fast": "Rapide",
 			"balanced": "Équilibré",
 			"quality": "Qualité"
-		}
+		},
+		"nativeMetal": "Utiliser l’export natif Metal (bêta)"
 	},
 	"audio": {
 		"title": "Audio",

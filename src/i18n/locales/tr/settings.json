@@ -168,6 +168,10 @@
 			"echo": {
 				"label": "Yankı",
 				"description": "Daha temiz bir darbeyle dışa doğru yayılan yumuşak halka çifti."
+			},
+			"ink": {
+				"description": "Bir mürekkep sıçraması damlacıklara dağılır.",
+				"label": "Mürekkep"
 			}
 		},
 		"cursorMotionBlur": "İmleç Hareket Bulanıklığı",
@@ -317,7 +321,9 @@
 			"end": "Bitiş",
 			"split": "Böl",
 			"merge": "Birleştir",
-			"delete": "Sil"
+			"delete": "Sil",
+			"splitNeedsWords": "Bölmek için her dilde en az iki kelime olmalı.",
+			"mergeNeedsTracks": "Birleştirmek için iki altyazının da aynı dil kanallarına ve aynı etkin dile sahip olması gerekir."
 		},
 		"generation": "Oluşturma",
 		"useCustomModel": "Özel kullan",
@@ -437,7 +443,8 @@
 			"fast": "Hızlı",
 			"balanced": "Dengeli",
 			"quality": "Kalite"
-		}
+		},
+		"nativeMetal": "Yerel Metal dışa aktarmayı kullan (beta)"
 	},
 	"audio": {
 		"title": "Ses",

@@ -150,6 +150,10 @@
 			"echo": {
 				"label": "메아리",
 				"description": "두 개의 부드러운 고리가 선명한 맥동과 함께 바깥으로 퍼집니다."
+			},
+			"ink": {
+				"description": "잉크가 튀어 작은 방울로 흩어집니다.",
+				"label": "잉크"
 			}
 		},
 		"cursorMotionBlur": "커서 모션 블러",
@@ -289,7 +293,9 @@
 			"end": "끝",
 			"split": "분할",
 			"merge": "병합",
-			"delete": "삭제"
+			"delete": "삭제",
+			"splitNeedsWords": "분할하려면 모든 언어에 단어가 두 개 이상 있어야 합니다.",
+			"mergeNeedsTracks": "병합하려면 두 자막의 언어 트랙과 활성 언어가 같아야 합니다."
 		},
 		"generation": "생성",
 		"useCustomModel": "사용자 지정 모델 사용",
@@ -419,7 +425,8 @@
 			"fast": "빠르게",
 			"balanced": "균형",
 			"quality": "품질"
-		}
+		},
+		"nativeMetal": "네이티브 Metal 내보내기 사용(베타)"
 	},
 	"audio": {
 		"title": "오디오",

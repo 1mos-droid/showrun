@@ -150,6 +150,10 @@
 			"echo": {
 				"label": "回声",
 				"description": "两个柔和的圆环向外扩散，呈现更清晰的脉冲效果。"
+			},
+			"ink": {
+				"description": "一滴墨水溅开，散成细小的墨点。",
+				"label": "墨水"
 			}
 		},
 		"cursorMotionBlur": "光标运动模糊",
@@ -289,7 +293,9 @@
 			"end": "结束",
 			"split": "拆分",
 			"merge": "合并",
-			"delete": "删除"
+			"delete": "删除",
+			"splitNeedsWords": "要拆分，每种语言至少需要两个词。",
+			"mergeNeedsTracks": "要合并，两条字幕需要有相同的语言轨道和当前语言。"
 		},
 		"generation": "生成",
 		"useCustomModel": "使用自定义模型",
@@ -419,7 +425,8 @@
 			"fast": "快速",
 			"balanced": "均衡",
 			"quality": "画质"
-		}
+		},
+		"nativeMetal": "使用原生 Metal 导出（测试版）"
 	},
 	"audio": {
 		"title": "音频",

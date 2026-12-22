@@ -150,6 +150,10 @@
 			"echo": {
 				"label": "Echo",
 				"description": "Zwei weiche Ringe breiten sich mit einem klaren Impuls nach außen aus."
+			},
+			"ink": {
+				"description": "Ein Tintenklecks zerstiebt in Tröpfchen.",
+				"label": "Tinte"
 			}
 		},
 		"cursorMotionBlur": "Cursor-Bewegungsunschärfe",
@@ -289,7 +293,9 @@
 			"end": "Ende",
 			"split": "Teilen",
 			"merge": "Zusammenführen",
-			"delete": "Löschen"
+			"delete": "Löschen",
+			"splitNeedsWords": "Zum Teilen braucht jede Sprache mindestens zwei Wörter.",
+			"mergeNeedsTracks": "Zum Zusammenführen brauchen beide Untertitel dieselben Sprachspuren und dieselbe aktive Sprache."
 		},
 		"generation": "Erstellung",
 		"useCustomModel": "Eigenes Modell verwenden",
@@ -419,7 +425,8 @@
 			"fast": "Schnell",
 			"balanced": "Ausgewogen",
 			"quality": "Qualität"
-		}
+		},
+		"nativeMetal": "Nativen Metal-Export verwenden (Beta)"
 	},
 	"audio": {
 		"title": "Audio",
