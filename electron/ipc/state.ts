@@ -1,4 +1,5 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import type { HyprlandShare, ShareRect } from "./cursor/hyprlandShare";
 import type {
 	CursorInteractionType,
 	CursorTelemetryPoint,
@@ -135,10 +136,15 @@ export type { CursorInteractionType, CursorTelemetryPoint };
 
 // Bind the HUD picker result to one recording startup. The next picker
 // request cannot redirect an active reader.
-let pendingPortal: { owner: number; display: string | null; ready: boolean } | null = null;
+let pendingPortal: {
+	owner: number;
+	display: string | null;
+	share: HyprlandShare | null;
+	ready: boolean;
+} | null = null;
 export let portalMonitorActive = false;
 export function reservePortalPicker(owner: number) {
-	pendingPortal = { owner, display: null, ready: false };
+	pendingPortal = { owner, display: null, share: null, ready: false };
 }
 export function beginPortalPicker(owner: number) {
 	if (pendingPortal?.owner !== owner) return;
@@ -148,11 +154,18 @@ export function beginPortalPicker(owner: number) {
 		pendingPortal = null;
 		return;
 	}
-	const request = { owner, display: null as string | null, ready: false };
+	const request = {
+		owner,
+		display: null as string | null,
+		share: null as HyprlandShare | null,
+		ready: false,
+	};
 	pendingPortal = request;
-	return (display: string | null) => {
+	/** `share` is what Hyprland's picker says was shared, when Showrun's picker recorded it. */
+	return (display: string | null, share: HyprlandShare | null = null) => {
 		if (pendingPortal === request) {
 			request.display = display;
+			request.share = share;
 			request.ready = true;
 		}
 	};
@@ -173,16 +186,36 @@ export function consumePortalPicker(owner: number, monitor: boolean, frameDispla
 			(monitor || frameDisplay === request.display),
 	);
 	portalDisplayId = portalMonitorActive ? (request?.display ?? null) : null;
+	portalShare = request?.ready && request.owner === owner ? request.share : null;
+	portalShareRect = null;
 }
 export function clearPortalPicker() {
 	pendingPortal = null;
 	portalMonitorActive = false;
 	portalDisplayId = null;
+	portalShare = null;
+	portalShareRect = null;
 }
 export let portalDisplayId: string | null = null;
+/**
+ * What was shared through Hyprland's picker (a monitor, window, region or
+ * workspace), and where it is on the desktop now, in Hyprland's logical
+ * coordinates. The cursor is mapped into this rectangle.
+ */
+export let portalShare: HyprlandShare | null = null;
+export let portalShareRect: ShareRect | null = null;
+export function setPortalShare(share: HyprlandShare | null) {
+	portalShare = share;
+	portalShareRect = null;
+}
+export function setPortalShareRect(rect: ShareRect | null) {
+	portalShareRect = rect;
+}
 export function setSelectedSource(v: SelectedSource | null) {
 	portalMonitorActive = false;
 	portalDisplayId = null;
+	portalShare = null;
+	portalShareRect = null;
 	selectedSource = v;
 }
 // A blocked recording handoff leaves the previous editor alive. Only that

@@ -23,6 +23,13 @@ import { activateFromDesktopIcon } from "./appActivation";
 import { createAppLinkRelay, findActivationLink, shouldForwardPlainLaunch } from "./appLinkRelay";
 import { initializeInstanceSession, RECORDINGS_DIR, usesPrimaryInstanceSession } from "./appPaths";
 import { readAppSetting, writeAppSetting } from "./appSettingsStore";
+import {
+	configurePicker,
+	installPickerScript,
+	isPickerConfigured,
+	PORTAL_RESTART_COMMAND,
+	pickerScriptPath,
+} from "./agent/sharePicker";
 import { createAuthCallbackController } from "./authCallback";
 import { showCursor } from "./cursorHider";
 import {
@@ -40,6 +47,7 @@ import {
 	withHiddenDockEditorMenus,
 } from "./editorCommandMenu";
 import { getGpuBlocklistOverrideSwitches, getGpuSwitches } from "./gpuSwitches";
+import { readShareRecord } from "./ipc/cursor/hyprlandShare";
 import { isLinuxWaylandPointerCaptureAvailable } from "./ipc/cursor/linuxWaylandPointer";
 import {
 	cleanupAllExportStreams,
@@ -1188,6 +1196,56 @@ function updateTrayMenu(recording: boolean = false) {
 	}
 }
 
+function usingHyprland() {
+	return (
+		process.platform === "linux" &&
+		Boolean(process.env.HYPRLAND_INSTANCE_SIGNATURE) &&
+		isLikelyLinuxWaylandSession(process.env)
+	);
+}
+
+function hyprlandPickerConfigured() {
+	try {
+		return isPickerConfigured(pickerScriptPath(app.getPath("userData")));
+	} catch {
+		return false;
+	}
+}
+
+/** Keeps an installed picker current, so it records what each share picked. */
+function refreshHyprlandSharePicker() {
+	if (!usingHyprland() || !hyprlandPickerConfigured()) return;
+	try {
+		installPickerScript(app.getPath("userData"));
+	} catch (error) {
+		console.warn("Could not update Showrun's screen-share picker:", error);
+	}
+}
+
+async function setUpHyprlandSharePicker() {
+	try {
+		const result = configurePicker(installPickerScript(app.getPath("userData")));
+		await dialog.showMessageBox({
+			type: "info",
+			title: "Cursor tracking",
+			message:
+				"Windows and regions will get pointer tracking once the screen-share service restarts.",
+			detail: `Showrun added its picker to ${result.configPath}${
+				result.backupPath ? ` and kept the old file as ${result.backupPath}` : ""
+			}. Log out and back in, or run "${PORTAL_RESTART_COMMAND}" after this recording. Restarting it now would stop this recording. Other apps still get the usual picker.`,
+			buttons: ["OK"],
+		});
+	} catch (error) {
+		await dialog.showMessageBox({
+			type: "warning",
+			title: "Cursor tracking",
+			message: "Showrun could not set up its screen-share picker.",
+			detail: error instanceof Error ? error.message : String(error),
+			buttons: ["OK"],
+		});
+	}
+}
+
 function createEditorWindowWrapper(inactive = false, background = false) {
 	cancelHiddenHudRestoreOnActivation();
 	const existingEditorWindow = getExistingEditorWindow();
@@ -1562,6 +1620,7 @@ app.whenReady().then(async () => {
 		authCallbacks.flowStorageHooks,
 	);
 	startupWindowsReady = true;
+	refreshHyprlandSharePicker();
 	void startAgentControlServer({
 		configPath: path.join(app.getPath("userData"), "agent-control.json"),
 		recording: {
@@ -1668,6 +1727,7 @@ app.whenReady().then(async () => {
 					? beginPortalPicker(requestingWebContents.id)
 					: undefined;
 			let pickedDisplay: string | null = null;
+			const portalRequestedAtMs = Date.now();
 			video = await resolveDisplayMediaSource({
 				platform: process.platform,
 				env: process.env,
@@ -1683,11 +1743,19 @@ app.whenReady().then(async () => {
 			});
 			if (video && acceptPortal && requestingWebContents) {
 				try {
-					const display = await confirmPortalDisplay(
-						pickedDisplay,
-						screen.getAllDisplays(),
-						(options) => dialog.showMessageBox(options),
-					);
+					// Showrun's Hyprland picker notes what was shared, so a window or
+					// region gets pointer tracking without asking.
+					const share = usingHyprland() ? readShareRecord(portalRequestedAtMs) : null;
+					const display = share
+						? pickedDisplay
+						: await confirmPortalDisplay(
+								pickedDisplay,
+								screen.getAllDisplays(),
+								(options) => dialog.showMessageBox(options),
+								usingHyprland() && !hyprlandPickerConfigured()
+									? setUpHyprlandSharePicker
+									: undefined,
+							);
 					if (
 						!frame ||
 						frame.isDestroyed() ||
@@ -1698,7 +1766,7 @@ app.whenReady().then(async () => {
 						respond(null);
 						return;
 					}
-					acceptPortal(display);
+					acceptPortal(display, share);
 				} catch (error) {
 					// Pointer tracking is optional. Preserve a valid video grant.
 					console.warn("Could not confirm the shared monitor", error);

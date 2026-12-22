@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { dialog, ipcMain, shell } from "electron";
 import { isTrustedRenderer } from "../../trustedRenderer";
+import { startInteractionCapture } from "../cursor/interaction";
+import { adoptWindowShareFromFrame } from "../cursor/portalShareTracking";
 import { snapshotBrowserCursor } from "../cursor/telemetry";
 import { discardRecordingFiles } from "../recording/discardFiles";
 import { registerCursorHandlers } from "../recording/handlers/cursorHandlers";
@@ -158,6 +160,15 @@ export function registerRecordingHandlers(
 				event.sender.id,
 				typeof startedAtMs === "number" ? startedAtMs : undefined,
 			);
+			// A Hyprland window share the picker did not record can still be
+			// found from its first frame, after which the cursor follows it.
+			if (
+				recording &&
+				activeBrowser &&
+				process.platform === "linux" &&
+				process.env.HYPRLAND_INSTANCE_SIGNATURE
+			)
+				adoptWindowShareFromFrame(portalFrame, () => void startInteractionCapture());
 		},
 	);
 	registerCursorHandlers();

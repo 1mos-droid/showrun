@@ -5,6 +5,10 @@ import { startWindowBoundsCapture, stopWindowBoundsCapture } from "../../cursor/
 import { startInteractionCapture, stopInteractionCapture } from "../../cursor/interaction";
 import { startNativeCursorMonitor, stopNativeCursorMonitor } from "../../cursor/monitor";
 import {
+	startPortalShareTracking,
+	stopPortalShareTracking,
+} from "../../cursor/portalShareTracking";
+import {
 	clearActiveCursorTelemetry,
 	resetCursorCaptureClock,
 	sampleCursorPoint,
@@ -41,6 +45,7 @@ function startRecordingCursorCapture(recordingStartedAtMs?: number, browser = fa
 	stopCursorCapture();
 	stopInteractionCapture();
 	startWindowBoundsCapture();
+	startPortalShareTracking();
 	void startNativeCursorMonitor();
 	setIsCursorCaptureActive(true);
 	clearActiveCursorTelemetry();
@@ -83,6 +88,7 @@ export function applyRecordingState(
 		stopCursorCapture();
 		stopInteractionCapture();
 		stopWindowBoundsCapture();
+		stopPortalShareTracking();
 		stopNativeCursorMonitor();
 		showCursor();
 		setLinuxCursorScreenPoint(null);

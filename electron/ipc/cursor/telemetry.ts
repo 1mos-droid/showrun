@@ -21,6 +21,8 @@ import {
 	linuxCursorScreenPoint,
 	pendingCursorSamples,
 	portalDisplayId,
+	portalShare,
+	portalShareRect,
 	selectedSource,
 	selectedWindowBounds,
 	setActiveCursorSamples,
@@ -33,6 +35,7 @@ import {
 } from "../state";
 import type { CursorInteractionType, CursorTelemetryPoint, CursorVisualType } from "../types";
 import { getScreen, getTelemetryPathForVideo } from "../utils";
+import { isPointInRect, normalizePointInRect } from "./hyprlandShare";
 
 let activeRecordingZoomMarkers: CursorTelemetryPoint[] = [];
 
@@ -238,9 +241,18 @@ function capturedDisplay() {
 	return displays.find((d) => d.id === Number(id)) ?? null;
 }
 
+/** Whether a Hyprland picker share (window, region, monitor or workspace) is being followed. */
+function followingPortalShare() {
+	return Boolean(portalShare) && selectedSource?.id === LINUX_PORTAL_SCREEN_SOURCE_ID;
+}
+
 export function isWaylandPressInCapture() {
 	const cursor = getFreshLinuxCursor();
 	if (cursor?.space !== "dip" || cursor.updatedAt < lastResumeMs) return false;
+	// The shared window or region is the recording, so only the pointer
+	// inside it is. While it is off screen, nothing is.
+	if (followingPortalShare())
+		return Boolean(portalShareRect && isPointInRect(cursor, portalShareRect));
 	if (!selectedSource?.id?.startsWith("screen:")) return true;
 	const display = capturedDisplay();
 	if (!display) return false;
@@ -276,6 +288,12 @@ function usingHyprlandPointer() {
 
 export function getNormalizedCursorPoint() {
 	if (usingHyprlandPointer() && !isWaylandPressInCapture()) return null;
+	if (usingHyprlandPointer() && followingPortalShare()) {
+		// Hyprland's cursor and the share's rectangle are both in its layout
+		// coordinates, so no Electron display is involved.
+		const cursor = getFreshLinuxCursor();
+		return cursor && portalShareRect ? normalizePointInRect(cursor, portalShareRect) : null;
+	}
 	const screen = getScreen();
 	const screenCursor = getCursorScreenPoint();
 	const isWindowSource = selectedSource?.id?.startsWith("window:") === true;
