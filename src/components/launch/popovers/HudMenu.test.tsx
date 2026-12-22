@@ -2,7 +2,12 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "@/components/ui/button";
 import { HudInteractionContext } from "../contexts/HudInteractionContext";
-import { canUseNativeHudMenus, HudMenu, resetNativeHudMenuAvailability } from "./HudMenu";
+import {
+	canUseNativeHudMenus,
+	HudMenu,
+	replayDismissingPress,
+	resetNativeHudMenuAvailability,
+} from "./HudMenu";
 
 function render() {
 	return renderToStaticMarkup(
@@ -41,5 +46,67 @@ describe("HudMenu", () => {
 		expect(canUseNativeHudMenus()).toBe(false);
 		vi.stubGlobal("window", { electronAPI: { hudOverlayShowMenu: vi.fn() } });
 		expect(canUseNativeHudMenus()).toBe(true);
+	});
+});
+
+describe("replayDismissingPress", () => {
+	type FakeButton = {
+		disabled: boolean;
+		click: ReturnType<typeof vi.fn>;
+		closest: (selector: string) => unknown;
+		contains: (other: unknown) => boolean;
+	};
+	function button({ inBar = true, disabled = false } = {}): FakeButton {
+		const self: FakeButton = {
+			disabled,
+			click: vi.fn(),
+			closest: (selector) =>
+				selector === "button" ? self : selector === "[data-hud-surface]" && inBar ? {} : null,
+			contains: (other) => other === self,
+		};
+		return self;
+	}
+	function release(target: EventTarget, on: unknown) {
+		const event = new Event("pointerup");
+		Object.defineProperty(event, "target", { value: on });
+		target.dispatchEvent(event);
+	}
+
+	it("presses the bar button whose click closed the menu", () => {
+		const target = new EventTarget();
+		const trigger = button();
+		const other = button();
+		replayDismissingPress(trigger as unknown as Element, target);
+		release(target, other);
+		expect(other.click).toHaveBeenCalledOnce();
+		// Only the first release counts.
+		release(target, other);
+		expect(other.click).toHaveBeenCalledOnce();
+	});
+
+	it("ignores the menu's own trigger, disabled and outside buttons, and late releases", () => {
+		vi.useFakeTimers();
+		try {
+			for (const on of [null, button({ disabled: true }), button({ inBar: false })]) {
+				const target = new EventTarget();
+				replayDismissingPress(button() as unknown as Element, target);
+				release(target, on);
+				if (on) expect((on as FakeButton).click).not.toHaveBeenCalled();
+			}
+			const target = new EventTarget();
+			const trigger = button();
+			replayDismissingPress(trigger as unknown as Element, target);
+			release(target, trigger);
+			expect(trigger.click).not.toHaveBeenCalled();
+
+			const late = button();
+			const lateTarget = new EventTarget();
+			replayDismissingPress(button() as unknown as Element, lateTarget, 400);
+			vi.advanceTimersByTime(401);
+			release(lateTarget, late);
+			expect(late.click).not.toHaveBeenCalled();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

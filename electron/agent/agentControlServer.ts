@@ -32,8 +32,13 @@ const SELECTION_GRACE_MS = 15_000;
 
 export type AgentRecordingControl = {
 	isRecording(): boolean;
-	/** Asks the recorder to start; false when no recorder window can take the request. */
+	/**
+	 * Asks the recorder to start, opening the recording bar first when it is
+	 * closed; false when no recorder can take the request.
+	 */
 	requestStart(): boolean;
+	/** Withdraws a start request that did not lead to a recording. */
+	cancelStart?(): void;
 	requestStop(): void;
 };
 
@@ -399,6 +404,7 @@ function createMcpServer(
 					withdraw.unref?.();
 				}
 				if (!started) {
+					recording.cancelStart?.();
 					return failure(
 						automatic
 							? "Recording did not start. An error dialog or permission prompt may be waiting: take a screenshot."

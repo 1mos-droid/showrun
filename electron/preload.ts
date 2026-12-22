@@ -786,6 +786,13 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	onStartRecordingFromAgent: (callback: () => void) => {
 		const listener = () => callback();
 		ipcRenderer.on("start-recording-from-agent", listener);
+		// An agent may have asked while this bar was closed or loading.
+		void ipcRenderer
+			.invoke("agent-start-listener-ready")
+			.then((pending: unknown) => {
+				if (pending === true) callback();
+			})
+			.catch(() => undefined);
 		return () => ipcRenderer.removeListener("start-recording-from-agent", listener);
 	},
 	onRecordingStateChanged: (

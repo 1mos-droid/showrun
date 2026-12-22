@@ -18,6 +18,7 @@ import {
 } from "electron";
 import { hasCompletedOnboarding } from "../src/shared/onboarding";
 import { startAgentControlServer } from "./agent/agentControlServer";
+import { createHudStartRequests } from "./agent/hudStartRequests";
 import { isDemoSession } from "./agentDemo";
 import { activateFromDesktopIcon } from "./appActivation";
 import { createAppLinkRelay, findActivationLink, shouldForwardPlainLaunch } from "./appLinkRelay";
@@ -1595,7 +1596,7 @@ app.whenReady().then(async () => {
 			return true;
 		},
 	);
-	registerIpcHandlers(
+	const { showRecordingHud } = registerIpcHandlers(
 		() => {
 			if (getOnboardingWindow()) focusOnboardingWindow();
 			else createEditorWindowWrapper();
@@ -1621,19 +1622,28 @@ app.whenReady().then(async () => {
 	);
 	startupWindowsReady = true;
 	refreshHyprlandSharePicker();
+	const agentHudStarts = createHudStartRequests({
+		getHudContents: () => {
+			const hud = getHudOverlayWindow();
+			return hud && !hud.isDestroyed() ? hud.webContents : null;
+		},
+		openHud: () => showRecordingHud(null),
+	});
+	ipcMain.handle("agent-start-listener-ready", (event) =>
+		agentHudStarts.listenerReady(event.sender),
+	);
 	void startAgentControlServer({
 		configPath: path.join(app.getPath("userData"), "agent-control.json"),
 		recording: {
 			isRecording: () => desktopRecordingActive,
 			requestStart: () => {
-				const hud = getHudOverlayWindow();
-				if (!hud || hud.isDestroyed() || hud.webContents.isDestroyed()) return false;
 				// Agent control runs only on Hyprland, where the system picker chooses
 				// the screen; without a source the recorder would block on an alert.
 				if (!selectedSource) selectLinuxPortalSource();
-				hud.webContents.send("start-recording-from-agent");
+				agentHudStarts.request();
 				return true;
 			},
+			cancelStart: () => agentHudStarts.cancel(),
 			requestStop: requestStopRecording,
 		},
 	}).catch((error) => console.error("[agent-control] Could not start:", error));

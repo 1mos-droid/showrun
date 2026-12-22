@@ -741,9 +741,9 @@ body{background:transparent;overflow:hidden;width:100vw;height:100vh}
 		}
 		createSourceSelectorWindow();
 	});
-	ipcMain.handle("show-recording-hud", (event, options?: { hideEditor?: boolean }) => {
+	/** Opens the recording bar; `origin` is the window to return to afterwards. */
+	function showRecordingHud(origin: BrowserWindow | null, options?: { hideEditor?: boolean }) {
 		recordingEditorLoading.clearError();
-		const origin = BrowserWindow.fromWebContents(event.sender);
 		recordingNavigation.setReturnWindow(origin);
 		// Keep the originating editor visible until the HUD has usable controls.
 		setHudRecordingPreparationActive(
@@ -759,7 +759,10 @@ body{background:transparent;overflow:hidden;width:100vw;height:100vh}
 		} else {
 			createHudOverlayWindow();
 		}
-	});
+	}
+	ipcMain.handle("show-recording-hud", (event, options?: { hideEditor?: boolean }) =>
+		showRecordingHud(BrowserWindow.fromWebContents(event.sender), options),
+	);
 	ipcMain.handle("show-recording-permissions", () => {
 		if (isCursorCaptureActive) return;
 		setHudRecordingPreparationActive(false);
@@ -820,5 +823,5 @@ body{background:transparent;overflow:hidden;width:100vw;height:100vh}
 		}
 		openRecordingEditor();
 	});
-	return { pickSourceList: () => sourceListPicker.open() };
+	return { pickSourceList: () => sourceListPicker.open(), showRecordingHud };
 }
