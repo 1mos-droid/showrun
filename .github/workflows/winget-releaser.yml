@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Latest published stable Recordly release tag (e.g. v2.0.0)"
+        description: "Latest published stable Showrun release tag (e.g. v2.0.0)"
         required: true
         type: string
 
@@ -14,7 +14,8 @@ jobs:
   publish:
     runs-on: windows-latest
     env:
-      WINGET_FORK_OWNER: ${{ vars.WINGET_FORK_OWNER || 'webadderall' }}
+      WINGET_FORK_OWNER: ${{ vars.WINGET_FORK_OWNER }}
+      WINGET_IDENTIFIER: ${{ vars.WINGET_IDENTIFIER }}
     steps:
       - name: Verify the release and Windows installer
         shell: bash
@@ -23,6 +24,10 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
+          if [[ -z "$WINGET_FORK_OWNER" || -z "$WINGET_IDENTIFIER" ]]; then
+            echo "::error::Set the WINGET_FORK_OWNER and WINGET_IDENTIFIER repository variables first."
+            exit 1
+          fi
           latest_tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
           if [[ "$RELEASE_TAG" != "$latest_tag" ]]; then
             echo "::error::WinGet requires the latest published stable release ($latest_tag)."
@@ -30,7 +35,7 @@ jobs:
           fi
 
           installer="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets \
-            --jq '.assets[] | select(.name == "Recordly-windows-x64.exe") | .name')"
+            --jq '.assets[] | select(.name == "Showrun-windows-x64.exe") | .name')"
           if [[ -z "$installer" ]]; then
             echo "::error::The Windows installer for $RELEASE_TAG has not been uploaded."
             exit 1
@@ -56,8 +61,8 @@ jobs:
 
       - uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
         with:
-          identifier: Webadderall.Recordly
-          installers-regex: '^Recordly-windows-x64\.exe$'
+          identifier: ${{ env.WINGET_IDENTIFIER }}
+          installers-regex: '^Showrun-windows-x64\.exe$'
           release-tag: ${{ inputs.tag }}
           fork-user: ${{ env.WINGET_FORK_OWNER }}
           token: ${{ secrets.WINGET_ACC_TOKEN }}

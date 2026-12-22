@@ -125,6 +125,7 @@ function smokeFixture(platform = "darwin") {
 							"recordly-screencapturekit-helper",
 							"recordly-window-list",
 							"recordly-vision-masks",
+							"recordly-metal-export",
 							"recordly-system-cursors",
 							"recordly-native-cursor-monitor",
 							"whisper-cli",

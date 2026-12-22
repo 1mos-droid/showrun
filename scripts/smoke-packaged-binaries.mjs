@@ -203,6 +203,7 @@ function getExpectedNativeHelperFiles(archTag) {
 			},
 			{ name: "recordly-window-list", label: "Window list helper", executable: true },
 			{ name: "recordly-vision-masks", label: "Vision mask helper", executable: true },
+			{ name: "recordly-metal-export", label: "Metal export helper", executable: true },
 			{ name: "recordly-system-cursors", label: "System cursor helper", executable: true },
 			{
 				name: "recordly-native-cursor-monitor",
