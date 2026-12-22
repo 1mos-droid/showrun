@@ -6,12 +6,12 @@ declare const __RECORDLY_PUBLIC_DIR__: string;
 
 // Serve the desktop's original assets, so the web sign-in cannot drift.
 const assets = {
-	"recordly-banner-light.png": ["auth/recordly-banner-light.png", "image/png"],
-	"recordly-banner-dark.png": ["auth/recordly-banner-dark.png", "image/png"],
+	"showrun-banner-light.png": ["auth/showrun-banner-light.png", "image/png"],
+	"showrun-banner-dark.png": ["auth/showrun-banner-dark.png", "image/png"],
 	"google-logo.png": ["auth/google-logo.png", "image/png"],
 	"microsoft-logo.svg": ["auth/microsoft-logo.svg", "image/svg+xml"],
-	"recordly-demo.mp4": ["auth/recordly-demo.mp4", "video/mp4"],
-	"recordly-demo.jpg": ["auth/recordly-demo.jpg", "image/jpeg"],
+	"showrun-demo.mp4": ["auth/showrun-demo.mp4", "video/mp4"],
+	"showrun-demo.jpg": ["auth/showrun-demo.jpg", "image/jpeg"],
 	"showrun-128.png": ["app-icons/showrun-128.png", "image/png"],
 } as const;
 export function getStaticPaths() {
