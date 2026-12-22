@@ -298,6 +298,7 @@ export const FOCUS_WINDOW_SYNTAXES = [
 ];
 
 export class HyprlandDesktop {
+	readonly name = "Hyprland";
 	private cursorMove: ((point: ScreenPoint) => string) | null = null;
 
 	private constructor(private readonly socketPath: string) {}

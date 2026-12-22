@@ -108,14 +108,32 @@ describe("desktop control switch", () => {
 		});
 	});
 
-	it("stays hidden outside Hyprland", async () => {
+	it("shows the reason on GNOME or KDE with Wayland, and never starts there", async () => {
 		delete env.HYPRLAND_INSTANCE_SIGNATURE;
+		env.XDG_SESSION_TYPE = "wayland";
 		const { control, start } = make();
-		expect(await control.apply(true)).toMatchObject({ supported: false, running: false });
+		const state = await control.apply(true);
+		expect(state).toMatchObject({ supported: false, running: false, desktop: "wayland" });
+		expect(state.unsupported).toMatch(/GNOME or KDE with Wayland/);
 		expect(start).not.toHaveBeenCalled();
-		expect(isDesktopControlSupported({ HYPRLAND_INSTANCE_SIGNATURE: "x" }, "darwin")).toBe(
-			false,
-		);
+	});
+
+	it("works on X11 and asks for xdotool there", async () => {
+		delete env.HYPRLAND_INSTANCE_SIGNATURE;
+		env.XDG_SESSION_TYPE = "x11";
+		const { control, start } = make();
+		const state = await control.apply(true);
+		expect(state).toMatchObject({ supported: true, running: true, desktop: "x11" });
+		expect(state.missing).toEqual(["xdotool", "tesseract"]);
+		expect(start).toHaveBeenCalledOnce();
+	});
+
+	it("works on Windows and macOS with nothing to install but text reading", () => {
+		expect(isDesktopControlSupported({}, "win32")).toBe(true);
+		expect(isDesktopControlSupported({}, "darwin")).toBe(true);
+		expect(isDesktopControlSupported({}, "freebsd")).toBe(false);
+		expect(isDesktopControlSupported({ WAYLAND_DISPLAY: "wayland-0" }, "linux")).toBe(false);
+		expect(isDesktopControlSupported({ DISPLAY: ":0" }, "linux")).toBe(true);
 	});
 });
 

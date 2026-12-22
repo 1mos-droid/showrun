@@ -4,15 +4,23 @@ import { Switch } from "@/components/ui/switch";
 import type { DesktopControlStatus } from "@/shared/desktopControl";
 
 const INSTALL_HINT: Record<string, string> = {
+	xdotool: "xdotool",
 	grim: "grim",
 	ydotool: "ydotool (with ydotoold running)",
 	wtype: "wtype",
-	tesseract: "tesseract and tesseract-data-eng, for clicking by label",
 };
+
+/** Where Tesseract, which reads text on screen, comes from on each desktop. */
+function tesseractHint(desktop: DesktopControlStatus["desktop"]) {
+	if (desktop === "windows")
+		return "Tesseract OCR (its Windows installer, with its folder on PATH) for clicking by label";
+	if (desktop === "macos") return "tesseract (brew install tesseract) for clicking by label";
+	return "tesseract and its English data for clicking by label";
+}
 
 /**
  * The switch that lets connected agents see the screen, use the mouse and
- * keyboard, and record any window. Shown only where it works.
+ * keyboard, and record any window.
  */
 export function DesktopControlCard() {
 	const control = window.electronAPI?.desktopControl;
@@ -32,7 +40,7 @@ export function DesktopControlCard() {
 		};
 	}, [control]);
 
-	if (!control || !state?.supported) return null;
+	if (!control || !state) return null;
 
 	async function toggle(next: boolean) {
 		if (!control) return;
@@ -79,11 +87,20 @@ export function DesktopControlCard() {
 				</div>
 				<Switch
 					aria-label="Desktop control"
-					checked={state.enabled}
-					disabled={busy || state.forced}
+					checked={state.enabled && state.supported}
+					disabled={busy || state.forced || !state.supported}
 					onCheckedChange={(next) => void toggle(next)}
 				/>
 			</div>
+			{state.unsupported && (
+				<p className="text-xs text-muted-foreground">{state.unsupported}</p>
+			)}
+			{state.desktop === "macos" && state.enabled && (
+				<p className="text-xs text-muted-foreground">
+					macOS asks once to let Showrun control your computer: allow it in System
+					Settings &gt; Privacy &amp; Security &gt; Accessibility.
+				</p>
+			)}
 			{state.forced && (
 				<p className="text-xs text-muted-foreground">
 					Turned on by SHOWRUN_AGENT_CONTROL when Showrun started.
@@ -96,7 +113,9 @@ export function DesktopControlCard() {
 				</p>
 			)}
 			{state.enabled && state.missing.includes("tesseract") && (
-				<p className="text-xs text-muted-foreground">Install {INSTALL_HINT.tesseract}.</p>
+				<p className="text-xs text-muted-foreground">
+					Install {tesseractHint(state.desktop)}.
+				</p>
 			)}
 			{state.running && state.local && (
 				<div className="flex items-center gap-2">

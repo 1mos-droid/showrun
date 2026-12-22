@@ -8,15 +8,14 @@ import {
 	DEFAULT_AGENT_CONTROL_PORT,
 	startAgentControlServer,
 } from "./agentControlServer";
+import { DESKTOP_PROGRAMS, type DesktopKind, desktopKind } from "./desktopKind";
+import type { AgentDesktop } from "./electronDesktop";
 
 // Desktop control as a switch in Connect agents instead of a start-up
 // variable. Turning it on starts the local server; agents connected through
 // Connect agents then see desktop_* tools without any setup of their own.
 
 export const DESKTOP_CONTROL_SETTING = "showrun.desktopControl";
-
-/** Programs desktop control uses; Tesseract is only for reading text. */
-export const DESKTOP_CONTROL_PROGRAMS = ["grim", "ydotool", "wtype", "tesseract"] as const;
 
 export function findProgram(name: string, env: NodeJS.ProcessEnv = process.env): boolean {
 	for (const dir of (env.PATH ?? "").split(path.delimiter)) {
@@ -35,7 +34,16 @@ export function isDesktopControlSupported(
 	env: NodeJS.ProcessEnv = process.env,
 	platform: NodeJS.Platform = process.platform,
 ) {
-	return platform === "linux" && Boolean(env.HYPRLAND_INSTANCE_SIGNATURE?.trim());
+	const kind = desktopKind(env, platform);
+	return kind !== "wayland" && kind !== "other";
+}
+
+/** Why the switch cannot be used here, in words for the person. */
+export function unsupportedReason(kind: DesktopKind): string | undefined {
+	if (kind === "wayland")
+		return "Desktop control doesn't work on GNOME or KDE with Wayland yet. It works on X11, Hyprland, Windows and macOS.";
+	if (kind === "other") return "Desktop control doesn't work on this system yet.";
+	return undefined;
 }
 
 /** LM Studio's mcp.json entry for the lite tool set. */
@@ -59,9 +67,13 @@ export function createDesktopControl(options: {
 	env?: NodeJS.ProcessEnv;
 	platform?: NodeJS.Platform;
 	start?: typeof startAgentControlServer;
+	/** The desktop agents control; Hyprland's own when not given. */
+	createDesktop?: () => AgentDesktop | null;
 }) {
 	const env = options.env ?? process.env;
+	const platform = options.platform ?? process.platform;
 	const start = options.start ?? startAgentControlServer;
+	const kind = () => desktopKind(env, platform);
 	let stop: (() => Promise<void>) | null = null;
 	let error: string | undefined;
 	let changing: Promise<unknown> = Promise.resolve();
@@ -87,8 +99,9 @@ export function createDesktopControl(options: {
 				recording: options.recording,
 				env,
 				port: forced() ?? DEFAULT_AGENT_CONTROL_PORT,
+				createDesktop: options.createDesktop,
 			});
-			if (!stop) error = "Desktop control needs a Hyprland session.";
+			if (!stop) error = unsupportedReason(kind()) ?? "Desktop control could not start here.";
 		} catch (failure) {
 			error = failure instanceof Error ? failure.message : String(failure);
 		}
@@ -101,10 +114,12 @@ export function createDesktopControl(options: {
 	}
 
 	function status(): DesktopControlStatus {
-		const supported = isDesktopControlSupported(env, options.platform);
-		const missing = supported
-			? DESKTOP_CONTROL_PROGRAMS.filter((program) => !findProgram(program, env))
-			: [];
+		const desktop = kind();
+		const supported = isDesktopControlSupported(env, platform);
+		const exe = platform === "win32" ? ".exe" : "";
+		const missing = DESKTOP_PROGRAMS[desktop].filter(
+			(program) => !findProgram(program + exe, env),
+		);
 		let local: DesktopControlStatus["local"];
 		if (stop) {
 			try {
@@ -115,8 +130,11 @@ export function createDesktopControl(options: {
 				// The server writes this file before it listens; a missing one means no copy button.
 			}
 		}
+		const reason = unsupportedReason(desktop);
 		return {
 			supported,
+			desktop,
+			...(reason ? { unsupported: reason } : {}),
 			enabled: enabled(),
 			running: stop !== null,
 			forced: forced() !== null,
@@ -130,12 +148,8 @@ export function createDesktopControl(options: {
 	function apply(next?: boolean): Promise<DesktopControlStatus> {
 		const run = changing.then(async () => {
 			if (next === undefined) return status();
-			if (!isDesktopControlSupported(env, options.platform) && next) {
-				return {
-					...status(),
-					error: "Desktop control works on Linux with Hyprland for now.",
-				};
-			}
+			if (next && !isDesktopControlSupported(env, platform))
+				return { ...status(), error: unsupportedReason(kind()) };
 			options.writeSetting(DESKTOP_CONTROL_SETTING, next);
 			if (next || forced() !== null) await turnOn();
 			else await turnOff();
@@ -146,7 +160,7 @@ export function createDesktopControl(options: {
 	}
 
 	async function init() {
-		if (enabled() && isDesktopControlSupported(env, options.platform)) await turnOn();
+		if (enabled() && isDesktopControlSupported(env, platform)) await turnOn();
 	}
 
 	return { init, apply, status, stop: turnOff };

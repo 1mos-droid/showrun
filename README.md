@@ -22,17 +22,21 @@ Showrun is an independent fork of [Recordly](https://github.com/webadderallorg/R
 
 ## Let an agent record a demo
 
-Agent control currently supports Linux on Hyprland, using `ydotool` (with `ydotoold` running), `wtype` and `grim`.
+Agent control works on Windows, macOS, Linux on X11, and Linux on Hyprland. GNOME and KDE on Wayland are not supported yet.
 
-1. Start Showrun with agent control turned on:
+| Desktop | What it uses | What to install |
+| --- | --- | --- |
+| Windows | Windows' own input (`SendInput`) | Nothing |
+| macOS | macOS's own events | Nothing. macOS asks once for Accessibility permission (System Settings > Privacy & Security > Accessibility). |
+| Linux on X11 | `xdotool` | `xdotool` |
+| Linux on Hyprland | Hyprland, `ydotool` (with `ydotoold` running), `wtype`, `grim` | Those four |
 
-   ```sh
-   SHOWRUN_AGENT_CONTROL=1 npm run dev
-   ```
+`tesseract` is optional everywhere. With it, agents can read text on screen and click a button by its label.
 
+1. Turn on **Desktop control** in Connect agents. Agents you connect there get the desktop tools straight away. You can also start Showrun with `SHOWRUN_AGENT_CONTROL=1`, which keeps it on.
 2. Showrun writes its address and access token to `agent-control.json` in its user data folder (`~/.config/Showrun-dev/` in development). That file contains a ready-made `claude mcp add …` command for Claude Code.
-3. Ask the agent to record a demo. The agent asks you which screen or window to record, then Showrun starts recording it.
-4. To skip Hyprland's screen-share picker, let the agent run `set_up_screen_picker` once (it asks first). It adds this to `~/.config/hypr/xdph.conf`, keeping a backup (the path is your own, and `Showrun-dev` in development):
+3. Ask the agent to record a demo. The agent asks you which screen or window to record, then Showrun starts recording it. On Windows, macOS and X11, Showrun selects it itself, with no picker.
+4. On Hyprland, to skip its screen-share picker, let the agent run `set_up_screen_picker` once (it asks first). It adds this to `~/.config/hypr/xdph.conf`, keeping a backup (the path is your own, and `Showrun-dev` in development):
 
    ```
    screencopy {
@@ -42,7 +46,7 @@ Agent control currently supports Linux on Hyprland, using `ydotool` (with `ydoto
 
    Then restart the portal with `systemctl --user restart xdg-desktop-portal-hyprland`. Showrun's picker answers only for a screen an agent chose in the last 45 seconds; every other screen share still shows the normal picker.
 
-The server is off unless the variable is set, listens only on this computer, refuses requests from web pages and requires the token.
+The server is off unless the switch or the variable turns it on, listens only on this computer, refuses requests from web pages and requires the token.
 
 ### Free plans and local models
 

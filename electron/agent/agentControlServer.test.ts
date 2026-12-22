@@ -17,6 +17,7 @@ import {
 	loadOrCreateToken,
 	startAgentControlServer,
 } from "./agentControlServer";
+import { ElectronDesktop, type InputDriver } from "./electronDesktop";
 
 describe("agentControlPort", () => {
 	it("is off unless enabled", () => {
@@ -444,6 +445,118 @@ describe("agent control server", () => {
 		const result = await callTool(token, "start_recording", { screen: "HDMI-9" });
 		expect(result.isError).toBe(true);
 		expect(result.content[0].text).toContain('No monitor named "HDMI-9"');
+	});
+
+	describe("on desktops other than Hyprland", () => {
+		const moves: string[] = [];
+		const input: InputDriver = {
+			glide: async (points) => {
+				moves.push(`glide ${points.at(-1)?.x},${points.at(-1)?.y}`);
+			},
+			button: async (button, action, count) => {
+				moves.push(`${button} ${action} ${count ?? 1}`);
+			},
+			scroll: async () => {},
+			type: async (text) => {
+				moves.push(`type ${text}`);
+			},
+			keys: async () => {},
+			focus: async () => {},
+		};
+		const otherDesktop = () =>
+			new ElectronDesktop({
+				name: "Windows",
+				displays: {
+					getAllDisplays: () => [
+						{
+							id: 7,
+							label: "Built-in",
+							bounds: { x: 0, y: 0, width: 1280, height: 800 },
+							scaleFactor: 1,
+						},
+					],
+					getCursorScreenPoint: () => ({ x: 0, y: 0 }),
+					getDisplayNearestPoint: () => ({ id: 7 }),
+				},
+				captureScreens: async () => [],
+				listWindows: async () => [
+					{ id: "window:4242:0", name: "Notes", appName: "Notepad" },
+				],
+				input,
+			});
+
+		async function startOther(
+			recording: Parameters<typeof startAgentControlServer>[0]["recording"],
+		) {
+			const configPath = path.join(dir, "agent-control.json");
+			stop = await startAgentControlServer({
+				configPath,
+				env: { SHOWRUN_AGENT_CONTROL: String(port) },
+				recording,
+				createDesktop: otherDesktop,
+			});
+			return JSON.parse(fs.readFileSync(configPath, "utf8")) as { token: string };
+		}
+
+		it("selects the chosen screen or window itself and records, with no picker", async () => {
+			const chosen: unknown[] = [];
+			const { token } = await startOther({
+				...startingRecorder(),
+				selectSource: async (target) => {
+					chosen.push(target);
+					return true;
+				},
+			});
+			const tools = (
+				await (await call(token, { jsonrpc: "2.0", id: 1, method: "tools/list" })).json()
+			).result.tools.map((tool: { name: string }) => tool.name);
+			expect(tools).toContain("start_recording");
+			expect(tools).not.toContain("set_up_screen_picker");
+
+			const choices = await callTool(token, "start_recording", {});
+			expect(choices.content[0].text).toContain('screen "Built-in"');
+			expect(choices.content[0].text).toContain('window "window:4242:0": Notes [Notepad]');
+
+			expect(
+				(await callTool(token, "start_recording", { screen: "Built-in" })).content[0].text,
+			).toBe("Recording screen Built-in");
+			expect(chosen).toEqual([{ kind: "screen", displayId: 7 }]);
+		});
+
+		it("records a window by its source id", async () => {
+			const chosen: unknown[] = [];
+			const { token } = await startOther({
+				...startingRecorder(),
+				selectSource: async (target) => {
+					chosen.push(target);
+					return true;
+				},
+			});
+			const result = await callTool(token, "start_recording", { window: "window:4242:0" });
+			expect(result.isError).toBeFalsy();
+			expect(chosen).toEqual([{ kind: "window", address: "window:4242:0" }]);
+		});
+
+		it("says so when the source could not be selected", async () => {
+			let starts = 0;
+			const { token } = await startOther({
+				...startingRecorder(() => starts++),
+				selectSource: async () => false,
+			});
+			const result = await callTool(token, "start_recording", { screen: "Built-in" });
+			expect(result.isError).toBe(true);
+			expect(starts).toBe(0);
+		});
+
+		it("moves, clicks and types through the desktop's own input", async () => {
+			moves.length = 0;
+			const { token } = await startOther(startingRecorder());
+			expect((await callTool(token, "click", { x: 100, y: 50 })).isError).toBeFalsy();
+			expect((await callTool(token, "type_text", { text: "hello" })).isError).toBeFalsy();
+			expect(moves[0]).toMatch(/^glide /);
+			expect(moves).toContain("left click 1");
+			expect(moves).toContain("type hello");
+		});
 	});
 
 	it("answers an oversized body with 413 instead of dropping the connection", async () => {

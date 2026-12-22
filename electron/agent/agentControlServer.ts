@@ -8,6 +8,7 @@ import { z } from "zod";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import type { AgentDesktop } from "./electronDesktop";
 import { globalToImage, HyprlandDesktop, imageToGlobal, type Monitor } from "./hyprlandDesktop";
 import {
 	registerLiteTools,
@@ -38,6 +39,13 @@ const SELECTION_GRACE_MS = 15_000;
 
 export type AgentRecordingControl = {
 	isRecording(): boolean;
+	/**
+	 * Chooses what the next recording captures, on desktops where Showrun picks
+	 * the source itself (not Hyprland, whose screen-share picker chooses).
+	 */
+	selectSource?(
+		target: { kind: "screen"; displayId: number } | { kind: "window"; address: string },
+	): Promise<boolean>;
 	/** Asks the recorder to start; false when no recorder window can take the request. */
 	requestStart(): boolean;
 	requestStop(): void;
@@ -163,7 +171,7 @@ export const AGENT_CONTROL_PATHS = { full: "/mcp", lite: "/mcp/lite" } as const;
 const runFile = promisify(execFile);
 
 function createMcpServer(
-	desktop: HyprlandDesktop,
+	desktop: AgentDesktop,
 	recording: AgentRecordingControl,
 	state: ControlState,
 	enqueue: ReturnType<typeof createActionQueue>,
@@ -375,7 +383,7 @@ function createMcpServer(
 				return windows
 					.map(
 						(w) =>
-							`${w.address}: ${w.title || "(untitled)"} [${w.appClass}] on ${w.monitor || "?"}, workspace ${w.workspace}${w.focused ? " (focused)" : ""}`,
+							`${w.address}: ${w.title || "(untitled)"}${w.appClass ? ` [${w.appClass}]` : ""}${w.monitor ? ` on ${w.monitor}` : ""}${w.workspace ? `, workspace ${w.workspace}` : ""}${w.focused ? " (focused)" : ""}`,
 					)
 					.join("\n");
 			}),
@@ -386,7 +394,10 @@ function createMcpServer(
 		const screens = monitors.map((m) => `- screen "${m.name}"${m.focused ? " (focused)" : ""}`);
 		const apps = windows
 			.slice(0, 20)
-			.map((w) => `- window "${w.address}": ${w.title || "(untitled)"} [${w.appClass}]`);
+			.map(
+				(w) =>
+					`- window "${w.address}": ${w.title || "(untitled)"}${w.appClass ? ` [${w.appClass}]` : ""}`,
+			);
 		return [...screens, ...apps].join("\n");
 	};
 
@@ -399,11 +410,13 @@ function createMcpServer(
 				screen: z
 					.string()
 					.optional()
-					.describe('Monitor name from list_monitors, such as "eDP-1"'),
+					.describe('Monitor name from list_monitors, such as "eDP-1" or "Built-in"'),
 				window: z
 					.string()
 					.optional()
-					.describe('Window address from list_windows, such as "0x55d1c0e4a2b0"'),
+					.describe(
+						'Window address from list_windows, such as "0x55d1c0e4a2b0" or "window:4242:0"',
+					),
 			},
 		},
 		async ({ screen, window }) => {
@@ -416,8 +429,9 @@ function createMcpServer(
 					);
 				}
 				let shareTarget: ShareTarget;
+				let monitorId: number | undefined;
 				if (screen) {
-					await desktop.monitor(screen);
+					monitorId = (await desktop.monitor(screen)).id;
 					shareTarget = { kind: "screen", monitor: screen };
 				} else {
 					const windows = await desktop.windows();
@@ -430,6 +444,33 @@ function createMcpServer(
 						);
 					}
 					shareTarget = { kind: "window", address: match.address };
+				}
+				if (!(desktop instanceof HyprlandDesktop)) {
+					// Showrun picks the source itself here; no system picker is involved.
+					const chosen =
+						shareTarget.kind === "screen"
+							? monitorId !== undefined &&
+								(await recording.selectSource?.({
+									kind: "screen",
+									displayId: monitorId,
+								}))
+							: await recording.selectSource?.({
+									kind: "window",
+									address: shareTarget.address,
+								});
+					if (!chosen)
+						return failure("Showrun could not select that screen or window to record");
+					if (!recording.requestStart())
+						return failure("The recorder window is not open");
+					const started = await waitFor(
+						() => recording.isRecording(),
+						RECORDING_START_TIMEOUT_MS,
+					);
+					return started
+						? text(`Recording ${screen ? `screen ${screen}` : `window ${window}`}`)
+						: failure(
+								"Recording did not start. A permission prompt or error may be waiting: take a screenshot.",
+							);
 				}
 				const automatic =
 					picker.scriptPath !== null && isPickerConfigured(picker.scriptPath, picker.env);
@@ -531,8 +572,14 @@ function createMcpServer(
 	});
 
 	if (options.lite) {
-		for (const [name, handle] of registered) if (!LITE_TOOLS.has(name)) handle.remove();
+		for (const [name, handle] of registered) {
+			if (LITE_TOOLS.has(name)) continue;
+			handle.remove();
+			registered.delete(name);
+		}
 	}
+	// Only Hyprland has a screen-share picker to set up.
+	if (!(desktop instanceof HyprlandDesktop)) registered.get("set_up_screen_picker")?.remove();
 	return server;
 }
 
@@ -595,15 +642,17 @@ export async function startAgentControlServer(options: {
 	recording: AgentRecordingControl;
 	/** Serve on this port; without it, the start-up variable decides. */
 	port?: number;
+	/** The desktop to control; Hyprland's when not given. */
+	createDesktop?: () => AgentDesktop | null;
 }): Promise<(() => Promise<void>) | null> {
 	const env = options.env ?? process.env;
 	// RECORDLY_AGENT_CONTROL still works for setups made before the rename.
 	const port =
 		options.port ?? agentControlPort(env.SHOWRUN_AGENT_CONTROL ?? env.RECORDLY_AGENT_CONTROL);
 	if (port === null) return null;
-	const desktop = HyprlandDesktop.detect(env);
+	const desktop = options.createDesktop ? options.createDesktop() : HyprlandDesktop.detect(env);
 	if (!desktop) {
-		console.warn("[agent-control] Only Hyprland sessions are supported for now; not starting.");
+		console.warn("[agent-control] This desktop is not supported yet; not starting.");
 		return null;
 	}
 	const url = `http://127.0.0.1:${port}/mcp`;

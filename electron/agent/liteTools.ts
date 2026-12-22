@@ -1,12 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
-import {
-	globalToImage,
-	type HyprlandDesktop,
-	imageToGlobal,
-	type Monitor,
-} from "./hyprlandDesktop";
+import type { AgentDesktop } from "./electronDesktop";
+import { globalToImage, imageToGlobal, type Monitor } from "./hyprlandDesktop";
 import { prepareOcrImage } from "./ocrImage";
 import {
 	boxCenter,
@@ -47,7 +43,7 @@ export function withScreenshotEdge(monitor: Monitor, edge: number | undefined): 
 }
 
 type Desktop = Pick<
-	HyprlandDesktop,
+	AgentDesktop,
 	| "screenshot"
 	| "cursor"
 	| "moveTo"
