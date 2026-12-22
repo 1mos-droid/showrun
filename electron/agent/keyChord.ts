@@ -63,14 +63,19 @@ export const PUNCTUATION_KEYSYMS: Record<string, string> = {
 	"`": "grave",
 };
 
-export function parseChord(chord: string): Chord {
+/** The parts of a chord. "+" also separates them, so "+" and "ctrl++" end in the plus key. */
+export function splitChord(chord: string): string[] {
 	const parts = chord
 		.split("+")
 		.map((part) => part.trim())
 		.filter(Boolean);
-	// "ctrl++" means ctrl and the plus key.
-	if (chord.trim().endsWith("++")) parts.push("+");
+	if (/(^|\+)\s*\+$/.test(chord.trim())) parts.push("+");
 	if (parts.length === 0) throw new Error("Empty key chord");
+	return parts;
+}
+
+export function parseChord(chord: string): Chord {
+	const parts = splitChord(chord);
 	const raw = parts[parts.length - 1];
 	const modifiers = parts.slice(0, -1).map((part) => {
 		const modifier = MODIFIER_NAMES[part.toLowerCase()];

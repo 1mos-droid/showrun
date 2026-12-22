@@ -18,6 +18,7 @@ describe("parseChord", () => {
 		expect(parseChord("Page_Down").key).toBe("pagedown");
 		expect(parseChord("F12").key).toBe("f12");
 		expect(parseChord("ctrl++")).toEqual({ modifiers: ["ctrl"], key: "+" });
+		expect(parseChord("+")).toEqual({ modifiers: [], key: "+" });
 	});
 
 	it("refuses what it can't press", () => {

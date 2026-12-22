@@ -109,6 +109,7 @@ describe("chordToWtypeArgs", () => {
 		expect(chordToWtypeArgs("ctrl+/")).toContain("slash");
 		expect(chordToWtypeArgs("ctrl+[")).toContain("bracketleft");
 		expect(chordToWtypeArgs(".")).toEqual(["-k", "period"]);
+		expect(chordToWtypeArgs("+")).toEqual(["-k", "plus"]);
 	});
 
 	it("rejects unknown modifiers and malformed keys", () => {
