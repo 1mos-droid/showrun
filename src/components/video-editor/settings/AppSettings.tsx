@@ -14,6 +14,7 @@ import { SUPPORTED_LOCALES } from "@/i18n/config";
 
 import { DeveloperMotionSettings, developerMotionSettingsKeys } from "./DeveloperMotionSettings";
 import { MotionPresetCards } from "./MotionPresetCards";
+import { PreviewProxyDiagnostics } from "./PreviewProxyDiagnostics";
 import { SectionLabel } from "./SettingsSectionLabel";
 import { ShortcutsSettingsSection } from "./ShortcutsSettingsSection";
 import type { ResolvedSettingsPanelProps } from "./settingsPanelDefaults";
@@ -144,7 +145,7 @@ export function AppSettings(props: Props) {
 						descriptionInline
 						description={t(
 							"settings.appPreferences.languageDescription",
-							"Choose the language used throughout Recordly.",
+							"Choose the language used throughout Showrun.",
 						)}
 					>
 						<HeroSelect.Trigger className="settings-language-trigger h-9 w-full text-sm">
@@ -271,6 +272,7 @@ export function AppSettings(props: Props) {
 				<ShortcutsSettingsSection />
 			</SettingsCategory>
 			<SettingsCategory category="developer">
+				<PreviewProxyDiagnostics />
 				<DeveloperMotionSettings
 					{...pickSettingsProps(props, developerMotionSettingsKeys)}
 				/>

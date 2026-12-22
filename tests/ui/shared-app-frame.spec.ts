@@ -44,7 +44,7 @@ for (const width of [1440, 800]) {
 			0,
 		);
 		const editorAccount = editorHeader.getByRole("button", {
-			name: "Recordly account",
+			name: "Showrun account",
 			exact: true,
 		});
 		await expect(editorAccount).toHaveCount(0);
@@ -71,7 +71,7 @@ for (const width of [1440, 800]) {
 		const homeHeader = home.locator(".app-frame-header");
 		expect(await homeHeader.boundingBox()).toEqual(headerBounds);
 		const homeAccount = homeHeader.getByRole("button", {
-			name: "Recordly account",
+			name: "Showrun account",
 			exact: true,
 		});
 		await expect(homeAccount).toBeVisible();
@@ -93,6 +93,7 @@ for (const width of [1440, 800]) {
 			0,
 		);
 		await expect(home).toBeVisible();
+		await home.getByRole("button", { name: "Search projects", exact: true }).click();
 		await home
 			.getByRole("textbox", { name: "Search projects", exact: true })
 			.fill("no matching projects");

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useAgentCapture } from "./agentCapture";
 import { useRecorderCaptureSetup } from "./useRecorderCaptureSetup";
 import { useRecorderClock } from "./useRecorderClock";
 import { useRecorderControls } from "./useRecorderControls";
@@ -75,6 +76,7 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 	useRecorderSubscriptions({ ...context, ...stop });
 	const startup = useRecorderStartup(context);
 	const controls = useRecorderControls({ ...context, ...stop, ...startup });
+	useAgentCapture({ ...context, ...stop, ...startup, ...controls });
 	// startRecording ignores requests while a start, recording or finalize is in flight.
 	const startFromAgent = useRef(startup.startRecording);
 	startFromAgent.current = startup.startRecording;

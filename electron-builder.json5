@@ -1,7 +1,7 @@
 // @see - https://www.electron.build/configuration/configuration
 {
   "$schema": "https://raw.githubusercontent.com/electron-userland/electron-builder/master/packages/app-builder-lib/scheme.json",
-  "appId": "dev.recordly.app",
+  "appId": "dev.showrun.app",
   "electronUpdaterCompatibility": ">=2.16",
   "asar": true,
   "electronFuses": {
@@ -17,10 +17,10 @@
     "node_modules/sherpa-onnx-*/**",
     "electron/native/bin/**"
   ],
-  "productName": "Recordly",
+  "productName": "Showrun",
   "protocols": [
     {
-      "name": "Recordly authentication",
+      "name": "Showrun authentication",
       "schemes": ["recordly"]
     }
   ],
@@ -64,6 +64,7 @@
     "!LICENSE"
   ],
   "extraResources": [
+    { "from": ".tmp/recordly-mcp", "to": "recordly-mcp" },
     {
       "from": ".tmp/distribution-notices/${os}-${arch}",
       "to": "licenses",
@@ -77,6 +78,9 @@
   "publish": null,
 
   "mac": {
+    "extraResources": [
+      { "from": "node_modules/ffmpeg-static/ffmpeg.ffprobe", "to": "ffprobe" }
+    ],
     "hardenedRuntime": true,
     "entitlements": "build/entitlements.mac.plist",
     "entitlementsInherit": "build/entitlements.mac.inherit.plist",
@@ -90,27 +94,27 @@
         "arch": ["x64", "arm64"]
       }
     ],
-    "icon": "icons/icons/mac/Recordly.icon",
+    "icon": "icons/icons/mac/Showrun.icon",
     "artifactName": "${productName}-${arch}.${ext}",
     "extendInfo": {
-      "NSAudioCaptureUsageDescription": "Recordly needs audio capture permission to record system audio.",
-      "NSCameraUsageDescription": "Recordly needs camera access to record webcam video.",
-      "NSMicrophoneUsageDescription": "Recordly needs microphone access to record voice audio.",
+      "NSAudioCaptureUsageDescription": "Showrun needs audio capture permission to record system audio.",
+      "NSCameraUsageDescription": "Showrun needs camera access to record webcam video.",
+      "NSMicrophoneUsageDescription": "Showrun needs microphone access to record voice audio.",
       "NSCameraUseContinuityCameraDeviceType": true,
       "CFBundleDocumentTypes": [
         {
-          "CFBundleTypeName": "Recordly Project",
+          "CFBundleTypeName": "Showrun Project",
           "CFBundleTypeRole": "Editor",
           "CFBundleTypeExtensions": ["recordly"],
           "CFBundleTypeIconFile": "icon.icns",
           "LSHandlerRank": "Owner",
-          "LSItemContentTypes": ["dev.recordly.app.project"]
+          "LSItemContentTypes": ["dev.showrun.app.project"]
         }
       ],
       "UTExportedTypeDeclarations": [
         {
-          "UTTypeIdentifier": "dev.recordly.app.project",
-          "UTTypeDescription": "Recordly Project",
+          "UTTypeIdentifier": "dev.showrun.app.project",
+          "UTTypeDescription": "Showrun Project",
           "UTTypeConformsTo": ["public.json"],
           "UTTypeTagSpecification": {
             "public.filename-extension": ["recordly"],
@@ -155,7 +159,7 @@
       }
     ],
     "icon": "icons/icons/win/icon.ico",
-    "executableName": "Recordly",
+    "executableName": "Showrun",
     "artifactName": "${productName}-windows-${arch}.${ext}"
   },
   "nsis": {
@@ -164,6 +168,6 @@
     "allowToChangeInstallationDirectory": true,
     "createDesktopShortcut": true,
     "createStartMenuShortcut": true,
-    "shortcutName": "Recordly"
+    "shortcutName": "Showrun"
   }
 }

@@ -26,6 +26,7 @@ import {
 	type StudioDraft,
 	validateDraft,
 } from "./announcementStudioModel";
+import "@/lib/uiMotion";
 import "@/index.css";
 import "./announcement-studio.css";
 
@@ -192,7 +193,7 @@ function Studio() {
 					<Megaphone className="size-6" />
 					<div>
 						<h1>Announcement Studio</h1>
-						<p>Compose in Recordly’s current UI</p>
+						<p>Compose in Showrun’s current UI</p>
 					</div>
 				</div>
 				<div className="studio-actions">
@@ -356,7 +357,7 @@ function Studio() {
 							)}
 							<p className="studio-help">
 								Uploads stay in memory for this session. Export uses the public path
-								above; add the original media to Recordly’s public folder.
+								above; add the original media to Showrun’s public folder.
 							</p>
 						</section>
 					)}
@@ -642,7 +643,7 @@ function Studio() {
 								<iframe
 									ref={frame}
 									src="/announcement-preview.html"
-									title="Recordly announcement preview"
+									title="Showrun announcement preview"
 									style={{
 										width,
 										height,
@@ -687,7 +688,7 @@ function Studio() {
 								<p>
 									{dashboard
 										? "Use in dashboard/announcementConfig.ts."
-										: "Matches the current Recordly feed schema."}
+										: "Matches the current Showrun feed schema."}
 								</p>
 							</div>
 							<div className="studio-actions">

@@ -22,7 +22,7 @@ it("keeps both decoder failures and allowlists numerical positions without uploa
 	expect(combined.message).toContain("Source corruption is not confirmed");
 	expect(combined.cause).toEqual({ initial: first, software: second });
 	const report = buildExportErrorReport(
-		`${combined.message}\nFailure stage: Input video decoding\nOutput: 1920x1080 @ 30 FPS\nPlatform: Windows\nRecordly version: 1.4.0`,
+		`${combined.message}\nFailure stage: Input video decoding\nOutput: 1920x1080 @ 30 FPS\nPlatform: Windows\nShowrun version: 1.4.0`,
 		"paid",
 		"mp4",
 	);
@@ -67,7 +67,7 @@ it.each([
 	"2.0.0-rc.2+build.42",
 	"2.0.0+build.42",
 ])("preserves an explicit release version accepted by the backend (%s)", (version) => {
-	const report = buildExportErrorReport(`Export failed\nRecordly version: ${version}`);
+	const report = buildExportErrorReport(`Export failed\nShowrun version: ${version}`);
 	expect(report.appVersion).toBe(version);
 	expect(isExportErrorReport(report)).toBe(true);
 });

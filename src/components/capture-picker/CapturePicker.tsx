@@ -286,7 +286,7 @@ export function CapturePicker() {
 						height: target.rect.height,
 						background: "rgba(10,132,255,0.16)",
 						boxShadow: "0 0 0 100vmax rgba(0,0,0,0.38)",
-						outline: "2px solid #0a84ff",
+						outline: "2px solid var(--accent, #d6286a)",
 						outlineOffset: -2,
 					}}
 				>
@@ -317,7 +317,7 @@ export function CapturePicker() {
 							);
 						})}
 					<div
-						className="pointer-events-none absolute whitespace-nowrap rounded-md bg-blue-600 px-2 py-1 text-xs text-white"
+						className="pointer-events-none absolute whitespace-nowrap rounded-md bg-accent px-2 py-1 text-xs text-white"
 						style={{ top: target.rect.y >= 30 ? -28 : 6, left: 6 }}
 					>
 						{label} · {Math.round(target.rect.width).toLocaleString(locale)} ×{" "}

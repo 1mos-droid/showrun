@@ -1,4 +1,11 @@
 {
+	"previewProxy": {
+		"title": "Preview proxy diagnostics",
+		"notRun": "No proxy prepared yet",
+		"original": "Using original video",
+		"preparing": "Preparing preview",
+		"canceled": "Preparation canceled"
+	},
 	"updates": {
 		"changeVersion": "Change version",
 		"versionInstallHint": "Download a release, then open its installer to change versions.",
@@ -14,7 +21,7 @@
 		"downloadPreferenceFailed": "Could not load or save automatic update downloads. Try again.",
 		"title": "Updates",
 		"experimental": "Experimental updates",
-		"experimentalDescription": "You've opted into experimental updates so you have the choice to test the latest update of Recordly before it's widely available.",
+		"experimentalDescription": "You've opted into experimental updates so you have the choice to test the latest update of Showrun before it's widely available.",
 		"saveFailed": "Failed to change the update channel."
 	},
 	"zoom": {
@@ -107,7 +114,7 @@
 		"connectedZoomDuration": "Connected Zoom Duration",
 		"connectedZoomEasing": "Connected Pan Curve",
 		"zoomEasingOptions": {
-			"recordly": "Recordly",
+			"recordly": "Showrun",
 			"glide": "Glide",
 			"smooth": "Smooth",
 			"snappy": "Snappy",
@@ -135,6 +142,7 @@
 				"picker": "Mouse button to edit"
 			},
 			"size": "Effect Size",
+			"distortion": "Distortion",
 			"opacity": "Effect Opacity",
 			"duration": "Effect Duration",
 			"none": {
@@ -143,7 +151,15 @@
 			},
 			"ripple": {
 				"label": "Ripple",
-				"description": "A filled circle expands from the click point and gently fades away."
+				"description": "A solid dot opens into a thinning ring and fades away."
+			},
+			"ink": {
+				"label": "Ink",
+				"description": "A splash of ink scatters into droplets."
+			},
+			"water-ripple": {
+				"label": "Water ripple",
+				"description": "A wave spreads from each click, bending the image as it passes."
 			},
 			"spotlight": {
 				"label": "Spotlight",
@@ -342,6 +358,31 @@
 		"wallpaperImportError": "Could not add wallpaper",
 		"unsupportedWallpaper": "Could not open this wallpaper. Try JPEG, PNG, WebP, AVIF, GIF, SVG, BMP, HEIC/HEIF, or a supported video such as MP4 or WebM.",
 		"video": "Video",
+		"web": "Web",
+		"savedWallpapers": "Saved",
+		"showMore": "Show more backgrounds",
+		"showFewer": "Show fewer backgrounds",
+		"favoriteWallpaper": "Favorite {{name}}",
+		"savedWallpapersEmpty": "Favorite a wallpaper to find it here.",
+		"wallpaperSignIn": "Sign in to search for backgrounds",
+		"wallpaperBetaNotice": "This feature is in beta; uninterrupted access not guaranteed.",
+		"wallpaperSearchQuery": "Search Unsplash",
+		"wallpaperSuggestions": "Suggested searches",
+		"wallpaperSearchAction": "Search",
+		"wallpaperSearchUnconfigured": "Unsplash is not configured in this build.",
+		"wallpaperSearching": "Searching Unsplash…",
+		"wallpaperSearchFailed": "Wallpaper search is temporarily unavailable. Try again.",
+		"wallpaperSearchRateLimited": "Due to popular demand, we've hit the rate limit for this service. We're working on an agreement with Unsplash to get this fixed. This will be a temporary issue!",
+		"wallpaperSearchThrottled": "You're searching quickly. Wait a minute, then try again.",
+		"wallpaperSearchEmpty": "No matching wallpapers. Try a different search.",
+		"wallpaperResults": "Wallpaper results",
+		"wallpaperApplyFailed": "Could not apply this wallpaper",
+		"unsplashPhotoCredit": "Photo by {{photographer}} on {{source}}",
+		"wallpaperLinkFailed": "Could not open source link",
+		"wallpaperSource": "Source",
+		"copyWallpaperCredit": "Copy credit",
+		"wallpaperCreditCopied": "Credit copied",
+		"wallpaperCreditFailed": "Could not copy credit",
 		"addWallpaper": "Add wallpaper",
 		"addVideoWallpaper": "Add video wallpaper",
 		"customWallpaper": "Custom wallpaper",
@@ -414,6 +455,7 @@
 		"deleteRegion": "Delete Audio"
 	},
 	"categories": {
+		"agents": "Agents",
 		"general": "General",
 		"shortcuts": "Shortcuts",
 		"account": "Account",
@@ -428,9 +470,9 @@
 	"dashboard": {
 		"title": "Settings",
 		"theme": "Theme",
-		"themeDescription": "Choose how Recordly looks, or follow your system appearance.",
+		"themeDescription": "Choose how Showrun looks, or follow your system appearance.",
 		"application": "Application",
-		"applicationDescription": "Manage Recordly’s language and desktop behavior.",
+		"applicationDescription": "Manage Showrun’s language and desktop behavior.",
 		"openFile": "Open file",
 		"changeFolder": "Change folder",
 		"preview": "Preview",
@@ -465,7 +507,7 @@
 		"signInMethods": "Sign-in methods",
 		"signInMethodsDescription": "Methods connected to your account.",
 		"connectedMethods": "Connected sign-in methods",
-		"signOutDescription": "Sign out of Recordly on all devices. Local projects stay on this computer.",
+		"signOutDescription": "Sign out of Showrun on all devices. Local projects stay on this computer.",
 		"awaitingConfirmation": "Awaiting confirmation: {{email}}",
 		"emailMagicLink": "Email code",
 		"passwordHeading": "Password (optional)",
@@ -482,7 +524,7 @@
 		"menu": "Account menu",
 		"manage": "Manage account",
 		"settingsLabel": "Account settings",
-		"plusPlan": "Plus plan",
+		"plusPlan": "Cloud plan",
 		"yourAccount": "Your account",
 		"loggingOut": "Logging out…",
 		"logOut": "Log out",
@@ -498,25 +540,25 @@
 		"cloudStorage": "Cloud storage",
 		"sessionsHeading": "Account sessions",
 		"signOutAllDevices": "Sign out of all devices",
-		"marketingConsent": "Email me the latest updates, deals and offers from Recordly."
+		"marketingConsent": "Email me the latest updates, deals and offers from Showrun."
 	},
 	"application": {
-		"restart": "Restart Recordly to load application preferences.",
+		"restart": "Restart Showrun to load application preferences.",
 		"updateFailed": "Could not update application preferences. Try again.",
 		"loading": "Loading application preferences…",
 		"retry": "Try again",
 		"launch": "Launch at login",
-		"launchDescription": "Open Recordly automatically when you sign in to your computer.",
-		"showDock": "Show Recordly in the Dock",
-		"showTaskbar": "Show Recordly in the taskbar",
+		"launchDescription": "Open Showrun automatically when you sign in to your computer.",
+		"showDock": "Show Showrun in the Dock",
+		"showTaskbar": "Show Showrun in the taskbar",
 		"hideDock": "Hide from Dock while recording",
 		"hideTaskbar": "Hide from taskbar while recording",
-		"dockDescription": "Keep Recordly available in the Dock while the app is open.",
-		"taskbarDescription": "Keep Recordly available in the taskbar while the app is open.",
+		"dockDescription": "Keep Showrun available in the Dock while the app is open.",
+		"taskbarDescription": "Keep Showrun available in the taskbar while the app is open.",
 		"menuBarDescription": "Recording controls stay available in the menu bar and on screen.",
 		"trayDescription": "Recording controls stay available in the system tray and on screen.",
-		"hideDockDependency": "Turn on Show Recordly in the Dock to use this option.",
-		"hideTaskbarDependency": "Turn on Show Recordly in the taskbar to use this option.",
+		"hideDockDependency": "Turn on Show Showrun in the Dock to use this option.",
+		"hideTaskbarDependency": "Turn on Show Showrun in the taskbar to use this option.",
 		"behavior": "App behavior"
 	},
 	"appPreferences": {
@@ -537,7 +579,7 @@
 		"updateUnavailable": "Update status is unavailable. Try again.",
 		"updateIdle": "Ready to check for updates.",
 		"updateChecking": "Checking for updates…",
-		"updateCurrent": "Recordly is up to date.",
+		"updateCurrent": "Showrun is up to date.",
 		"updateAvailable": "An update is available: {{version}}",
 		"updateDownloading": "Downloading an update…",
 		"updateReady": "An update is ready. Use the update notification to install and restart.",
@@ -553,8 +595,8 @@
 		"viewReleases": "View releases",
 		"experimentalDescription": "Receive preview builds before general release. They may be unstable. Turn this off to return to stable releases; the next compatible stable update will be offered.",
 		"customMotion": "Custom · Your settings differ from these presets.",
-		"languageDescription": "Choose the language used throughout Recordly.",
-		"languageSaveFailed": "Language changed for this session, but Recordly could not save it.",
+		"languageDescription": "Choose the language used throughout Showrun.",
+		"languageSaveFailed": "Language changed for this session, but Showrun could not save it.",
 		"autoZoom": "Automatically add zooms",
 		"autoZoomDescription": "Add zooms on new recordings. Turning this off won't remove existing zooms.",
 		"motionPresetScope": "Applying a preset replaces zoom timing, cursor size, smoothing and click bounce. Preview each movement below.",

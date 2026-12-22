@@ -581,6 +581,13 @@ function LaunchWindowContent() {
 		showRecordingWebcamPreview,
 	);
 
+	const hudState = finalizing
+		? "finalizing"
+		: recording
+			? paused
+				? "paused"
+				: "recording"
+			: "idle";
 	const hudBar = (
 		<div
 			ref={hudBarTransformRef}
@@ -596,16 +603,8 @@ function LaunchWindowContent() {
 				data-hud-surface
 				onPointerDownCapture={finishHudTransition}
 				data-hud-dragging={isHudDragging}
-				className={`${styles.bar} ${styles.recordingBar} ${useNativeHudBarDrag ? styles.electronDrag : ""} launch-theme pointer-events-auto`}
-				data-recording-state={
-					finalizing
-						? "finalizing"
-						: recording
-							? paused
-								? "paused"
-								: "recording"
-							: "idle"
-				}
+				className={`${styles.bar} ${styles.recordingBar} ${useNativeHudBarDrag ? styles.electronDrag : ""} launch-theme dark pointer-events-auto`}
+				data-recording-state={hudState}
 				onPointerDown={
 					showRecordingWebcamPreview || useNativeHudBarDrag
 						? undefined
@@ -620,6 +619,22 @@ function LaunchWindowContent() {
 				onMouseEnter={handleHudMouseEnter}
 				onMouseLeave={handleHudMouseLeave}
 			>
+				<span className={styles.tally} aria-hidden="true">
+					<span
+						className="showrun-tally"
+						data-live={hudState === "recording" || undefined}
+						data-tone={hudState === "idle" ? "agent" : undefined}
+					/>
+					<span className={styles.tallyLabel}>
+						{hudState === "recording"
+							? t("recording.tally.onAir", "On air")
+							: hudState === "paused"
+								? t("recording.tally.hold", "Hold")
+								: hudState === "finalizing"
+									? t("recording.tally.saving", "Saving")
+									: t("recording.tally.ready", "Ready")}
+					</span>
+				</span>
 				<div className={styles.barStateViewport}>
 					<div className={styles.barState}>
 						{finalizing && !restarting ? (

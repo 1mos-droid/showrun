@@ -7,7 +7,7 @@ import {
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
 const replyEmail = "test@email.com";
-const replySender = "youngchen3442@gmail.com";
+const replyConfirmation = "Showrun support can reply to your account email.";
 const accountId = "00000000-0000-4000-8000-000000000001";
 
 for (const clearSelection of [false, true]) {
@@ -46,9 +46,9 @@ for (const clearSelection of [false, true]) {
 			exact: true,
 		});
 		await expect(
-			confirmation.getByText("Your ticket has been logged for Recordly.", { exact: true }),
+			confirmation.getByText("Your ticket has been logged for Showrun.", { exact: true }),
 		).toBeVisible();
-		await expect(confirmation).not.toContainText(replySender);
+		await expect(confirmation).not.toContainText(replyConfirmation);
 		await expect(confirmation.getByRole("button", { name: "Join Discord" })).toBeVisible();
 		expect(requestBody).not.toContain('name="replyForAccountId"');
 		expect(requestBody).toContain(
@@ -142,7 +142,7 @@ test("feedback preserves a draft on failure, supports attachments, and includes 
 	await page.getByRole("button", { name: "Home", exact: true }).click();
 	await page
 		.getByRole("dialog", { name: "Projects dashboard", exact: true })
-		.getByRole("button", { name: "Recordly account" })
+		.getByRole("button", { name: "Showrun account" })
 		.click();
 	await page
 		.getByRole("dialog", { name: "Account menu", exact: true })
@@ -248,7 +248,7 @@ test("large feedback uploads resume from the last saved chunk without creating a
 	await expect(reply).not.toBeChecked();
 	await send.click();
 	await expect(page.getByRole("dialog", { name: "Support request sent" })).toContainText(
-		`I’ll reach out from ${replySender}.`,
+		replyConfirmation,
 	);
 	expect(chunks).toEqual([CHUNK_BYTES, CHUNK_BYTES, 11]);
 	expect(ids.size).toBe(1);
@@ -325,7 +325,7 @@ test("feedback stores its attachment and saved export logs through the handler",
 	await expect(reply).toBeChecked();
 	await modal.getByRole("button", { name: "Send feedback", exact: true }).click();
 	const confirmation = page.getByRole("dialog", { name: "Support request sent", exact: true });
-	await expect(confirmation).toContainText(`I’ll reach out from ${replySender}.`);
+	await expect(confirmation).toContainText(replyConfirmation);
 	await expect(confirmation).not.toContainText(replyEmail);
 	await expect(confirmation.getByRole("heading")).toBeFocused();
 	await confirmation.screenshot({ path: test.info().outputPath("feedback-sent.png") });

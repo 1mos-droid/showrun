@@ -50,7 +50,7 @@ for (const fails of [false, true]) {
 		);
 		const openRecordingSettings = async () => {
 			const home = await openDashboard(page);
-			await home.getByRole("button", { name: "Recordly account" }).click();
+			await home.getByRole("button", { name: "Showrun account" }).click();
 			await page
 				.getByRole("dialog", { name: "Account menu", exact: true })
 				.getByRole("button", { name: "Settings", exact: true })
@@ -280,7 +280,7 @@ for (const failure of ["result", "error", "non-error"] as const) {
 			failure,
 		);
 		const home = await openDashboard(page);
-		await home.getByRole("button", { name: "Recordly account" }).click();
+		await home.getByRole("button", { name: "Showrun account" }).click();
 		await page
 			.getByRole("dialog", { name: "Account menu", exact: true })
 			.getByRole("button", { name: "Settings", exact: true })
@@ -327,7 +327,7 @@ test("Settings uses compact themes and keyboard tabs, and persists appearance", 
 	test.setTimeout(90_000);
 	await installSettingsBridge(page);
 	const home = await openDashboard(page);
-	await home.getByRole("button", { name: "Recordly account" }).click();
+	await home.getByRole("button", { name: "Showrun account" }).click();
 	await page
 		.getByRole("dialog", { name: "Account menu", exact: true })
 		.getByRole("button", { name: "Settings", exact: true })
@@ -357,7 +357,7 @@ test("Settings uses compact themes and keyboard tabs, and persists appearance", 
 	});
 	await page.reload();
 	await page.getByRole("button", { name: "Home", exact: true }).click();
-	await home.getByRole("button", { name: "Recordly account" }).click();
+	await home.getByRole("button", { name: "Showrun account" }).click();
 	await page
 		.getByRole("dialog", { name: "Account menu", exact: true })
 		.getByRole("button", { name: "Settings", exact: true })
@@ -368,7 +368,7 @@ test("Settings uses compact themes and keyboard tabs, and persists appearance", 
 test("library header account panel edits profile and opens Settings", async ({ page }) => {
 	await installSettingsBridge(page);
 	const home = await openDashboard(page);
-	const trigger = home.getByRole("button", { name: "Recordly account" });
+	const trigger = home.getByRole("button", { name: "Showrun account" });
 	await trigger.click();
 	const menu = page.getByRole("dialog", { name: "Account menu", exact: true });
 	await expect(menu.getByText("Test User", { exact: true })).toBeVisible();
@@ -407,14 +407,14 @@ test("library header account panel edits profile and opens Settings", async ({ p
 productionTest("account logout clears the session", async ({ page }) => {
 	await installSettingsBridge(page);
 	const home = await openDashboard(page);
-	await home.getByRole("button", { name: "Recordly account" }).click();
+	await home.getByRole("button", { name: "Showrun account" }).click();
 	const menu = page.getByRole("dialog", { name: "Account menu", exact: true });
 	const logout = page.waitForRequest((request) => request.url().includes("/auth/v1/logout"));
 	await menu.getByRole("button", { name: "Log out" }).click();
 	await logout;
 	await expect(
 		page
-			.getByRole("dialog", { name: "Welcome to Recordly" })
+			.getByRole("dialog", { name: "Welcome to Showrun" })
 			.getByRole("button", { name: "Email me a code", exact: true }),
 	).toBeVisible();
 	await expect(menu).not.toBeVisible();
@@ -468,9 +468,9 @@ test("editor Settings opens in a popup and preserves the editor", async ({ page 
 	await expect(home.getByRole("textbox", { name: "Search projects" })).toBeVisible();
 });
 
-test("account popup contains feedback and settings, and editor controls follow the theme", async ({
-	page,
-}) => {
+const accountPopupTitle =
+	"account popup contains feedback and settings, and editor controls follow the theme";
+productionTest(accountPopupTitle, async ({ page }) => {
 	await installSettingsBridge(page);
 	await page.goto("/?windowType=editor");
 	const header = page.locator("header.editor-header");
@@ -509,7 +509,7 @@ test("account popup contains feedback and settings, and editor controls follow t
 	await expect(add).toBeFocused();
 	await page.getByRole("button", { name: "Home", exact: true }).click();
 	const home = page.getByRole("dialog", { name: "Projects dashboard", exact: true });
-	await home.getByRole("button", { name: "Recordly account", exact: true }).click();
+	await home.getByRole("button", { name: "Showrun account", exact: true }).click();
 	const menu = page.getByRole("dialog", { name: "Account menu", exact: true });
 	await expect(menu.getByRole("button", { name: "Settings", exact: true })).toBeVisible();
 	await menu.getByRole("button", { name: "Feedback", exact: true }).click();
@@ -706,4 +706,66 @@ test("editor rail labels appear promptly above the inspector on hover and keyboa
 	await page.getByRole("button", { name: "Settings", exact: true }).click();
 	await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
 	await expect(page.getByRole("tooltip")).toBeHidden();
+});
+
+test("MCP access follows the selected client and available capabilities", async ({ page }) => {
+	await installSettingsBridge(page);
+	await installDesktopBridgeOverrides(page, () => {
+		window.electronAPI.agentSettings = async () => ({
+			clients: { cursor: "edit" },
+			captureSupported: false,
+		});
+	});
+	const home = await openDashboard(page);
+	await home.getByRole("button", { name: "Showrun account" }).click();
+	await page
+		.getByRole("dialog", { name: "Account menu" })
+		.getByRole("button", { name: "Settings", exact: true })
+		.click();
+	await home.getByRole("tab", { name: "Agents", exact: true }).click();
+	const agents = home.getByRole("listbox", { name: "Agents" });
+	await agents.getByRole("option", { name: "Claude Desktop" }).click();
+	const access = home.getByRole("button", { name: /Permission preset/ });
+	await access.click();
+	await expect(page.getByRole("option", { name: "Record only" })).toHaveCount(0);
+	await page.getByRole("option", { name: /Full access/ }).click();
+	await home.getByRole("button", { name: "All agents" }).click();
+	await agents.getByRole("option", { name: /Cursor/ }).click();
+	await expect(access).toContainText("View, edit and export");
+	await expect(home.getByRole("button", { name: "Update access" })).toHaveCount(0);
+});
+
+test("Library opens MCP setup and returns to the dashboard", async ({ page }) => {
+	await page.setViewportSize({ width: 800, height: 670 });
+	await installSettingsBridge(page);
+	await installDesktopBridgeOverrides(page, () => {
+		window.electronAPI.agentSettings = async () => ({ clients: {}, captureSupported: false });
+	});
+	const home = await openDashboard(page);
+	await page.emulateMedia({ reducedMotion: "no-preference" });
+	const install = home.getByRole("button", { name: "Connect agents", exact: true });
+	await install.click();
+	const setup = page.getByRole("dialog", { name: "Connect agents", exact: true });
+	const agents = setup.getByRole("listbox", { name: "Agents" });
+	const row = agents.getByRole("option", { name: "Claude Desktop" });
+	await row.hover();
+	const highlight = setup.locator(".sliding-highlight[data-visible]");
+	await expect(highlight).toBeVisible();
+	await expect
+		.poll(async () => {
+			const [target, rect] = await Promise.all([row.boundingBox(), highlight.boundingBox()]);
+			if (!target || !rect) return Infinity;
+			return Math.max(Math.abs(rect.y - target.y), Math.abs(rect.height - target.height));
+		})
+		.toBeLessThan(3);
+	await row.click();
+	const back = setup.getByRole("button", { name: "All agents" });
+	await expect(back).toBeVisible();
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await back.click();
+	await expect(row).toBeVisible();
+	await expect(setup.locator(".motion-enter")).toHaveCSS("animation-name", "none");
+	await page.keyboard.press("Escape");
+	await expect(setup).toBeHidden();
+	await expect(install).toBeFocused();
 });

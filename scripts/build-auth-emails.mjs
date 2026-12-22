@@ -17,4 +17,4 @@ for (const directory of ["services/supabase/templates", "services/email/billing"
 		total++;
 	}
 }
-console.log(`Built ${total} Recordly email templates (HTML and plain text).`);
+console.log(`Built ${total} Showrun email templates (HTML and plain text).`);

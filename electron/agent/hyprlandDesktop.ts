@@ -18,11 +18,24 @@ const COMMAND_TIMEOUT_MS = 5000;
 /** Long screenshot edge in pixels; larger images cost agents tokens without adding detail. */
 export const MAX_SCREENSHOT_EDGE = 1568;
 const GLIDE_FRAME_MS = 16;
+/** wtype's delay between keystrokes when typing text. */
+const TYPE_KEY_DELAY_MS = 12;
+
+/**
+ * Time allowed for typing text. wtype waits between keystrokes, so a fixed
+ * timeout would kill it partway through any text longer than a few hundred
+ * characters and leave half the text typed.
+ */
+export function typeTextTimeoutMs(text: string): number {
+	return COMMAND_TIMEOUT_MS + [...text].length * TYPE_KEY_DELAY_MS * 3;
+}
 
 export type MouseButton = "left" | "right" | "middle";
 
 export type Monitor = {
 	name: string;
+	/** Hyprland's monitor ID, which j/clients uses to say where a window is. */
+	id?: number;
 	focused: boolean;
 	/** Global logical position and size, as Hyprland lays out the desktop. */
 	x: number;
@@ -34,6 +47,7 @@ export type Monitor = {
 };
 
 type HyprlandMonitor = {
+	id?: unknown;
 	name?: unknown;
 	focused?: unknown;
 	x?: unknown;
@@ -67,6 +81,7 @@ export function parseHyprlandMonitors(response: string): Monitor[] {
 			(rotated ? (width as number) : (height as number)) / (scale as number);
 		monitors.push({
 			name,
+			...(finite(raw.id) ? { id: raw.id } : {}),
 			focused: raw.focused === true,
 			x: x as number,
 			y: y as number,
@@ -76,6 +91,57 @@ export function parseHyprlandMonitors(response: string): Monitor[] {
 		});
 	}
 	return monitors;
+}
+
+export type DesktopWindow = {
+	/** Hyprland's window address, such as 0x55d1c0e4a2b0. */
+	address: string;
+	appClass: string;
+	title: string;
+	monitor: string;
+	workspace: string;
+	focused: boolean;
+};
+
+type HyprlandClient = {
+	address?: unknown;
+	class?: unknown;
+	title?: unknown;
+	mapped?: unknown;
+	hidden?: unknown;
+	monitor?: unknown;
+	workspace?: { name?: unknown };
+	focusHistoryID?: unknown;
+};
+
+/** Visible windows from Hyprland's j/clients, with each one's monitor name. */
+export function parseHyprlandClients(response: string, monitors: Monitor[]): DesktopWindow[] {
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(response);
+	} catch {
+		return [];
+	}
+	if (!Array.isArray(parsed)) return [];
+	const windows: DesktopWindow[] = [];
+	for (const raw of parsed as HyprlandClient[]) {
+		if (typeof raw.address !== "string" || !/^0x[0-9a-f]+$/i.test(raw.address)) continue;
+		if (raw.mapped === false || raw.hidden === true) continue;
+		// Hyprland reports a client's monitor by ID.
+		const monitor =
+			typeof raw.monitor === "number"
+				? (monitors.find((candidate) => candidate.id === raw.monitor)?.name ?? "")
+				: "";
+		windows.push({
+			address: raw.address,
+			appClass: typeof raw.class === "string" ? raw.class : "",
+			title: typeof raw.title === "string" ? raw.title : "",
+			monitor,
+			workspace: typeof raw.workspace?.name === "string" ? raw.workspace.name : "",
+			focused: raw.focusHistoryID === 0,
+		});
+	}
+	return windows;
 }
 
 /** Converts a point in a monitor's screenshot to global logical coordinates. */
@@ -193,16 +259,24 @@ export function ydotoolButton(button: MouseButton, phase: "click" | "down" | "up
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function tool(command: string, args: string[], input?: { encoding: "buffer" }) {
+async function tool(
+	command: string,
+	args: string[],
+	options?: { encoding?: "buffer"; timeoutMs?: number },
+) {
+	const { timeoutMs = COMMAND_TIMEOUT_MS, ...execOptions } = options ?? {};
 	try {
 		return await run(command, args, {
-			timeout: COMMAND_TIMEOUT_MS,
+			timeout: timeoutMs,
 			maxBuffer: 64 * 1024 * 1024,
-			...(input ?? {}),
+			...execOptions,
 		});
 	} catch (error) {
 		const code = (error as NodeJS.ErrnoException).code;
 		if (code === "ENOENT") throw new Error(`${command} is not installed`);
+		if ((error as { killed?: boolean }).killed) {
+			throw new Error(`${command} did not finish within ${Math.round(timeoutMs / 1000)} s`);
+		}
 		const stderr = String((error as { stderr?: unknown }).stderr ?? "").trim();
 		throw new Error(`${command} failed${stderr ? `: ${stderr}` : ""}`);
 	}
@@ -257,6 +331,11 @@ export class HyprlandDesktop {
 			);
 		}
 		return found;
+	}
+
+	async windows(): Promise<DesktopWindow[]> {
+		const [clients, monitors] = await Promise.all([this.request("j/clients"), this.monitors()]);
+		return parseHyprlandClients(clients, monitors);
 	}
 
 	async cursor(): Promise<ScreenPoint> {
@@ -327,7 +406,9 @@ export class HyprlandDesktop {
 	}
 
 	async typeText(text: string) {
-		await tool("wtype", ["-d", "12", "--", text]);
+		await tool("wtype", ["-d", String(TYPE_KEY_DELAY_MS), "--", text], {
+			timeoutMs: typeTextTimeoutMs(text),
+		});
 	}
 
 	async pressKeys(chord: string) {

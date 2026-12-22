@@ -58,12 +58,32 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 describe("ModernVideoExporter native static-layout eligibility", () => {
+	it("discards completed native output when cancellation wins the handoff", async () => {
+		const exporter = createExporter({ nativeMetalExport: true });
+		const { session, operations } = exporterInternals(exporter);
+		const discard = vi.fn().mockResolvedValue({ success: true });
+		Object.assign(window.electronAPI, {
+			metalExportEnabled: true,
+			discardExportedTemp: discard,
+		});
+		vi.mocked(window.electronAPI.nativeStaticLayoutExport).mockImplementationOnce(async () => {
+			session.cancelled = true;
+			return { success: true, tempPath: "/tmp/finished.mp4" };
+		});
+		await expect(
+			operations.tryExportNativeStaticLayout(videoInfo, { audioMode: "none" }, 60, 1800),
+		).resolves.toMatchObject({ success: false, error: "Export cancelled" });
+		expect(discard).toHaveBeenCalledExactlyOnceWith("/tmp/finished.mp4");
+	});
+
 	it.each([
 		"details",
 		"no-error",
 		"missing-path",
 	] as const)("retains a safe unavailable native-attempt reason for %s", async (mode) => {
-		const exporter = createExporter();
+		const onDiagnostic = vi.fn();
+		const exporter = createExporter({ nativeMetalExport: true, onDiagnostic });
+		Object.assign(window.electronAPI, { metalExportEnabled: true });
 		const { session, operations } = exporterInternals(exporter);
 		const initialEncoder = {
 			encodeBackend: session.metrics.encodeBackend,
@@ -102,7 +122,12 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 				expect(reason).toContain("[local path]");
 				expect(reason).toContain("[redacted]");
 			} else expect(reason).toBe("native-static-export-unavailable");
+			expect(onDiagnostic).toHaveBeenCalledWith(
+				"metal-export-fallback",
+				expect.objectContaining({ reason }),
+			);
 			const recorded = JSON.stringify({
+				events: onDiagnostic.mock.calls,
 				diagnostics,
 				reasons: session.native.nativeStaticLayoutSkipReasons,
 			});
@@ -281,8 +306,8 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 		expect(skipReasons({ cursorZoomScaling: 1 })).toContain(
 			"native-cursor-zoom-scaling-mismatch",
 		);
+		expect(skipReasons({})).toContain("native-cursor-zoom-scaling-mismatch");
 		for (const override of [
-			{},
 			{ cursorZoomScaling: 0 },
 			{ cursorZoomScaling: 0.5, showCursor: false },
 			{ cursorZoomScaling: 0.5, zoomRegions: [] },
@@ -650,6 +675,25 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 			),
 		).toBeNull();
 	});
+	it("skips Metal preparation for unsupported crops and timeline edits", async () => {
+		const { session, operations } = exporterInternals(
+			createExporter({ cropRegion: { x: 0.2, y: 0, width: 0.8, height: 1 } }),
+		);
+		Object.assign(window.electronAPI, { metalExportEnabled: true });
+		session.config.nativeMetalExport = true;
+		vi.spyOn(operations, "shouldUseNativeStaticLayoutTimelineMap").mockReturnValue(true);
+		const prepare = vi.spyOn(operations, "getNativeStaticLayoutAudioOptions");
+		await expect(
+			operations.tryExportNativeStaticLayout(videoInfo, { audioMode: "none" }, 60, 1800),
+		).resolves.toBeNull();
+		expect(session.native.nativeStaticLayoutSkipReasons).toEqual(
+			expect.arrayContaining([
+				"unsupported-metal-source-crop",
+				"native-timeline-requires-windows-gpu",
+			]),
+		);
+		expect(prepare).not.toHaveBeenCalled();
+	});
 	it("allows non-default crop when native source crop coordinates are valid", () => {
 		const exporter = createExporter({
 			cropRegion: { x: 0.1, y: 0.1, width: 0.8, height: 0.8 },
@@ -682,7 +726,7 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 				files: string[];
 			}>;
 		};
-		electronAPI.getAssetBasePath = vi.fn(async () => "file:///C:/Recordly/resources/");
+		electronAPI.getAssetBasePath = vi.fn(async () => "file:///C:/Showrun/resources/");
 		electronAPI.listAssetDirectory = vi.fn(async () => ({
 			success: true as const,
 			files: ["tahoe-light.jpg"],
@@ -691,12 +735,12 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 			exporterInternals(exporter).operations.resolveNativeStaticLayoutBackground(),
 		).resolves.toEqual({
 			backgroundColor: "#101010",
-			backgroundImagePath: "C:/Recordly/resources/wallpapers/tahoe-light.jpg",
+			backgroundImagePath: "C:/Showrun/resources/wallpapers/tahoe-light.jpg",
 		});
 	});
 	it("reports video backgrounds while speed can use native timeline maps", () => {
 		const exporter = createExporter({
-			wallpaper: "file:///C:/Recordly/background.webm",
+			wallpaper: "file:///C:/Showrun/background.webm",
 			speedRegions: [{ id: "speed-1", startMs: 1000, endMs: 4000, speed: 1.5 }],
 		});
 		expect(
@@ -713,7 +757,7 @@ describe("ModernVideoExporter native static-layout eligibility", () => {
 	it("collects every native static-layout blocker for beta diagnostics", () => {
 		const exporter = createExporter({
 			width: 1921,
-			wallpaper: "file:///C:/Recordly/background.webm",
+			wallpaper: "file:///C:/Showrun/background.webm",
 			speedRegions: [{ id: "speed-1", startMs: 1000, endMs: 4000, speed: 1.5 }],
 			annotationRegions: [{ id: "annotation-1", startMs: 0, endMs: 1000 }],
 			autoCaptions: [{ id: "caption-1", text: "hello", startMs: 0, endMs: 1000 }],

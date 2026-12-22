@@ -1,0 +1,27 @@
+{
+	"fill": {
+		"solid": "srgb:0.94118,0.33333,0.35294,1.00000"
+	},
+	"groups": [
+		{
+			"layers": [
+				{
+					"image-name": "ShowrunMark.svg",
+					"name": "Showrun mark"
+				}
+			],
+			"shadow": {
+				"kind": "neutral",
+				"opacity": 0.22
+			},
+			"specular": true,
+			"translucency": {
+				"enabled": true,
+				"value": 0.12
+			}
+		}
+	],
+	"supported-platforms": {
+		"squares": ["macOS"]
+	}
+}

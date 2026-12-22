@@ -22,8 +22,13 @@ const archNames = ["ia32", "x64", "armv7l", "arm64", "universal"];
 const assetDirectories = [
 	"src/assets/cursors/community",
 	"src/assets/cursors/pixel-glove",
+	"src/assets/fonts/bricolage-grotesque",
 	"src/assets/fonts/dm-sans",
+	"src/assets/fonts/geist",
+	"src/assets/fonts/geist-mono",
 	"src/assets/fonts/inter",
+	"src/assets/fonts/open-runde",
+	"src/assets/mcp",
 	"src/assets/fonts/tiktok-sans",
 	"src/assets/liquid-glass",
 ];
@@ -37,8 +42,13 @@ const requiredLegalFiles = [
 	"src/assets/cursors/pixel-glove/COPYING",
 	"src/assets/cursors/pixel-glove/LICENSE.GPL",
 	"src/assets/cursors/pixel-glove/AUTHORS",
+	"src/assets/fonts/bricolage-grotesque/OFL.txt",
 	"src/assets/fonts/dm-sans/OFL.txt",
+	"src/assets/fonts/geist/OFL.txt",
+	"src/assets/fonts/geist-mono/OFL.txt",
 	"src/assets/fonts/inter/OFL.txt",
+	"src/assets/fonts/open-runde/LICENSE.txt",
+	"src/assets/mcp/NOTICES.txt",
 	"src/assets/fonts/tiktok-sans/OFL.txt",
 	"src/assets/liquid-glass/LICENSE",
 	"build/legal/sherpa-onnx/LICENSE",
@@ -119,13 +129,21 @@ async function importedPackages(projectDir, metadata) {
 
 async function packageNotices(projectDir, outputDir, metadata) {
 	const queue = [];
-	for (const name of await importedPackages(projectDir, metadata)) {
-		const directory = await findPackage(name, projectDir);
-		if (!directory)
-			throw new Error(
-				`Cannot prepare distribution notices: package ${name} is not installed.`,
-			);
-		queue.push(directory);
+	// The bundled stdio service has its own lockfile and dependency tree.
+	const mcpDir = path.join(projectDir, "services/recordly-mcp");
+	const mcp = JSON.parse(await readFile(path.join(mcpDir, "package.json"), "utf8"));
+	for (const [base, names] of [
+		[projectDir, await importedPackages(projectDir, metadata)],
+		[mcpDir, Object.keys(mcp.dependencies)],
+	]) {
+		for (const name of names) {
+			const directory = await findPackage(name, base);
+			if (!directory)
+				throw new Error(
+					`Cannot prepare distribution notices: package ${name} is not installed.`,
+				);
+			queue.push(directory);
+		}
 	}
 	const visited = new Set();
 	const records = [];
@@ -206,7 +224,7 @@ export async function prepareDistributionNotices({
 	releaseProfile = process.env.RECORDLY_RELEASE_PROFILE || "agpl",
 }) {
 	if (releaseProfile !== "agpl" && releaseProfile !== "official")
-		throw new Error(`Unknown Recordly release profile: ${releaseProfile}`);
+		throw new Error(`Unknown Showrun release profile: ${releaseProfile}`);
 	const licenseSource = path.join(
 		projectDir,
 		releaseProfile === "official" ? "build/recordly-official-license.txt" : "LICENSE.md",
@@ -257,8 +275,12 @@ export async function prepareDistributionNotices({
 			copy(file, path.join(outputDir, "native", path.relative(nativeNotices, file))),
 		);
 	const metadata = JSON.parse(await readFile(path.join(projectDir, "package.json"), "utf8"));
-	const { RECORDLY_DESKTOP_PUBLIC_KEY: pem, RECORDLY_DESKTOP_FEATURE_AT: timestamp } =
-		process.env;
+	// Keep legacy local builds working without mixing keys and dates from different configurations.
+	const { RECORDLY_DESKTOP_PUBLIC_KEY, RECORDLY_DESKTOP_FEATURE_AT } = process.env;
+	const [pem, timestamp] =
+		RECORDLY_DESKTOP_PUBLIC_KEY || RECORDLY_DESKTOP_FEATURE_AT
+			? [RECORDLY_DESKTOP_PUBLIC_KEY, RECORDLY_DESKTOP_FEATURE_AT]
+			: [process.env.RECORDLY_LICENSE_PUBLIC_KEY, process.env.RECORDLY_LICENSE_FEATURE_EPOCH];
 	if (releaseProfile === "official" && (pem || timestamp)) {
 		const featureAt = Number(timestamp);
 		if (
@@ -327,8 +349,8 @@ export async function prepareDistributionNotices({
 	}
 	const sourceNotice =
 		releaseProfile === "official"
-			? `Recordly ${metadata.version} official binary\nSource repository: https://github.com/webadderallorg/Recordly\nRecorded checkout revision: ${revision}\nSee THIRD_PARTY_NOTICES.md and the component notices and source materials in this directory. Third-party components remain available under their respective licenses.\n`
-			: `Recordly ${metadata.version}\nSource repository: https://github.com/webadderallorg/Recordly\nRecorded checkout revision: ${revision}\nCheckout includes uncommitted changes: ${dirty}\n\nThe recorded revision identifies the checkout base; when changes are present it is not the complete source for this binary. Distributors must provide the corresponding source for the actual build alongside the release. Previous release source: https://github.com/webadderallorg/Recordly/releases\n\nCursor source and its original licenses/provenance are included under assets/cursors. Third-party licenses remain applicable to their respective components, independently of any Recordly commercial terms. Caption model weights are downloaded separately; see THIRD_PARTY_NOTICES.md for model attribution and license links.\n`;
+			? `Showrun ${metadata.version} official binary\nSource repository: https://github.com/1mos-droid/showrun\nRecorded checkout revision: ${revision}\nSee THIRD_PARTY_NOTICES.md and the component notices and source materials in this directory. Third-party components remain available under their respective licenses.\n`
+			: `Showrun ${metadata.version}\nSource repository: https://github.com/1mos-droid/showrun\nRecorded checkout revision: ${revision}\nCheckout includes uncommitted changes: ${dirty}\n\nThe recorded revision identifies the checkout base; when changes are present it is not the complete source for this binary. Distributors must provide the corresponding source for the actual build alongside the release. Previous release source: https://github.com/1mos-droid/showrun/releases\n\nCursor source and its original licenses/provenance are included under assets/cursors. Third-party licenses remain applicable to their respective components, independently of any Showrun commercial terms. Caption model weights are downloaded separately; see THIRD_PARTY_NOTICES.md for model attribution and license links.\n`;
 
 	await writeFile(path.join(outputDir, "SOURCE_CODE.txt"), sourceNotice);
 	const manifest = {

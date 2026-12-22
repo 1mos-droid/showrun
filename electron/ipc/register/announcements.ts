@@ -1,7 +1,7 @@
 import { ipcMain } from "electron";
 
 const DEFAULT_ANNOUNCEMENT_FEED_URL =
-	"https://raw.githubusercontent.com/webadderallorg/Recordly/main/announcements.json";
+	"https://raw.githubusercontent.com/1mos-droid/showrun/main/announcements.json";
 const ANNOUNCEMENT_FETCH_TIMEOUT_MS = 5_000;
 const ANNOUNCEMENT_CACHE_TTL_MS = 6 * 60 * 60 * 1_000;
 const MAX_ANNOUNCEMENT_FEED_BYTES = 1_000_000;
@@ -12,7 +12,9 @@ let hasCachedResult = false;
 let pendingFetch: Promise<unknown> | null = null;
 
 function getAnnouncementFeedUrl(): string | null {
-	const configuredUrl = process.env.RECORDLY_ANNOUNCEMENTS_URL?.trim();
+	const configuredUrl = (
+		process.env.SHOWRUN_ANNOUNCEMENTS_URL ?? process.env.RECORDLY_ANNOUNCEMENTS_URL
+	)?.trim();
 	if (configuredUrl?.toLowerCase() === "off") {
 		return null;
 	}
@@ -38,6 +40,14 @@ async function requestAnnouncementFeed(feedUrl: string): Promise<unknown> {
 			headers: { Accept: "application/json" },
 			redirect: "follow",
 		});
+		if (response.status === 404) {
+			// No feed is published (the repository is private or has none yet).
+			// That is a normal state, not an error, so remember it until the next check.
+			cachedFeed = null;
+			cachedAt = Date.now();
+			hasCachedResult = true;
+			return cachedFeed;
+		}
 		if (!response.ok) {
 			throw new Error(`Announcement feed returned HTTP ${response.status}`);
 		}

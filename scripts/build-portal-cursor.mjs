@@ -65,7 +65,7 @@ if (diagnostic) {
 	}
 	await rm(target, { force: true });
 	console.warn(
-		`[build-portal-cursor] ${diagnostic}\n[build-portal-cursor] Skipping portal-cursor build; Recordly will fall back to browser capture.`,
+		`[build-portal-cursor] ${diagnostic}\n[build-portal-cursor] Skipping portal-cursor build; Showrun will fall back to browser capture.`,
 	);
 	process.exit(0);
 }

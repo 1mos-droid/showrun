@@ -196,7 +196,7 @@ it("generates a small thumbnail for an absolute desktop snapshot", async () => {
 		location: { protocol: "http:" },
 		electronAPI: { getAssetBasePath, generateWallpaperThumbnail },
 	});
-	const file = `/Users/example/Recordly/desktop-wallpapers/${"d".repeat(64)}.png`;
+	const file = `/Users/example/Showrun/desktop-wallpapers/${"d".repeat(64)}.png`;
 	try {
 		await expect(getWallpaperThumbnailUrl(file)).resolves.toBe("data:image/jpeg;base64,/9j/");
 		expect(generateWallpaperThumbnail).toHaveBeenCalledWith(file);

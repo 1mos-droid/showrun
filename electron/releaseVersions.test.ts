@@ -5,7 +5,7 @@ import {
 	findReleaseUpdateFeed,
 } from "./releaseVersions";
 
-const release = (tag = "v1.4.0", name = "Recordly-arm64.dmg") => ({
+const release = (tag = "v1.4.0", name = "Showrun-arm64.dmg") => ({
 	tag_name: tag,
 	draft: false,
 	prerelease: tag.includes("-"),
@@ -13,7 +13,7 @@ const release = (tag = "v1.4.0", name = "Recordly-arm64.dmg") => ({
 	assets: [
 		{
 			name,
-			browser_download_url: `https://github.com/webadderallorg/Recordly/releases/download/${tag}/${name}`,
+			browser_download_url: `https://github.com/1mos-droid/showrun/releases/download/${tag}/${name}`,
 		},
 	],
 });
@@ -34,7 +34,7 @@ it("offers the official 2.0 release on the same feed as AGPL stable releases", a
 	);
 	for (const channel of ["latest", "beta"] as const) {
 		await expect(findReleaseUpdateFeed("darwin", "arm64", channel, fetcher)).resolves.toEqual({
-			url: "https://github.com/webadderallorg/Recordly/releases/download/v2.0.0/",
+			url: "https://github.com/1mos-droid/showrun/releases/download/v2.0.0/",
 			channel: "latest",
 		});
 	}
@@ -49,7 +49,7 @@ it("finds a higher compatible version on the next release page", async () => {
 		.mockResolvedValueOnce(Response.json(firstPage))
 		.mockResolvedValueOnce(Response.json(secondPage));
 	await expect(findReleaseUpdateFeed("darwin", "arm64", "latest", fetcher)).resolves.toEqual({
-		url: "https://github.com/webadderallorg/Recordly/releases/download/v2.0.2/",
+		url: "https://github.com/1mos-droid/showrun/releases/download/v2.0.2/",
 		channel: "latest",
 	});
 	expect(fetcher).toHaveBeenCalledTimes(2);
@@ -62,7 +62,7 @@ it.each([
 	const entries = ["v2.0.0-beta.2", newer].map((tag) => releaseWithMetadata(tag, "beta-mac.yml"));
 	const fetcher = vi.fn(async () => Response.json(entries));
 	await expect(findReleaseUpdateFeed("darwin", "arm64", "beta", fetcher)).resolves.toEqual({
-		url: `https://github.com/webadderallorg/Recordly/releases/download/${newer}/`,
+		url: `https://github.com/1mos-droid/showrun/releases/download/${newer}/`,
 		channel: "beta",
 	});
 });
@@ -72,7 +72,7 @@ it("lists published compatible installers, including older and prerelease versio
 			release(),
 			release("v1.3.3"),
 			release("v1.4.0-beta.1"),
-			release("v1.3.2", "Recordly-x64.dmg"),
+			release("v1.3.2", "Showrun-x64.dmg"),
 			{ ...release("v9.0.0"), draft: true },
 		],
 		"darwin",
@@ -90,7 +90,7 @@ it("rejects injected URLs, invalid tags and unsupported architectures", () => {
 		...release(),
 		assets: [
 			{
-				name: "Recordly-arm64.dmg",
+				name: "Showrun-arm64.dmg",
 				browser_download_url: "https://example.com/installer.dmg",
 			},
 		],
@@ -103,11 +103,10 @@ it("rejects injected URLs, invalid tags and unsupported architectures", () => {
 });
 it("chooses matching Windows and Linux packages", () => {
 	expect(
-		collectReleaseVersions([release("v1.4.0", "Recordly-windows-x64.exe")], "win32", "x64")
-			.size,
+		collectReleaseVersions([release("v1.4.0", "Showrun-windows-x64.exe")], "win32", "x64").size,
 	).toBe(1);
 	expect(
-		collectReleaseVersions([release("v1.4.0", "Recordly-linux-x64.AppImage")], "linux", "x64")
+		collectReleaseVersions([release("v1.4.0", "Showrun-linux-x64.AppImage")], "linux", "x64")
 			.size,
 	).toBe(1);
 });
@@ -121,7 +120,7 @@ it("caches release metadata and only resolves tags the main process has listed",
 	await catalog.list();
 	expect(fetcher).toHaveBeenCalledOnce();
 	expect(catalog.installer("v1.4.0")).toBe(
-		"https://github.com/webadderallorg/Recordly/releases/download/v1.4.0/Recordly-arm64.dmg",
+		"https://github.com/1mos-droid/showrun/releases/download/v1.4.0/Showrun-arm64.dmg",
 	);
 	expect(catalog.installer("https://example.com")).toBeNull();
 	expect(catalog.installer("v9.0.0")).toBeNull();

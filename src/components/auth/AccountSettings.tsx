@@ -341,14 +341,14 @@ export function AccountSettings({
 					<p>
 						{t(
 							"settings.account.signOutDescription",
-							"Sign out of Recordly on all devices. Local projects stay on this computer.",
+							"Sign out of Showrun on all devices. Local projects stay on this computer.",
 						)}
 					</p>
 					<Button
 						variant="destructive-soft"
 						size="sm"
 						disabled={Boolean(busy)}
-						onClick={() => void run("signout", signOutRecordly)}
+						onClick={() => void run("signout", () => signOutRecordly("global"))}
 					>
 						{busy === "signout"
 							? t("editor.cloud.signingOut", "Signing out…")

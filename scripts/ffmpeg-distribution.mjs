@@ -70,6 +70,7 @@ export function verifyFfmpegDistribution(
 		arch = process.arch,
 		metadataPath = binaryPath,
 		sourcesPath = `${metadataPath}.sources`,
+		macProbePath = `${binaryPath}.ffprobe`,
 	} = {},
 ) {
 	const bytes = readFileSync(binaryPath);
@@ -99,8 +100,14 @@ export function verifyFfmpegDistribution(
 			)
 		) {
 			throw new Error(
-				"macOS FFmpeg was not built from Recordly's pinned redistributable sources.",
+				"macOS FFmpeg was not built from Showrun's pinned redistributable sources.",
 			);
+		}
+		if (
+			!manifest.ffprobeContentSha256 ||
+			manifest.ffprobeContentSha256 !== machoContentHash(readFileSync(macProbePath))
+		) {
+			throw new Error("macOS FFprobe does not match the pinned FFmpeg build.");
 		}
 		for (const source of MAC_SOURCE_ARCHIVES) {
 			if (sha256(readFileSync(path.join(sourcesPath, source.name))) !== source.sha256) {
@@ -298,7 +305,10 @@ export async function ensureRedistributableFfmpeg({
 	}
 	let provenance;
 	if (platform === "darwin") {
-		provenance = await buildMacFfmpeg({ root, arch, destination: binaryPath });
+		provenance = {
+			...(await buildMacFfmpeg({ root, arch, destination: binaryPath })),
+			ffprobeContentSha256: machoContentHash(readFileSync(`${binaryPath}.ffprobe`)),
+		};
 	} else {
 		const expected = APPROVED_FFMPEG_BINARIES[`${platform}-${arch}`];
 		if (!expected)
@@ -322,7 +332,7 @@ export async function ensureRedistributableFfmpeg({
 		).toString("utf8");
 		await writeFile(
 			`${binaryPath}.README`,
-			`Recordly bundles this separate FFmpeg executable under GPL-3.0-or-later.\nArtifact: ${url}\nSHA-256: ${expected}\nBuild/source information supplied by the artifact provider follows.\n\n${upstreamReadme}`,
+			`Showrun bundles this separate FFmpeg executable under GPL-3.0-or-later.\nArtifact: ${url}\nSHA-256: ${expected}\nBuild/source information supplied by the artifact provider follows.\n\n${upstreamReadme}`,
 		);
 		provenance = {
 			buildId: "ffmpeg-static-b6.1.1",

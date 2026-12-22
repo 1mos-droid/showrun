@@ -1,5 +1,5 @@
 .plus-badge {
-	--plus-blue: var(--accent, #006fee);
+	--plus-blue: var(--accent, #d6286a);
 	position: relative;
 	display: inline-flex;
 	align-items: center;
@@ -18,7 +18,7 @@
 		inset 0 0.055em 0.1em #ffffff80,
 		inset 0 -0.04em 0.09em #003b9c33,
 		inset 0 0 0 1px #ffffff26,
-		0 0.08em 0.2em #006fee14;
+		0 0.08em 0.2em #d6286a14;
 	color: #fff;
 	font-family: var(--app-font-sans, "DM Sans", sans-serif);
 	font-size: 10px;

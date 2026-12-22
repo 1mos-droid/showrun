@@ -2,10 +2,10 @@ import { useState } from "react";
 import { FeedbackDialog } from "@/components/feedback/FeedbackDialog";
 import { Button } from "@/components/ui/button";
 import { ChatWarning, Cloud, GearSix, House, Plus } from "@/components/ui/icons";
+import { RecordlyMark } from "@/components/ui/RecordlyMark";
 import { SlidingHighlight } from "@/components/ui/sliding-highlight";
 import { useI18n as useUiLocale } from "@/contexts/I18nContext";
 import { FolderRow } from "./FolderRow";
-import { RecordNewButton } from "./RecordNewButton";
 import { SidebarCards } from "./SidebarCards";
 
 import type { DashboardProps } from "./types";
@@ -14,8 +14,6 @@ import type { DashboardModel } from "./useDashboardModel";
 import { FOLDER_COLORS } from "./useProjectFolders";
 
 export function DashboardSidebar({
-	busy,
-	run,
 	folders,
 	save,
 	addToFolder,
@@ -28,8 +26,6 @@ export function DashboardSidebar({
 	onSignIn,
 }: Pick<
 	DashboardProps & DashboardModel,
-	| "busy"
-	| "run"
 	| "folders"
 	| "save"
 	| "addToFolder"
@@ -50,7 +46,10 @@ export function DashboardSidebar({
 				aria-label={uiText("ui.libraryNavigation")}
 				className="flex min-h-0 w-48 shrink-0 flex-col bg-transparent px-4 pb-5 pt-3 lg:w-56"
 			>
-				<RecordNewButton busy={busy} run={run} className="mb-5 w-full" />
+				<div className="showrun-brand mb-5 flex items-center gap-2 pl-3" aria-hidden="true">
+					<RecordlyMark className="size-[18px] text-accent" />
+					<span className="showrun-display text-[17px] font-semibold">Showrun</span>
+				</div>
 				<nav className="sliding-highlight-group sliding-highlight-neutral flex flex-col gap-1">
 					<SlidingHighlight selection previewSelection />
 					<Button
@@ -77,9 +76,7 @@ export function DashboardSidebar({
 				</nav>
 				<div className="sliding-highlight-group mb-2 mt-9 flex items-center justify-between pl-3">
 					<SlidingHighlight />
-					<h2 className="text-[13px] font-semibold tracking-tight text-foreground/80">
-						{uiText("ui.folders")}
-					</h2>
+					<h2 className="showrun-label">{uiText("ui.folders")}</h2>
 					<Button
 						variant="ghost"
 						size="icon"
@@ -149,11 +146,11 @@ export function DashboardSidebar({
 						))}
 					</div>
 				</div>
-				<div className="sliding-highlight-group flex min-h-0 flex-col gap-1 pt-6">
+				<div className="min-h-0 overflow-y-auto">
+					<SidebarCards onSignIn={onSignIn} />
+				</div>
+				<div className="sliding-highlight-group flex shrink-0 flex-col gap-1">
 					<SlidingHighlight />
-					<div className="min-h-0 overflow-y-auto">
-						<SidebarCards onSignIn={onSignIn} />
-					</div>
 					<Button
 						variant="ghost"
 						className={navClass(false)}

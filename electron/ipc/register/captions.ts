@@ -41,7 +41,7 @@ type OpenVideoFilePickerOptions = {
 	preserveProjectPath?: boolean;
 };
 
-export function registerCaptionHandlers() {
+export function registerCaptionHandlers(onEditorOpen?: (sender: Electron.WebContents) => void) {
 	registerWallpaperVideoHandler();
 	let generatingCaptions = false;
 	let deletingModel = false;
@@ -135,17 +135,19 @@ export function registerCaptionHandlers() {
 		}
 	});
 
-	ipcMain.handle("open-video-file-picker", async (_, options?: OpenVideoFilePickerOptions) => {
+	ipcMain.handle("open-video-file-picker", async (e, options?: OpenVideoFilePickerOptions) => {
 		try {
 			const includeProjects = Boolean(options?.includeProjects);
+			// The HUD may finish loading while the native picker is still open.
+			if (includeProjects) onEditorOpen?.(e.sender);
 			const result = await dialog.showOpenDialog({
-				title: includeProjects ? "Import Media or Recordly Project" : "Select Video File",
+				title: includeProjects ? "Import Media or Showrun Project" : "Select Video File",
 				defaultPath: await getDirectoryForDialog(await getRecordingsDirPath()),
 				filters: [
 					...(includeProjects
 						? [
 								{
-									name: "Media or Recordly Projects",
+									name: "Media or Showrun Projects",
 									extensions: [
 										...VIDEO_FILE_EXTENSIONS,
 										...PROJECT_FILE_EXTENSIONS,
@@ -157,7 +159,7 @@ export function registerCaptionHandlers() {
 					...(includeProjects
 						? [
 								{
-									name: "Recordly Projects",
+									name: "Showrun Projects",
 									extensions: PROJECT_FILE_EXTENSIONS,
 								},
 							]

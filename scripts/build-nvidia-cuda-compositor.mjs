@@ -192,7 +192,7 @@ using RecordlyDisplayFramePolicy = bool (*)(int, void*);
 	}
 
 	let source = readFileSync(sourcePath, "utf8");
-	if (!source.includes("Recordly mapped frame callback")) {
+	if (!source.includes("Showrun mapped frame callback")) {
 		source = replaceOrThrow(
 			sourcePath,
 			source,
@@ -210,7 +210,7 @@ using RecordlyDisplayFramePolicy = bool (*)(int, void*);
         return 1;
     }
 
-    // Recordly mapped frame callback keeps the CUDA helper from making an
+    // Showrun mapped frame callback keeps the CUDA helper from making an
     // extra device-to-device copy when the caller can consume mapped NV12.
     if (m_recordlyMappedFrameHandler)
     {

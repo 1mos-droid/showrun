@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	createElectronDevLifecycle,
 	type ElectronDevQueue,
+	stopProcessTree,
 } from "../scripts/electronDevProcessLifecycle";
 
 function fixture() {
@@ -184,6 +185,32 @@ describe("Electron development process ownership", () => {
 					await exited;
 				}),
 			);
+		}
+	});
+});
+
+const alive = (pid: number) => {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch {
+		return false;
+	}
+};
+
+describe.skipIf(process.platform === "win32")("stopProcessTree", () => {
+	it("stops the process but not its siblings", async () => {
+		// The sibling stands in for Vite's esbuild service, another child of this process.
+		const sibling = spawn("sleep", ["30"]);
+		const electron = spawn("sleep", ["30"]);
+		try {
+			const exited = once(electron, "exit");
+			stopProcessTree(electron.pid as number);
+			expect(await exited).toEqual([null, "SIGTERM"]);
+			expect(alive(sibling.pid as number)).toBe(true);
+		} finally {
+			sibling.kill("SIGKILL");
+			electron.kill("SIGKILL");
 		}
 	});
 });

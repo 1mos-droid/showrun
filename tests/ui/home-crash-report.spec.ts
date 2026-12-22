@@ -65,7 +65,7 @@ test("the existing Report Error button sends Home crash evidence without requiri
 	const home = page.getByRole("dialog", { name: "Projects dashboard" });
 	await expect(home).toBeVisible({ timeout: 30_000 });
 	await page.evaluate(() => window.dispatchEvent(new Event("recordly-test-crash-home")));
-	await expect(page.getByRole("heading", { name: "Recordly ran into a problem" })).toBeVisible({
+	await expect(page.getByRole("heading", { name: "Showrun ran into a problem" })).toBeVisible({
 		timeout: 15_000,
 	});
 	expect(await page.locator("html").getAttribute("data-device-reads")).toBeNull();
@@ -99,23 +99,21 @@ test("the existing Report Error button sends Home crash evidence without requiri
 		widthCssPx: expect.any(Number),
 		devicePixelRatio: expect.any(Number),
 	});
-	const editorOpen = diagnostics.operationHistory.find(
+	const homeOpen = diagnostics.operationHistory.find(
 		(event: { name: string; phase: string }) =>
-			event.name === "editor.open" && event.phase === "start",
+			event.name === "home.open" && event.phase === "start",
 	);
-	expect(editorOpen?.operationId).toBeTruthy();
+	expect(homeOpen?.operationId).toBeTruthy();
+	expect(diagnostics.operationHistory).not.toEqual(
+		expect.arrayContaining([expect.objectContaining({ name: "editor.open" })]),
+	);
 	expect(diagnostics.operationHistory).toEqual(
 		expect.arrayContaining([
 			expect.objectContaining({
-				name: "editor.open",
-				stage: "open-home",
+				name: "home.open",
+				stage: "empty-session",
 				phase: "finish",
 				outcome: "succeeded",
-			}),
-			expect.objectContaining({
-				name: "home.open",
-				parentOperationId: editorOpen.operationId,
-				phase: "finish",
 			}),
 			expect.objectContaining({
 				name: "home.show-section",
@@ -125,6 +123,7 @@ test("the existing Report Error button sends Home crash evidence without requiri
 			}),
 			expect.objectContaining({
 				name: "project.library-load",
+				parentOperationId: homeOpen.operationId,
 				stage: "apply-entries",
 				phase: "finish",
 			}),

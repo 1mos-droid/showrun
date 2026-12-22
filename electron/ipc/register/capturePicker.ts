@@ -55,6 +55,21 @@ async function createScreenSource(displayId: number): Promise<SelectedSource | n
  * the cursor, clicking immediately selects that window or screen, and dragging
  * creates an adjustable recording area.
  */
+/**
+ * Wayland offers no window list, so the system picker chooses the screen or
+ * window when recording starts. Returns the selected placeholder source.
+ */
+export function selectLinuxPortalSource(): SelectedSource {
+	const source = {
+		id: "screen:linux-portal",
+		name: "System picker",
+		sourceType: "screen" as const,
+	};
+	setSelectedSource(source);
+	broadcastSelectedSourceChange();
+	return source;
+}
+
 export function registerCapturePickerHandlers({
 	pickSourceList,
 }: {
@@ -77,13 +92,7 @@ export function registerCapturePickerHandlers({
 		if (process.platform === "linux" && isLikelyLinuxWaylandSession(process.env)) {
 			// Preserve the existing portal recording path: its system picker opens
 			// when recording starts; overlay selection cannot identify Wayland windows.
-			const source = {
-				id: "screen:linux-portal",
-				name: "System picker",
-				sourceType: "screen" as const,
-			};
-			setSelectedSource(source);
-			broadcastSelectedSourceChange();
+			const source = selectLinuxPortalSource();
 			return {
 				success: true,
 				source,

@@ -11,7 +11,7 @@ for (const height of [720, 600, 480, 360]) {
 		await expect(settings).not.toHaveAttribute("data-entering");
 		await page.setViewportSize({ width: 1000, height });
 		const navigation = settings.locator(".dashboard-settings-navigation");
-		const account = navigation.getByRole("button", { name: "Manage account", exact: true });
+		const account = navigation.getByRole("tab", { name: "Account", exact: true });
 		await test.info().attach("sidebar-layout", {
 			contentType: "application/json",
 			body: JSON.stringify(
@@ -19,9 +19,7 @@ for (const height of [720, 600, 480, 360]) {
 					const nodes = [
 						element.closest(".app-settings-dialog")!,
 						element,
-						...element.querySelectorAll(
-							".dashboard-settings-tab-list, .tabs__tab, .dashboard-settings-sidebar-footer",
-						),
+						...element.querySelectorAll(".dashboard-settings-tab-list, .tabs__tab"),
 					];
 					return nodes.map((node) => {
 						const rect = node.getBoundingClientRect();
@@ -85,11 +83,11 @@ test("storage locations stay in their info tooltips", async ({ page }) => {
 	await installDesktopBridgeOverrides(page, () => {
 		window.electronAPI.getRecordingsDirectory = async () => ({
 			success: true,
-			path: "/Users/creator/Documents/Recordly/Recordings",
+			path: "/Users/creator/Documents/Showrun/Recordings",
 		});
 		window.electronAPI.getProjectsDirectory = async () => ({
 			success: true,
-			path: "/Users/creator/Documents/Recordly/Projects",
+			path: "/Users/creator/Documents/Showrun/Projects",
 		});
 	});
 	await page.goto("/?windowType=editor");
@@ -99,8 +97,8 @@ test("storage locations stay in their info tooltips", async ({ page }) => {
 		has: page.getByText("Recordings folder", { exact: true }),
 	});
 	for (const [label, path] of [
-		["Recordings folder", "/Users/creator/Documents/Recordly/Recordings"],
-		["Projects folder", "/Users/creator/Documents/Recordly/Projects"],
+		["Recordings folder", "/Users/creator/Documents/Showrun/Recordings"],
+		["Projects folder", "/Users/creator/Documents/Showrun/Projects"],
 	]) {
 		const row = storage.locator(".settings-item").filter({
 			has: page.getByText(label, { exact: true }),
@@ -126,7 +124,7 @@ for (const height of [600, 760]) {
 		const navigation = settings.locator(".dashboard-settings-navigation");
 		const panel = settings.getByRole("tabpanel");
 		const general = navigation.getByRole("tab", { name: "General", exact: true });
-		const account = navigation.getByRole("button", { name: "Manage account", exact: true });
+		const account = navigation.getByRole("tab", { name: "Account", exact: true });
 		await expect(general).toBeInViewport({ ratio: 1 });
 		await expect(account).toBeInViewport({ ratio: 1 });
 		const fixedBounds = async () => ({

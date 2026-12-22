@@ -12,6 +12,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useI18n as useUiLocale } from "@/contexts/I18nContext";
 import { Dashboard } from "../dashboard/Dashboard";
+import type { DashboardProps } from "../dashboard/types";
 import type { ProjectLibraryEntry } from "../ProjectBrowserDialog";
 
 export type UnsavedChangesDecision = "cancel" | "discard" | "save";
@@ -62,7 +63,7 @@ interface EditorDialogsProps {
 	editorTitle?: string;
 	headerLeftControlsPaddingClass?: string;
 	handleImportMediaOrProject: () => Promise<void>;
-	handleOpenProjectFromLibrary: (projectPath: string) => Promise<unknown>;
+	handleOpenProjectFromLibrary: DashboardProps["onOpenProject"];
 	nativeCaptureUnavailableModalOpen: boolean;
 	setNativeCaptureUnavailableModalOpen: Dispatch<SetStateAction<boolean>>;
 }
@@ -127,7 +128,7 @@ export function EditorDialogs({
 							<DialogDescription className="text-muted-foreground">
 								{t(
 									"editor.project.saveDescription",
-									"Name this project. It will be saved in your Recordly Projects folder.",
+									"Name this project. It will be saved in your Showrun Projects folder.",
 								)}
 							</DialogDescription>
 						</DialogHeader>
@@ -254,7 +255,7 @@ export function EditorDialogs({
 						<DialogDescription className="text-muted-foreground">
 							{t(
 								"editor.nativeCaptureUnavailable.description",
-								"Your device does not support native capture. This could be for a variety of reasons we haven’t figured out yet. This doesn’t break Recordly, but it does make cursor smoothing impossible.",
+								"Your device does not support native capture. This could be for a variety of reasons we haven’t figured out yet. This doesn’t break Showrun, but it does make cursor smoothing impossible.",
 							)}
 						</DialogDescription>
 					</DialogHeader>

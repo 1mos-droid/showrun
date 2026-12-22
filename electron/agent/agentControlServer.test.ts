@@ -66,6 +66,7 @@ describe("agent control server", () => {
 					socket.end(
 						JSON.stringify([
 							{
+								id: 0,
 								name: "eDP-1",
 								focused: true,
 								x: 0,
@@ -73,6 +74,19 @@ describe("agent control server", () => {
 								width: 1366,
 								height: 768,
 								scale: 1,
+							},
+						]),
+					);
+				} else if (command === "j/clients") {
+					socket.end(
+						JSON.stringify([
+							{
+								address: "0x5a1b2c3d",
+								class: "firefox",
+								title: "ScaleUp POS",
+								monitor: 0,
+								workspace: { name: "1" },
+								focusHistoryID: 0,
 							},
 						]),
 					);
@@ -105,9 +119,10 @@ describe("agent control server", () => {
 		stop = await startAgentControlServer({
 			configPath,
 			env: {
-				RECORDLY_AGENT_CONTROL: String(port),
+				SHOWRUN_AGENT_CONTROL: String(port),
 				HYPRLAND_INSTANCE_SIGNATURE: "test",
 				XDG_RUNTIME_DIR: dir,
+				XDG_CONFIG_HOME: path.join(dir, "config"),
 			},
 			recording,
 		});
@@ -137,6 +152,23 @@ describe("agent control server", () => {
 				},
 			}),
 		).toBeNull();
+	});
+
+	it("still reads the pre-rename RECORDLY_AGENT_CONTROL setting", async () => {
+		stop = await startAgentControlServer({
+			configPath: path.join(dir, "agent-control.json"),
+			env: {
+				RECORDLY_AGENT_CONTROL: String(port),
+				HYPRLAND_INSTANCE_SIGNATURE: "test",
+				XDG_RUNTIME_DIR: dir,
+			},
+			recording: {
+				isRecording: () => false,
+				requestStart: () => false,
+				requestStop: () => {},
+			},
+		});
+		expect(stop).not.toBeNull();
 	});
 
 	it("rejects requests without the token", async () => {
@@ -188,27 +220,113 @@ describe("agent control server", () => {
 		expect(dispatched.at(-1)).toBe("dispatch movecursor 40 50");
 	});
 
-	it("starts recording through the recorder and waits for capture", async () => {
+	const callTool = async (token: string, name: string, args: Record<string, unknown>) =>
+		(
+			await (
+				await call(token, {
+					jsonrpc: "2.0",
+					id: 3,
+					method: "tools/call",
+					params: { name, arguments: args },
+				})
+			).json()
+		).result as { isError?: boolean; content: { text: string }[] };
+
+	const startingRecorder = (onStart: () => void = () => {}) => {
 		let recording = false;
-		const { token } = await start({
+		return {
 			isRecording: () => recording,
 			requestStart: () => {
+				onStart();
 				setTimeout(() => {
 					recording = true;
 				}, 50);
 				return true;
 			},
 			requestStop: () => {},
+		};
+	};
+
+	it("asks the agent to get the user's choice before recording", async () => {
+		let starts = 0;
+		const { token } = await start(startingRecorder(() => starts++));
+		const result = await callTool(token, "start_recording", {});
+		expect(result.isError).toBe(true);
+		expect(result.content[0].text).toContain("Ask the user which screen or window to record");
+		expect(result.content[0].text).toContain('screen "eDP-1"');
+		expect(result.content[0].text).toContain('window "0x5a1b2c3d": ScaleUp POS');
+		expect(starts).toBe(0);
+	});
+
+	it("hands the chosen screen to Hyprland's picker and records", async () => {
+		const pending = path.join(dir, "showrun", "agent-share-selection");
+		let handedOver = "";
+		const { token } = await start(
+			startingRecorder(() => {
+				handedOver = fs.readFileSync(pending, "utf8");
+			}),
+		);
+		expect((await callTool(token, "set_up_screen_picker", {})).isError).toBeFalsy();
+		const script = path.join(dir, "bin", "showrun-share-picker");
+		expect(fs.readFileSync(path.join(dir, "config", "hypr", "xdph.conf"), "utf8")).toContain(
+			`custom_picker_binary = ${script}`,
+		);
+		const result = await callTool(token, "start_recording", { screen: "eDP-1" });
+		expect(result.content[0].text).toBe("Recording screen eDP-1");
+		expect(handedOver).toContain("target=screen:eDP-1");
+	});
+
+	it("records a chosen window by its Hyprland address", async () => {
+		const pending = path.join(dir, "showrun", "agent-share-selection");
+		let handedOver = "";
+		const { token } = await start(
+			startingRecorder(() => {
+				handedOver = fs.readFileSync(pending, "utf8");
+			}),
+		);
+		await callTool(token, "set_up_screen_picker", {});
+		const missing = await callTool(token, "start_recording", { window: "0xdead" });
+		expect(missing.isError).toBe(true);
+		const result = await callTool(token, "start_recording", { window: "0x5a1b2c3d" });
+		expect(result.isError).toBeFalsy();
+		expect(handedOver).toContain(`target=window-address:${0x5a1b2c3d}`);
+	});
+
+	it("still records, and says so, when the picker is not set up", async () => {
+		const { token } = await start(startingRecorder());
+		const result = await callTool(token, "start_recording", { screen: "eDP-1" });
+		expect(result.isError).toBeFalsy();
+		expect(result.content[0].text).toContain("set_up_screen_picker");
+		expect(fs.existsSync(path.join(dir, "showrun", "agent-share-selection"))).toBe(false);
+	});
+
+	it("rejects a screen that does not exist", async () => {
+		const { token } = await start(startingRecorder());
+		const result = await callTool(token, "start_recording", { screen: "HDMI-9" });
+		expect(result.isError).toBe(true);
+		expect(result.content[0].text).toContain('No monitor named "HDMI-9"');
+	});
+
+	it("answers an oversized body with 413 instead of dropping the connection", async () => {
+		const { token } = await start();
+		const response = await call(token, {
+			jsonrpc: "2.0",
+			id: 4,
+			method: "tools/call",
+			params: { name: "type_text", arguments: { text: "a".repeat(2 * 1024 * 1024) } },
 		});
-		const started = await (
-			await call(token, {
-				jsonrpc: "2.0",
-				id: 3,
-				method: "tools/call",
-				params: { name: "start_recording", arguments: {} },
-			})
-		).json();
-		expect(started.result.content[0].text).toBe("Recording started");
+		expect(response.status).toBe(413);
+		expect((await response.json()).error.message).toBe("Request body too large");
+	});
+
+	it("explains a port that is already taken", async () => {
+		const blocker = net.createServer();
+		await new Promise<void>((resolve) => blocker.listen(port, "127.0.0.1", resolve));
+		try {
+			await expect(start()).rejects.toThrow(`Port ${port} is already in use`);
+		} finally {
+			await new Promise((resolve) => blocker.close(resolve));
+		}
 	});
 });
 

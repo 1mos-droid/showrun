@@ -90,7 +90,7 @@ test("reduced motion pauses a playing banner and keeps the matching still withou
 });
 
 test("failed video loading retains the still", async ({ page }) => {
-	await page.route("**/auth/recordly-demo.mp4*", (route) => route.abort());
+	await page.route("**/auth/showrun-demo.mp4*", (route) => route.abort());
 	await page.goto("/tests/ui/banner-loop.html");
 	const banner = page.locator("[data-recordly-demo]");
 	await expect(banner).toHaveAttribute("data-banner-phase", "still");

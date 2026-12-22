@@ -119,7 +119,7 @@ it("does not turn an offline refresh into a sign-in rejection", async () => {
 it("asks for email confirmation without trying to refresh a valid session", async () => {
 	mockList({
 		success: false,
-		error: "Confirm your email using a new Recordly sign-in link, then try sharing again.",
+		error: "Confirm your email using a new Showrun sign-in link, then try sharing again.",
 	});
 	window.electronAPI.cloudBilling = vi.fn().mockResolvedValue({
 		success: false,
@@ -208,4 +208,14 @@ it.each(["pro", "free"])("only verified Plus can have unlimited storage (%s)", a
 		await expect(
 			checkShareCapacity("https://example.test/api/upload", "token"),
 		).rejects.toThrow("Could not verify your billing plan");
+});
+
+it("applies the hosted account check on the primary domain", async () => {
+	const manage = mockList({ success: true, videos: [] });
+	window.electronAPI.cloudBilling = vi
+		.fn()
+		.mockResolvedValue({ success: false, httpStatus: 404, error: "unavailable" });
+	await expect(checkShareCapacity("https://recordly.dev/api/upload", "token")).rejects.toThrow();
+	expect(window.electronAPI.cloudBilling).toHaveBeenCalled();
+	expect(manage).not.toHaveBeenCalled();
 });

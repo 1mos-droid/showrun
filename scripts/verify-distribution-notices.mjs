@@ -49,8 +49,13 @@ export function verifyPackagedDistributionNotices(resourcesDir, binaryPath) {
 		"assets/cursors/community/catppuccin-pink/LICENSE",
 		"assets/cursors/pixel-glove/LICENSE.GPL",
 		"assets/cursors/pixel-glove/arrow.svg",
+		"assets/fonts/bricolage-grotesque/OFL.txt",
 		"assets/fonts/dm-sans/OFL.txt",
+		"assets/fonts/geist/OFL.txt",
+		"assets/fonts/geist-mono/OFL.txt",
 		"assets/fonts/inter/OFL.txt",
+		"assets/fonts/open-runde/LICENSE.txt",
+		"assets/mcp/NOTICES.txt",
 		"assets/fonts/tiktok-sans/OFL.txt",
 		"native/sherpa-onnx/LICENSE",
 		"native/onnxruntime/LICENSE",
@@ -71,6 +76,7 @@ export function verifyPackagedDistributionNotices(resourcesDir, binaryPath) {
 			arch,
 			metadataPath: metadata,
 			sourcesPath: sources,
+			macProbePath: path.join(resourcesDir, "ffprobe"),
 		});
 	return manifest;
 }

@@ -8,8 +8,8 @@ export interface ReleaseVersion {
 }
 
 const RELEASE_PAGE_SIZE = 100;
-const RELEASES_API = `https://api.github.com/repos/webadderallorg/Recordly/releases?per_page=${RELEASE_PAGE_SIZE}`;
-const DOWNLOAD_BASE = "https://github.com/webadderallorg/Recordly/releases/download/";
+const RELEASES_API = `https://api.github.com/repos/1mos-droid/showrun/releases?per_page=${RELEASE_PAGE_SIZE}`;
+const DOWNLOAD_BASE = "https://github.com/1mos-droid/showrun/releases/download/";
 const TAG = /^v?\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/;
 
 type ReleaseAsset = { name?: unknown; browser_download_url?: unknown };
@@ -23,18 +23,18 @@ type PublishedRelease = {
 
 function installerFilename(platform: string, arch: string) {
 	return platform === "darwin" && ["arm64", "x64"].includes(arch)
-		? `Recordly-${arch}.dmg`
+		? `Showrun-${arch}.dmg`
 		: platform === "win32" && arch === "x64"
-			? "Recordly-windows-x64.exe"
+			? "Showrun-windows-x64.exe"
 			: platform === "linux" && ["arm64", "x64"].includes(arch)
-				? `Recordly-linux-${arch}.AppImage`
+				? `Showrun-linux-${arch}.AppImage`
 				: null;
 }
 
 async function fetchReleasePage(fetcher: typeof fetch, page = 1): Promise<PublishedRelease[]> {
 	const url = page === 1 ? RELEASES_API : `${RELEASES_API}&page=${page}`;
 	const response = await fetcher(url, {
-		headers: { Accept: "application/vnd.github+json", "User-Agent": "Recordly" },
+		headers: { Accept: "application/vnd.github+json", "User-Agent": "Showrun" },
 		signal: AbortSignal.timeout(10_000),
 	});
 	if (!response.ok) throw new Error(`Release lookup failed (${response.status}).`);

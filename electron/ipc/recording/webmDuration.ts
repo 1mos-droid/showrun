@@ -1,4 +1,4 @@
-// Adapted from Recordly PRs #1142/#1143 by sam hoang (@samhvw8).
+// Adapted from Showrun PRs #1142/#1143 by sam hoang (@samhvw8).
 import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";

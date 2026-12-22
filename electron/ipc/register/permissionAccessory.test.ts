@@ -81,7 +81,7 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	Object.defineProperty(process, "platform", { value: "darwin" });
 	mocks.app.isPackaged = true;
-	mocks.app.getPath.mockReturnValue("/Applications/Recordly.app/Contents/MacOS/Recordly");
+	mocks.app.getPath.mockReturnValue("/Applications/Showrun.app/Contents/MacOS/Showrun");
 	mocks.owner.isDestroyed.mockReturnValue(false);
 	mocks.screen.mockReturnValue("denied");
 	mocks.accessibility.mockReturnValue(false);
@@ -140,13 +140,11 @@ it("keeps a preloaded panel through iframe navigation and releases it on a new m
 });
 
 it("only derives a top-level app from its Contents/MacOS executable", () => {
-	expect(runningApplicationBundle("/Applications/My Recorder.app/Contents/MacOS/Recordly")).toBe(
+	expect(runningApplicationBundle("/Applications/My Recorder.app/Contents/MacOS/Showrun")).toBe(
 		"/Applications/My Recorder.app",
 	);
-	expect(runningApplicationBundle("/tmp/Recordly")).toBeUndefined();
-	expect(
-		runningApplicationBundle("/Applications/Recordly.app/elsewhere/Recordly"),
-	).toBeUndefined();
+	expect(runningApplicationBundle("/tmp/Showrun")).toBeUndefined();
+	expect(runningApplicationBundle("/Applications/Showrun.app/elsewhere/Showrun")).toBeUndefined();
 });
 
 it("does not show a helper for other platforms or already granted access", async () => {
@@ -185,7 +183,7 @@ it("drags the main-process bundle, and a successful drop alone never completes p
 		"/bundled/recordly-permission-drag-helper",
 		[
 			"--app-bundle",
-			"/Applications/Recordly.app",
+			"/Applications/Showrun.app",
 			"--permission",
 			"accessibility",
 			"--parent-pid",
@@ -334,14 +332,14 @@ it("keeps the open panel instead of rebuilding it when the same permission is re
 	expect(mocks.window.destroy).not.toHaveBeenCalled();
 });
 
-it("only drags the running app from the accessory, using Recordly artwork", async () => {
+it("only drags the running app from the accessory, using Showrun artwork", async () => {
 	await launch();
 	expect(startPermissionAccessoryDrag(sender)).toEqual({ success: false });
 	expect(
 		startPermissionAccessoryDrag(mocks.window.webContents as unknown as WebContents),
 	).toEqual({ success: true });
 	expect(mocks.window.webContents.startDrag).toHaveBeenCalledWith({
-		file: "/Applications/Recordly.app",
+		file: "/Applications/Showrun.app",
 		icon: "recordly-drag-icon",
 	});
 	expect(dismissPermissionAccessory(sender)).toEqual({ success: false });

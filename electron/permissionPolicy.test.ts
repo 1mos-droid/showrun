@@ -23,7 +23,7 @@ describe("isTrustedCaptureDocumentUrl", () => {
 		PACKAGED_HUD_URL,
 		FILE_HUD_URL,
 		`${DEV_HUD_URL}#microphone`,
-	])("accepts a Recordly HUD document: %s", (candidateUrl) => {
+	])("accepts a Showrun HUD document: %s", (candidateUrl) => {
 		expect(isTrustedCaptureDocumentUrl(candidateUrl, TRUSTED_DOCUMENT_BASE_URLS)).toBe(true);
 	});
 
@@ -43,7 +43,7 @@ describe("isTrustedCaptureDocumentUrl", () => {
 		"file:///C:/Program%20Files/Recordly/resources/app.asar/dist/index.html/child?windowType=hud-overlay",
 		"data:text/html,recordly?windowType=hud-overlay",
 		"not a url",
-	])("rejects a non-Recordly capture document: %s", (candidateUrl) => {
+	])("rejects a non-Showrun capture document: %s", (candidateUrl) => {
 		expect(isTrustedCaptureDocumentUrl(candidateUrl, TRUSTED_DOCUMENT_BASE_URLS)).toBe(false);
 	});
 

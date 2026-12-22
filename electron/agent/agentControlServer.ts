@@ -6,16 +6,29 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { globalToImage, HyprlandDesktop, imageToGlobal, type Monitor } from "./hyprlandDesktop";
+import {
+	clearPendingSelection,
+	configurePicker,
+	installPickerScript,
+	isPickerConfigured,
+	PORTAL_RESTART_COMMAND,
+	type ShareTarget,
+	writePendingSelection,
+} from "./sharePicker";
 
 // A local MCP server that lets an agent see and drive the desktop and record
-// what it does. It is off unless RECORDLY_AGENT_CONTROL is set, listens only on
+// what it does. It is off unless SHOWRUN_AGENT_CONTROL is set, listens only on
 // loopback, and every request must carry the bearer token from the config file.
 
 export const DEFAULT_AGENT_CONTROL_PORT = 47615;
 const MAX_BODY_BYTES = 1024 * 1024;
 const RECORDING_START_TIMEOUT_MS = 90_000;
 const RECORDING_STOP_TIMEOUT_MS = 30_000;
+/** How long an agent's screen choice stays after capture starts. */
+const SELECTION_GRACE_MS = 15_000;
 
 export type AgentRecordingControl = {
 	isRecording(): boolean;
@@ -32,9 +45,7 @@ export function agentControlPort(value: string | undefined): number | null {
 		return DEFAULT_AGENT_CONTROL_PORT;
 	const port = Number(setting);
 	if (Number.isInteger(port) && port >= 1024 && port <= 65535) return port;
-	throw new Error(
-		`RECORDLY_AGENT_CONTROL must be 1 or a port from 1024 to 65535, not "${value}"`,
-	);
+	throw new Error(`SHOWRUN_AGENT_CONTROL must be 1 or a port from 1024 to 65535, not "${value}"`);
 }
 
 export function isAuthorized(header: string | undefined, token: string): boolean {
@@ -72,7 +83,7 @@ function writeConfig(configPath: string, url: string, token: string) {
 	const config = {
 		url,
 		token,
-		claudeCode: `claude mcp add --transport http recordly-agent ${url} --header "Authorization: Bearer ${token}"`,
+		claudeCode: `claude mcp add --transport http showrun-agent ${url} --header "Authorization: Bearer ${token}"`,
 	};
 	fs.writeFileSync(configPath, `${JSON.stringify(config, null, "\t")}\n`, { mode: 0o600 });
 	fs.chmodSync(configPath, 0o600);
@@ -119,13 +130,18 @@ function createActionQueue() {
 	};
 }
 
+type PickerContext = { scriptPath: string | null; env: NodeJS.ProcessEnv };
+
+const runFile = promisify(execFile);
+
 function createMcpServer(
 	desktop: HyprlandDesktop,
 	recording: AgentRecordingControl,
 	state: { monitor?: string },
 	enqueue: ReturnType<typeof createActionQueue>,
+	picker: PickerContext,
 ) {
-	const server = new McpServer({ name: "recordly-agent", version: "0.1.0" });
+	const server = new McpServer({ name: "showrun-agent", version: "0.1.0" });
 	const monitorFor = (name?: string) => desktop.monitor(name ?? state.monitor);
 	const act = (work: () => Promise<string>) =>
 		enqueue(work).then(text, failure) as Promise<ReturnType<typeof text>>;
@@ -296,24 +312,145 @@ function createMcpServer(
 	);
 
 	server.registerTool(
+		"list_windows",
+		{ description: "List open windows that can be recorded, with their addresses." },
+		() =>
+			act(async () => {
+				const windows = await desktop.windows();
+				if (windows.length === 0) return "No windows are open.";
+				return windows
+					.map(
+						(w) =>
+							`${w.address}: ${w.title || "(untitled)"} [${w.appClass}] on ${w.monitor || "?"}, workspace ${w.workspace}${w.focused ? " (focused)" : ""}`,
+					)
+					.join("\n");
+			}),
+	);
+
+	const choicesText = async () => {
+		const [monitors, windows] = await Promise.all([desktop.monitors(), desktop.windows()]);
+		const screens = monitors.map((m) => `- screen "${m.name}"${m.focused ? " (focused)" : ""}`);
+		const apps = windows
+			.slice(0, 20)
+			.map((w) => `- window "${w.address}": ${w.title || "(untitled)"} [${w.appClass}]`);
+		return [...screens, ...apps].join("\n");
+	};
+
+	server.registerTool(
 		"start_recording",
 		{
 			description:
-				"Start recording with the recorder's current source and settings. Waits until capture begins; on Wayland a screen-share picker may need one confirmation.",
+				"Record a screen or a window. First ask the user which screen or window to record, offering the choices from list_monitors and list_windows, then pass their answer as screen or window. Showrun selects it and starts recording, so nobody has to click the system screen-share picker. Waits until capture begins.",
+			inputSchema: {
+				screen: z
+					.string()
+					.optional()
+					.describe('Monitor name from list_monitors, such as "eDP-1"'),
+				window: z
+					.string()
+					.optional()
+					.describe('Window address from list_windows, such as "0x55d1c0e4a2b0"'),
+			},
 		},
-		async () => {
-			if (recording.isRecording()) return text("Already recording");
-			if (!recording.requestStart()) return failure("The recorder window is not open");
-			const started = await waitFor(
-				() => recording.isRecording(),
-				RECORDING_START_TIMEOUT_MS,
-			);
-			return started
-				? text("Recording started")
-				: failure(
-						"Recording did not start. A screen-share picker or permission prompt may be waiting: take a screenshot.",
+		async ({ screen, window }) => {
+			try {
+				if (recording.isRecording()) return text("Already recording");
+				if (screen && window) return failure("Give either screen or window, not both");
+				if (!screen && !window) {
+					return failure(
+						`Ask the user which screen or window to record, then call start_recording again with their choice.\n${await choicesText()}`,
 					);
+				}
+				let shareTarget: ShareTarget;
+				if (screen) {
+					await desktop.monitor(screen);
+					shareTarget = { kind: "screen", monitor: screen };
+				} else {
+					const windows = await desktop.windows();
+					const match = windows.find(
+						(w) => w.address.toLowerCase() === String(window).toLowerCase(),
+					);
+					if (!match) {
+						return failure(
+							`No open window has address ${window}. Choices:\n${await choicesText()}`,
+						);
+					}
+					shareTarget = { kind: "window", address: match.address };
+				}
+				const automatic =
+					picker.scriptPath !== null && isPickerConfigured(picker.scriptPath, picker.env);
+				if (automatic) writePendingSelection(shareTarget, picker.env);
+				if (!recording.requestStart()) {
+					if (automatic) clearPendingSelection(picker.env);
+					return failure("The recorder window is not open");
+				}
+				const started = await waitFor(
+					() => recording.isRecording(),
+					RECORDING_START_TIMEOUT_MS,
+				);
+				const label = screen ? `screen ${screen}` : `window ${window}`;
+				if (automatic) {
+					// The cursor-tracking session can ask the portal just after capture
+					// starts, so keep the choice briefly before withdrawing it.
+					const withdraw = setTimeout(
+						() => clearPendingSelection(picker.env),
+						started ? SELECTION_GRACE_MS : 0,
+					);
+					withdraw.unref?.();
+				}
+				if (!started) {
+					return failure(
+						automatic
+							? "Recording did not start. An error dialog or permission prompt may be waiting: take a screenshot."
+							: "Recording did not start. Hyprland's screen-share picker is waiting for a choice: take a screenshot and pick the same screen or window, or call set_up_screen_picker so Showrun answers it next time.",
+					);
+				}
+				return text(
+					automatic
+						? `Recording ${label}`
+						: `Recording started. Showrun could not choose ${label} for you because Hyprland's picker is not set up for it, so check that the right one was picked. Call set_up_screen_picker, with the user's agreement, to skip the picker next time.`,
+				);
+			} catch (error) {
+				return failure(error);
+			}
 		},
+	);
+
+	server.registerTool(
+		"set_up_screen_picker",
+		{
+			description:
+				"Lets Showrun answer Hyprland's screen-share picker when an agent starts a recording. It adds one line to ~/.config/hypr/xdph.conf (keeping a backup) and, with restart_portal, restarts the screen-share portal, which stops any screen share in progress. Other apps still get the normal picker. Ask the user before calling this.",
+			inputSchema: {
+				restart_portal: z
+					.boolean()
+					.default(false)
+					.describe("Restart xdg-desktop-portal-hyprland so the change applies now"),
+			},
+		},
+		({ restart_portal }) =>
+			act(async () => {
+				if (!picker.scriptPath) throw new Error("Showrun could not install its picker.");
+				const result = configurePicker(picker.scriptPath, picker.env);
+				const lines = [
+					result.changed
+						? `Added custom_picker_binary to ${result.configPath}${result.backupPath ? ` (old copy at ${result.backupPath})` : ""}.`
+						: `${result.configPath} already uses Showrun's picker.`,
+				];
+				if (restart_portal) {
+					await runFile(
+						"systemctl",
+						["--user", "restart", "xdg-desktop-portal-hyprland"],
+						{
+							timeout: 15_000,
+						},
+					);
+					lines.push("Restarted the screen-share portal.");
+				} else if (result.changed) {
+					lines.push(`It applies after: ${PORTAL_RESTART_COMMAND}`);
+				}
+				return lines.join(" ");
+			}),
 	);
 
 	server.registerTool(
@@ -333,24 +470,44 @@ function createMcpServer(
 	return server;
 }
 
+class BodyError extends Error {
+	constructor(
+		readonly status: number,
+		message: string,
+	) {
+		super(message);
+	}
+}
+
 function readJsonBody(request: http.IncomingMessage): Promise<unknown> {
 	return new Promise((resolve, reject) => {
+		const declared = Number(request.headers["content-length"]);
+		if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
+			// Drain without buffering so the client still gets the 413.
+			request.resume();
+			return reject(new BodyError(413, "Request body too large"));
+		}
 		let size = 0;
+		let tooLarge = false;
 		const chunks: Buffer[] = [];
 		request.on("data", (chunk: Buffer) => {
+			if (tooLarge) return;
 			size += chunk.length;
 			if (size > MAX_BODY_BYTES) {
-				reject(new Error("Request body too large"));
-				request.destroy();
+				// Keep reading and drop the rest: destroying the request here
+				// would also destroy the socket before the 413 can be sent.
+				tooLarge = true;
+				chunks.length = 0;
 				return;
 			}
 			chunks.push(chunk);
 		});
 		request.on("end", () => {
+			if (tooLarge) return reject(new BodyError(413, "Request body too large"));
 			try {
 				resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")));
 			} catch {
-				reject(new Error("Request body is not JSON"));
+				reject(new BodyError(400, "Request body is not JSON"));
 			}
 		});
 		request.on("error", reject);
@@ -372,7 +529,8 @@ export async function startAgentControlServer(options: {
 	recording: AgentRecordingControl;
 }): Promise<(() => Promise<void>) | null> {
 	const env = options.env ?? process.env;
-	const port = agentControlPort(env.RECORDLY_AGENT_CONTROL);
+	// RECORDLY_AGENT_CONTROL still works for setups made before the rename.
+	const port = agentControlPort(env.SHOWRUN_AGENT_CONTROL ?? env.RECORDLY_AGENT_CONTROL);
 	if (port === null) return null;
 	const desktop = HyprlandDesktop.detect(env);
 	if (!desktop) {
@@ -383,6 +541,13 @@ export async function startAgentControlServer(options: {
 	const token = loadOrCreateToken(options.configPath, url);
 	const state: { monitor?: string } = {};
 	const enqueue = createActionQueue();
+	let scriptPath: string | null = null;
+	try {
+		scriptPath = installPickerScript(path.dirname(options.configPath));
+	} catch (error) {
+		console.warn("[agent-control] Could not install the screen-share picker:", error);
+	}
+	const picker: PickerContext = { scriptPath, env };
 
 	const httpServer = http.createServer(async (request, response) => {
 		if (!isLoopbackRequest(request.headers, port)) return reply(response, 403, "Forbidden");
@@ -395,10 +560,11 @@ export async function startAgentControlServer(options: {
 		try {
 			body = await readJsonBody(request);
 		} catch (error) {
-			return reply(response, 400, error instanceof Error ? error.message : "Bad request");
+			const status = error instanceof BodyError ? error.status : 400;
+			return reply(response, status, error instanceof Error ? error.message : "Bad request");
 		}
 		// Stateless: a fresh server and transport per request.
-		const server = createMcpServer(desktop, options.recording, state, enqueue);
+		const server = createMcpServer(desktop, options.recording, state, enqueue, picker);
 		const transport = new StreamableHTTPServerTransport({
 			sessionIdGenerator: undefined,
 			enableJsonResponse: true,
@@ -417,9 +583,20 @@ export async function startAgentControlServer(options: {
 	});
 
 	await new Promise<void>((resolve, reject) => {
-		httpServer.once("error", reject);
+		httpServer.once("error", (error: NodeJS.ErrnoException) => {
+			reject(
+				error.code === "EADDRINUSE"
+					? new Error(
+							`Port ${port} is already in use. Is another copy running? Set SHOWRUN_AGENT_CONTROL to a free port from 1024 to 65535.`,
+						)
+					: error,
+			);
+		});
 		httpServer.listen(port, "127.0.0.1", () => {
-			httpServer.off("error", reject);
+			httpServer.removeAllListeners("error");
+			httpServer.on("error", (error) =>
+				console.error("[agent-control] Server error:", error),
+			);
 			resolve();
 		});
 	});

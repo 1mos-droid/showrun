@@ -1,29 +1,54 @@
 import { Button } from "@/components/ui/button";
 import { RecordlyMark } from "@/components/ui/RecordlyMark";
 import { useI18n as useUiLocale } from "@/contexts/I18nContext";
-import { cn } from "@/lib/utils";
 
 export function RecordNewButton({
 	busy,
 	run,
-	className,
-	first = false,
+	tile,
 }: {
 	busy: boolean;
 	run: (action: () => Promise<void>) => Promise<void>;
-	className?: string;
-	first?: boolean;
+	tile?: boolean;
 }) {
 	const { t: uiText } = useUiLocale();
+	const record = () => void run(() => window.electronAPI.showRecordingHud({ hideEditor: true }));
+	const label = uiText("ui.recordNew");
+	if (tile) {
+		return (
+			<Button
+				variant="ghost"
+				disabled={busy}
+				onPress={record}
+				className="group h-auto w-full min-w-0 flex-col gap-3 rounded-lg p-0 hover:bg-transparent"
+			>
+				<span
+					aria-hidden="true"
+					data-viewfinder="always"
+					className="showrun-viewfinder showrun-record-tile flex aspect-[4/3] w-full shrink-0 flex-col items-center justify-center gap-3 rounded-lg"
+				>
+					<span className="showrun-record-key">
+						<span className="showrun-record-key__dot" />
+					</span>
+					<span className="showrun-label">
+						{uiText("ui.recordTileHint", "Screen, window or area")}
+					</span>
+				</span>
+				<span className="max-w-full truncate text-sm font-medium leading-5" title={label}>
+					{label}
+				</span>
+			</Button>
+		);
+	}
 	return (
 		<Button
 			variant="default"
 			disabled={busy}
-			onClick={() => void run(() => window.electronAPI.showRecordingHud())}
-			className={cn("h-10 shrink-0 gap-2 text-[13px]", className)}
+			onPress={record}
+			className="h-10 shrink-0 gap-2 text-[13px]"
 		>
 			<RecordlyMark />
-			{first ? uiText("ui.recordYourFirstVideo") : uiText("ui.recordNew")}
+			{label}
 		</Button>
 	);
 }

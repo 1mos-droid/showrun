@@ -162,13 +162,12 @@ export function FeedbackDialog({
 						<Description className={styles.sentDescription}>
 							{t(
 								"common.feedback.sentDescription",
-								"Your ticket has been logged for Recordly.",
+								"Your ticket has been logged for Showrun.",
 							)}
 							{sent.replyEmail
 								? ` ${t(
 										"common.feedback.replyConfirmation",
-										"I’ll reach out from {{senderEmail}}.",
-										{ senderEmail: "youngchen3442@gmail.com" },
+										"Showrun support can reply to your account email.",
 									)}`
 								: sent.allowReply &&
 									` ${t("common.feedback.replyUnavailable", "Your email couldn't be shared.")}`}

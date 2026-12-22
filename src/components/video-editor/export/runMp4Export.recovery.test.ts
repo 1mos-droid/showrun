@@ -181,7 +181,7 @@ it("shows one NVIDIA fallback warning and saves when the fallback succeeds", asy
 	});
 	await runMp4Export(value);
 	expect(toast.warning).toHaveBeenCalledExactlyOnceWith(
-		"NVIDIA CUDA export failed. Recordly is trying another export path.",
+		"NVIDIA CUDA export failed. Showrun is trying another export path.",
 	);
 	expect(input.exportSession.setExportedFilePath).toHaveBeenCalledWith("/saved/export.mp4");
 });
@@ -575,6 +575,20 @@ describe("caption-file partial success feedback", () => {
 			}
 		}
 	});
+});
+
+it.each([
+	["download", true, true],
+	["download", false, false],
+	["share", true, false],
+] as const)("routes %s exports with the Metal checkbox set to %s", async (destination, checked, expected) => {
+	const { value } = context(destination);
+	value.input.exportSettings.nativeMetalExport = checked;
+	mocks.modernExport.mockResolvedValueOnce({ success: true, blob: new Blob(["mp4"]) });
+	await runMp4Export(value);
+	expect(mocks.modernConstruct).toHaveBeenCalledWith(
+		expect.objectContaining({ nativeMetalExport: expected }),
+	);
 });
 
 it("applies the new compression profile exclusively to cloud shares", async () => {

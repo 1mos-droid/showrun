@@ -9,8 +9,8 @@ test("Windows and Linux OS icons use a solid rounded plate like macOS", async ({
 	for (const url of [
 		"/icons/icons/png/512x512.png",
 		"/icons/icons/png/16x16.png",
-		"/app-icons/recordly-512.png",
-		"/app-icons/recordly-16.png",
+		"/app-icons/showrun-512.png",
+		"/app-icons/showrun-16.png",
 	]) {
 		const plate = await page.evaluate(async (url) => {
 			const image = new Image();
@@ -74,7 +74,7 @@ for (const mode of ["glass", "fallback", "reduced motion"] as const) {
 		await expect(logo).toHaveAttribute("data-mode", expectedMode);
 		await expect(intro).toHaveText("");
 		if (mode === "fallback") {
-			await expect(logo.locator("img")).toHaveAttribute("src", /recordlymac-512\.png$/);
+			await expect(logo.locator("img")).toHaveAttribute("src", /showrunmac-512\.png$/);
 		}
 		const logoCenter = () =>
 			logo.evaluate((el) => {

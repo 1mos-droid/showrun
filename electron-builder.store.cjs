@@ -56,8 +56,8 @@ module.exports = function storeConfiguration(_context, environment = process.env
 			// Electron Builder escapes publisher values when writing the manifest.
 			publisher,
 			publisherDisplayName,
-			applicationId: "Recordly",
-			displayName: "Recordly",
+			applicationId: "Showrun",
+			displayName: "Showrun",
 			backgroundColor: "transparent",
 			minVersion: "10.0.19041.0",
 			maxVersionTested: "10.0.26100.0",

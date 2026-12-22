@@ -105,7 +105,7 @@ test("Updates shows version, checks status and preserves channel on failure", as
 	await settings.getByRole("tab", { name: "General", exact: true }).click();
 	await expect(settings.getByText("1.4.0", { exact: true })).toBeVisible();
 	await settings.getByRole("button", { name: "Check for updates", exact: true }).click();
-	await expect(settings.getByRole("status")).toHaveText("Recordly is up to date.");
+	await expect(settings.getByRole("status")).toHaveText("Showrun is up to date.");
 	const toggle = settings.getByRole("switch", { name: "Experimental updates", exact: true });
 	await toggle.focus();
 	await toggle.press("Space");
@@ -146,7 +146,7 @@ test("dashboard profile deep links work repeatedly after internal category chang
 	await page.getByRole("button", { name: "Home", exact: true }).click();
 	const home = page.getByRole("dialog", { name: "Projects dashboard", exact: true });
 	const choose = async (entry: string) => {
-		await home.getByRole("button", { name: "Recordly account", exact: true }).click();
+		await home.getByRole("button", { name: "Showrun account", exact: true }).click();
 		await page
 			.getByRole("dialog", { name: "Account menu", exact: true })
 			.getByRole("button", { name: entry, exact: true })
@@ -265,7 +265,7 @@ test("small success and error status text stays readable in both themes", async 
 	}
 });
 
-test("filled bottom-left settings button opens General without leaving the editor", async ({
+test("filled bottom-right settings button opens General without leaving the editor", async ({
 	page,
 }) => {
 	await installDesktopBridge(page);
@@ -348,14 +348,20 @@ test("device permission actions request native access on click and handle denial
 		.toBeLessThanOrEqual(0);
 });
 
-test("Settings sidebar slides the selection between distant categories", async ({ page }) => {
+test("Settings selection slides between distant categories", async ({ page }) => {
 	await installDesktopBridge(page);
 	await page.addInitScript(() => {
 		const animate = Element.prototype.animate;
 		Element.prototype.animate = function (...args) {
 			const animation = animate.apply(this, args);
-			if (this.classList.contains("sliding-highlight") && this.hasAttribute("data-selection"))
-				this.setAttribute("data-test-motion", animation.id);
+			if (
+				this.classList.contains("sliding-highlight") &&
+				this.hasAttribute("data-selection") &&
+				animation.id === "highlight-slide"
+			) {
+				animation.pause();
+				animation.currentTime = Number(animation.effect!.getTiming().duration) / 2;
+			}
 			return animation;
 		};
 	});
@@ -365,8 +371,18 @@ test("Settings sidebar slides the selection between distant categories", async (
 		".dashboard-settings-navigation .sliding-highlight[data-selection]",
 	);
 	await expect(selection).toHaveAttribute("data-visible", "");
-	await settings.getByRole("tab", { name: "Account", exact: true }).click();
-	await expect(selection).toHaveAttribute("data-test-motion", "highlight-slide");
-	await settings.getByRole("tab", { name: "General", exact: true }).click();
-	await expect(selection).toHaveAttribute("data-test-motion", "highlight-slide");
+	for (const name of ["Account", "General"]) {
+		const tab = settings.getByRole("tab", { name, exact: true });
+		const start = (await selection.boundingBox())!.y;
+		await tab.click();
+		await expect(tab).toHaveAttribute("aria-selected", "true");
+		const end = (await tab.boundingBox())!.y;
+		const midway = (await selection.boundingBox())!.y;
+		expect(midway).toBeGreaterThan(Math.min(start, end));
+		expect(midway).toBeLessThan(Math.max(start, end));
+		await selection.evaluate((el) =>
+			el.getAnimations().forEach((animation) => animation.finish()),
+		);
+		await expect.poll(async () => (await selection.boundingBox())!.y).toBeCloseTo(end, 0);
+	}
 });

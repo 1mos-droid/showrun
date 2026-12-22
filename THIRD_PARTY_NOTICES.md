@@ -74,6 +74,14 @@ The Voom software is provided under the following license:
 Solar Icon Set by 480 Design, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 Source: https://github.com/480-Design/Solar-Icon-Set. Icons are rendered using the MIT-licensed `@solar-icons/react` package. The muted microphone adds a diagonal stroke.
 
+## Bricolage Grotesque
+
+Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage). Showrun bundles the unmodified variable weight axis (Latin, Latin Extended and Vietnamese subsets, from Fontsource) under the SIL Open Font License, Version 1.1. The full license is included in [src/assets/fonts/bricolage-grotesque/OFL.txt](src/assets/fonts/bricolage-grotesque/OFL.txt).
+
+## Geist and Geist Mono
+
+Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font). Showrun bundles the unmodified Geist and Geist Mono variable fonts (subsets from Fontsource) under the SIL Open Font License, Version 1.1. The full licenses are included in [src/assets/fonts/geist/OFL.txt](src/assets/fonts/geist/OFL.txt) and [src/assets/fonts/geist-mono/OFL.txt](src/assets/fonts/geist-mono/OFL.txt).
+
 ## DM Sans
 
 Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts).
@@ -83,6 +91,14 @@ DM Sans is licensed under the SIL Open Font License, Version 1.1. The unmodified
 ## Inter
 
 Copyright 2016 The Inter Project Authors. Recordly bundles the Inter variable font under the SIL Open Font License, Version 1.1. The full license is included in [src/assets/fonts/inter/OFL.txt](src/assets/fonts/inter/OFL.txt). [Inter project](https://github.com/rsms/inter)
+
+## Open Runde
+
+Recordly bundles the regular, medium, semibold and bold weights of Open Runde. The [font license](src/assets/fonts/open-runde/LICENSE.txt) is included in the desktop distribution under `licenses/assets/fonts/open-runde/LICENSE.txt`.
+
+## Agent icons
+
+The agent picker uses third-party logos to identify supported clients. See the [icon sources and notices](src/assets/mcp/NOTICES.txt), included in the desktop distribution under `licenses/assets/mcp/NOTICES.txt`.
 
 ## Parakeet captions
 
