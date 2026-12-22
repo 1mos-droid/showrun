@@ -1,14 +1,21 @@
+import { execFile } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { promisify } from "node:util";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import type { AgentDesktop } from "./electronDesktop";
 import { globalToImage, HyprlandDesktop, imageToGlobal, type Monitor } from "./hyprlandDesktop";
+import {
+	registerLiteTools,
+	SCREENSHOT_EDGES,
+	type ScreenshotSize,
+	withScreenshotEdge,
+} from "./liteTools";
 import {
 	clearPendingSelection,
 	configurePicker,
@@ -26,12 +33,21 @@ import {
 export const DEFAULT_AGENT_CONTROL_PORT = 47615;
 const MAX_BODY_BYTES = 1024 * 1024;
 const RECORDING_START_TIMEOUT_MS = 90_000;
+/** The person answers the system's sharing dialog, which can take a while. */
+const SYSTEM_PICKER_TIMEOUT_MS = 180_000;
 const RECORDING_STOP_TIMEOUT_MS = 30_000;
 /** How long an agent's screen choice stays after capture starts. */
 const SELECTION_GRACE_MS = 15_000;
 
 export type AgentRecordingControl = {
 	isRecording(): boolean;
+	/**
+	 * Chooses what the next recording captures, on desktops where Showrun picks
+	 * the source itself (not Hyprland, whose screen-share picker chooses).
+	 */
+	selectSource?(
+		target: { kind: "screen"; displayId: number } | { kind: "window"; address: string },
+	): Promise<boolean>;
 	/**
 	 * Asks the recorder to start, opening the recording bar first when it is
 	 * closed; false when no recorder can take the request.
@@ -87,6 +103,8 @@ function writeConfig(configPath: string, url: string, token: string) {
 	fs.mkdirSync(path.dirname(configPath), { recursive: true });
 	const config = {
 		url,
+		// Fewer, cheaper tools for free plans and local models.
+		liteUrl: `${url}/lite`,
 		token,
 		claudeCode: `claude mcp add --transport http showrun-agent ${url} --header "Authorization: Bearer ${token}"`,
 	};
@@ -137,17 +155,51 @@ function createActionQueue() {
 
 type PickerContext = { scriptPath: string | null; env: NodeJS.ProcessEnv };
 
+type ControlState = { monitor?: string; screenshotEdge?: number };
+
+/**
+ * The tools a lite connection offers: fewer, cheaper ones for free plans and
+ * local models, whose context and request budgets are small.
+ */
+export const LITE_TOOLS = new Set([
+	"screenshot",
+	"read_screen",
+	"click_text",
+	"run_steps",
+	"list_windows",
+	"recording_status",
+	"start_recording",
+	"stop_recording",
+]);
+
+/** The URL path for each tool set. */
+export const AGENT_CONTROL_PATHS = { full: "/mcp", lite: "/mcp/lite" } as const;
+
 const runFile = promisify(execFile);
 
 function createMcpServer(
-	desktop: HyprlandDesktop,
+	desktop: AgentDesktop,
 	recording: AgentRecordingControl,
-	state: { monitor?: string },
+	state: ControlState,
 	enqueue: ReturnType<typeof createActionQueue>,
 	picker: PickerContext,
+	options: { lite?: boolean } = {},
 ) {
 	const server = new McpServer({ name: "showrun-agent", version: "0.1.0" });
-	const monitorFor = (name?: string) => desktop.monitor(name ?? state.monitor);
+	// Every tool goes through this, so a lite connection can drop the rest.
+	const registered = new Map<string, { remove(): void }>();
+	const registerTool = server.registerTool.bind(server) as (
+		name: string,
+		...rest: unknown[]
+	) => { remove(): void };
+	server.registerTool = ((name: string, ...rest: unknown[]) => {
+		const handle = registerTool(name, ...rest);
+		registered.set(name, handle);
+		return handle;
+	}) as typeof server.registerTool;
+	// Pointer coordinates are in the pixels of the latest screenshot's size.
+	const monitorFor = async (name?: string) =>
+		withScreenshotEdge(await desktop.monitor(name ?? state.monitor), state.screenshotEdge);
 	const act = (work: () => Promise<string>) =>
 		enqueue(work).then(text, failure) as Promise<ReturnType<typeof text>>;
 	const target = async (monitorName: string | undefined, at: ScreenPoint) =>
@@ -157,16 +209,28 @@ function createMcpServer(
 		"screenshot",
 		{
 			description:
-				"Capture a monitor. Every pointer tool takes coordinates in this screenshot's pixels.",
-			inputSchema: monitorArg,
+				"Capture a monitor. Every pointer tool takes coordinates in the pixels of the latest screenshot. small and medium are compact JPEGs that cost far less on free plans and local models; large is full detail.",
+			inputSchema: {
+				...monitorArg,
+				size: z
+					.enum(["small", "medium", "large"])
+					.optional()
+					.describe("Image size; defaults to the previous one"),
+			},
 		},
-		async ({ monitor: name }) => {
+		async ({ monitor: name, size }) => {
 			try {
 				return await enqueue(async () => {
+					const chosen: ScreenshotSize | undefined =
+						size ?? (options.lite && !state.screenshotEdge ? "medium" : undefined);
+					if (chosen) state.screenshotEdge = SCREENSHOT_EDGES[chosen];
 					const monitor: Monitor = await monitorFor(name);
 					state.monitor = monitor.name;
+					const compact =
+						state.screenshotEdge !== undefined &&
+						state.screenshotEdge < SCREENSHOT_EDGES.large;
 					const [image, cursor] = await Promise.all([
-						desktop.screenshot(monitor),
+						desktop.screenshot(monitor, { format: compact ? "jpeg" : "png" }),
 						desktop.cursor(),
 					]);
 					const width = Math.round(monitor.width * monitor.imageScale);
@@ -177,7 +241,7 @@ function createMcpServer(
 							{
 								type: "image" as const,
 								data: image.toString("base64"),
-								mimeType: "image/png",
+								mimeType: compact ? "image/jpeg" : "image/png",
 							},
 							{
 								type: "text" as const,
@@ -322,11 +386,14 @@ function createMcpServer(
 		() =>
 			act(async () => {
 				const windows = await desktop.windows();
-				if (windows.length === 0) return "No windows are open.";
+				if (windows.length === 0)
+					return desktop.sourcePicker === "system"
+						? `${desktop.name} does not let apps list windows. To record one, call start_recording with any screen and ask the user to pick the window in the system's dialog.`
+						: "No windows are open.";
 				return windows
 					.map(
 						(w) =>
-							`${w.address}: ${w.title || "(untitled)"} [${w.appClass}] on ${w.monitor || "?"}, workspace ${w.workspace}${w.focused ? " (focused)" : ""}`,
+							`${w.address}: ${w.title || "(untitled)"}${w.appClass ? ` [${w.appClass}]` : ""}${w.monitor ? ` on ${w.monitor}` : ""}${w.workspace ? `, workspace ${w.workspace}` : ""}${w.focused ? " (focused)" : ""}`,
 					)
 					.join("\n");
 			}),
@@ -337,8 +404,17 @@ function createMcpServer(
 		const screens = monitors.map((m) => `- screen "${m.name}"${m.focused ? " (focused)" : ""}`);
 		const apps = windows
 			.slice(0, 20)
-			.map((w) => `- window "${w.address}": ${w.title || "(untitled)"} [${w.appClass}]`);
-		return [...screens, ...apps].join("\n");
+			.map(
+				(w) =>
+					`- window "${w.address}": ${w.title || "(untitled)"}${w.appClass ? ` [${w.appClass}]` : ""}`,
+			);
+		const note =
+			desktop.sourcePicker === "system"
+				? [
+						`On ${desktop.name} the system's own dialog asks the user what to record, a screen or a window. Pass any screen; the user picks in the dialog.`,
+					]
+				: [];
+		return [...screens, ...apps, ...note].join("\n");
 	};
 
 	server.registerTool(
@@ -350,11 +426,13 @@ function createMcpServer(
 				screen: z
 					.string()
 					.optional()
-					.describe('Monitor name from list_monitors, such as "eDP-1"'),
+					.describe('Monitor name from list_monitors, such as "eDP-1" or "Built-in"'),
 				window: z
 					.string()
 					.optional()
-					.describe('Window address from list_windows, such as "0x55d1c0e4a2b0"'),
+					.describe(
+						'Window address from list_windows, such as "0x55d1c0e4a2b0" or "window:4242:0"',
+					),
 			},
 		},
 		async ({ screen, window }) => {
@@ -367,8 +445,9 @@ function createMcpServer(
 					);
 				}
 				let shareTarget: ShareTarget;
+				let monitorId: number | undefined;
 				if (screen) {
-					await desktop.monitor(screen);
+					monitorId = (await desktop.monitor(screen)).id;
 					shareTarget = { kind: "screen", monitor: screen };
 				} else {
 					const windows = await desktop.windows();
@@ -381,6 +460,51 @@ function createMcpServer(
 						);
 					}
 					shareTarget = { kind: "window", address: match.address };
+				}
+				if (desktop.sourcePicker === "system") {
+					// The system's own dialog asks the person what to share.
+					if (!recording.requestStart())
+						return failure("The recorder window is not open");
+					const started = await waitFor(
+						() => recording.isRecording(),
+						SYSTEM_PICKER_TIMEOUT_MS,
+					);
+					if (!started) recording.cancelStart?.();
+					return started
+						? text(
+								`Recording started. On ${desktop.name} the system asks the user what to share, so check with them that ${screen ? `screen ${screen}` : "the right window"} was picked.`,
+							)
+						: failure(
+								"Recording did not start. The system's screen-sharing dialog may be waiting for the user: ask them to pick what to record there.",
+							);
+				}
+				if (!(desktop instanceof HyprlandDesktop)) {
+					// Showrun picks the source itself here; no system picker is involved.
+					const chosen =
+						shareTarget.kind === "screen"
+							? monitorId !== undefined &&
+								(await recording.selectSource?.({
+									kind: "screen",
+									displayId: monitorId,
+								}))
+							: await recording.selectSource?.({
+									kind: "window",
+									address: shareTarget.address,
+								});
+					if (!chosen)
+						return failure("Showrun could not select that screen or window to record");
+					if (!recording.requestStart())
+						return failure("The recorder window is not open");
+					const started = await waitFor(
+						() => recording.isRecording(),
+						RECORDING_START_TIMEOUT_MS,
+					);
+					if (!started) recording.cancelStart?.();
+					return started
+						? text(`Recording ${screen ? `screen ${screen}` : `window ${window}`}`)
+						: failure(
+								"Recording did not start. A permission prompt or error may be waiting: take a screenshot.",
+							);
 				}
 				const automatic =
 					picker.scriptPath !== null && isPickerConfigured(picker.scriptPath, picker.env);
@@ -473,6 +597,24 @@ function createMcpServer(
 		},
 	);
 
+	registerLiteTools(server, {
+		desktop,
+		monitorFor,
+		rememberMonitor: (monitor) => {
+			state.monitor = monitor.name;
+		},
+		enqueue,
+	});
+
+	if (options.lite) {
+		for (const [name, handle] of registered) {
+			if (LITE_TOOLS.has(name)) continue;
+			handle.remove();
+			registered.delete(name);
+		}
+	}
+	// Only Hyprland has a screen-share picker to set up.
+	if (!(desktop instanceof HyprlandDesktop)) registered.get("set_up_screen_picker")?.remove();
 	return server;
 }
 
@@ -533,19 +675,26 @@ export async function startAgentControlServer(options: {
 	env?: NodeJS.ProcessEnv;
 	configPath: string;
 	recording: AgentRecordingControl;
+	/** Serve on this port; without it, the start-up variable decides. */
+	port?: number;
+	/** The desktop to control; Hyprland's when not given. */
+	createDesktop?: () => AgentDesktop | null;
 }): Promise<(() => Promise<void>) | null> {
 	const env = options.env ?? process.env;
 	// RECORDLY_AGENT_CONTROL still works for setups made before the rename.
-	const port = agentControlPort(env.SHOWRUN_AGENT_CONTROL ?? env.RECORDLY_AGENT_CONTROL);
+	const port =
+		options.port ?? agentControlPort(env.SHOWRUN_AGENT_CONTROL ?? env.RECORDLY_AGENT_CONTROL);
 	if (port === null) return null;
-	const desktop = HyprlandDesktop.detect(env);
+	const desktop: AgentDesktop | null = options.createDesktop
+		? options.createDesktop()
+		: HyprlandDesktop.detect(env);
 	if (!desktop) {
-		console.warn("[agent-control] Only Hyprland sessions are supported for now; not starting.");
+		console.warn("[agent-control] This desktop is not supported yet; not starting.");
 		return null;
 	}
 	const url = `http://127.0.0.1:${port}/mcp`;
 	const token = loadOrCreateToken(options.configPath, url);
-	const state: { monitor?: string } = {};
+	const state: ControlState = {};
 	const enqueue = createActionQueue();
 	let scriptPath: string | null = null;
 	try {
@@ -560,7 +709,9 @@ export async function startAgentControlServer(options: {
 		if (!isAuthorized(request.headers.authorization, token)) {
 			return reply(response, 401, "Unauthorized");
 		}
-		if (request.url !== "/mcp") return reply(response, 404, "Not found");
+		const lite = request.url === AGENT_CONTROL_PATHS.lite;
+		if (request.url !== AGENT_CONTROL_PATHS.full && !lite)
+			return reply(response, 404, "Not found");
 		if (request.method !== "POST") return reply(response, 405, "Method not allowed");
 		let body: unknown;
 		try {
@@ -570,7 +721,9 @@ export async function startAgentControlServer(options: {
 			return reply(response, status, error instanceof Error ? error.message : "Bad request");
 		}
 		// Stateless: a fresh server and transport per request.
-		const server = createMcpServer(desktop, options.recording, state, enqueue, picker);
+		const server = createMcpServer(desktop, options.recording, state, enqueue, picker, {
+			lite,
+		});
 		const transport = new StreamableHTTPServerTransport({
 			sessionIdGenerator: undefined,
 			enableJsonResponse: true,
@@ -590,6 +743,7 @@ export async function startAgentControlServer(options: {
 
 	await new Promise<void>((resolve, reject) => {
 		httpServer.once("error", (error: NodeJS.ErrnoException) => {
+			desktop.close?.();
 			reject(
 				error.code === "EADDRINUSE"
 					? new Error(
@@ -609,6 +763,7 @@ export async function startAgentControlServer(options: {
 	console.log(`[agent-control] Listening on ${url}; connection details in ${options.configPath}`);
 	return () =>
 		new Promise<void>((resolve) => {
+			desktop.close?.();
 			httpServer.close(() => resolve());
 			// Idle keep-alive connections would otherwise hold the port open.
 			httpServer.closeAllConnections();

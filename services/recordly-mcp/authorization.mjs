@@ -22,6 +22,8 @@ const recording = new Set([
 export function allowed(scope, key, readOnly) {
 	const permissions = permissionsForScope(scope);
 	if (key === "doctor") return permissions.size > 0;
+	// Desktop control reaches every app on screen, so only full access has it.
+	if (key === "desktop" || key.startsWith("desktop_")) return scope === "full";
 	if (recording.has(key)) return permissions.has("capture");
 	if (key === "record_demo") return permissions.has("demo");
 	if (key === "trash_project") return permissions.has("trash");

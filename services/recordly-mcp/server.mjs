@@ -16,6 +16,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { accessLevel, allowed } from "./authorization.mjs";
 import { registerCapture } from "./capture.mjs";
+import { registerDesktop } from "./desktop.mjs";
 import { registerDoctor } from "./doctor.mjs";
 import { registerInspection } from "./inspection.mjs";
 import { registerLive } from "./live.mjs";
@@ -33,7 +34,7 @@ const server = new McpServer(
 	{ name: "recordly", version: "1.0.0" },
 	{
 		instructions: desktop
-			? "Start a named begin_review before related edits and save the reviewId. Use preview_frames before editing, compare_preview after, and review_edits before exporting. Let Recordly render and style the cursor. Never draw a pointer overlay into a walkthrough. Preserve existing pointer tracks. For background window recordings, operate the real controls and log coordinates and press and release times for set_pointer_track. After editing the pointer or clips, run edit_timeline auto_zoom. Recordly shifts both zoom boundaries 500 ms later where space permits. Do not anticipate clicks with manual zooms or add a second offset. Leave click effects and bounce off unless requested. Use drag gestures for continuous adjustments."
+			? "Start a named begin_review before related edits and save the reviewId. Use preview_frames before editing, compare_preview after, and review_edits before exporting. Let Recordly render and style the cursor. Never draw a pointer overlay into a walkthrough. Preserve existing pointer tracks. For background window recordings, operate the real controls and log coordinates and press and release times for set_pointer_track. After editing the pointer or clips, run edit_timeline auto_zoom. Recordly shifts both zoom boundaries 500 ms later where space permits. Do not anticipate clicks with manual zooms or add a second offset. Leave click effects and bounce off unless requested. Use drag gestures for continuous adjustments. When desktop_* tools are listed, they see and operate the whole desktop. Ask the user which screen or window to record before desktop_start_recording. Prefer desktop_run_steps, desktop_click_text and desktop_read_screen, which take fewer requests than single clicks and screenshots."
 			: "Inspect the saved revision before editing. Save edits under a new title. Use a managed desktop connection for live editing and export.",
 	},
 );
@@ -431,4 +432,8 @@ if (media) registerInspection({ tool, media, ProjectError, resolveExport: regist
 if (desktop)
 	registerLive({ tool, root, media, ProjectError, read, name, create, title, ...registry });
 else registerDoctor({ tool, root, media });
+// Showrun's desktop control, when its switch is on. The bridge adds the
+// desktop_* tools only while Showrun's local control server is running.
+if (desktop && allowed(scope, "desktop"))
+	registerDesktop({ server, canUse: async () => allowed(await accessLevel(), "desktop") });
 await server.connect(new StdioServerTransport());

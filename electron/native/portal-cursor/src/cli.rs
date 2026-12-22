@@ -27,6 +27,12 @@ pub struct Cli {
     )]
     pub pointer_devices: bool,
 
+    #[arg(
+        long,
+        help = "Control the pointer and keyboard through the RemoteDesktop portal, reading JSON commands on stdin"
+    )]
+    pub remote_desktop: bool,
+
     #[arg(long, help = "Print cursor metadata events to stdout")]
     pub print: bool,
 

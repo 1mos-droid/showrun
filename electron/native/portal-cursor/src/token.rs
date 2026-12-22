@@ -12,6 +12,12 @@ pub fn default_path() -> PathBuf {
     base.join("recordly").join("portal-screencast.token")
 }
 
+/// Where the `RemoteDesktop` session's restore token is kept, apart from the screen cast's.
+#[must_use]
+pub fn default_remote_desktop_path() -> PathBuf {
+    default_path().with_file_name("portal-remote-desktop.token")
+}
+
 #[must_use]
 pub fn load(path: &Path) -> Option<String> {
     fs::read_to_string(path)

@@ -17,13 +17,9 @@ import {
 	Tray,
 } from "electron";
 import { hasCompletedOnboarding } from "../src/shared/onboarding";
-import { startAgentControlServer } from "./agent/agentControlServer";
+import { createDesktopControl } from "./agent/desktopControl";
 import { createHudStartRequests } from "./agent/hudStartRequests";
-import { isDemoSession } from "./agentDemo";
-import { activateFromDesktopIcon } from "./appActivation";
-import { createAppLinkRelay, findActivationLink, shouldForwardPlainLaunch } from "./appLinkRelay";
-import { initializeInstanceSession, RECORDINGS_DIR, usesPrimaryInstanceSession } from "./appPaths";
-import { readAppSetting, writeAppSetting } from "./appSettingsStore";
+import { createAgentDesktop, selectAgentRecordingSource } from "./agent/platformDesktop";
 import {
 	configurePicker,
 	installPickerScript,
@@ -31,6 +27,11 @@ import {
 	PORTAL_RESTART_COMMAND,
 	pickerScriptPath,
 } from "./agent/sharePicker";
+import { isDemoSession } from "./agentDemo";
+import { activateFromDesktopIcon } from "./appActivation";
+import { createAppLinkRelay, findActivationLink, shouldForwardPlainLaunch } from "./appLinkRelay";
+import { initializeInstanceSession, RECORDINGS_DIR, usesPrimaryInstanceSession } from "./appPaths";
+import { readAppSetting, writeAppSetting } from "./appSettingsStore";
 import { createAuthCallbackController } from "./authCallback";
 import { showCursor } from "./cursorHider";
 import {
@@ -1632,21 +1633,32 @@ app.whenReady().then(async () => {
 	ipcMain.handle("agent-start-listener-ready", (event) =>
 		agentHudStarts.listenerReady(event.sender),
 	);
-	void startAgentControlServer({
+	const desktopControl = createDesktopControl({
 		configPath: path.join(app.getPath("userData"), "agent-control.json"),
+		readSetting: readAppSetting,
+		writeSetting: (key, value) => writeAppSetting(key, value),
+		createDesktop: () => createAgentDesktop(),
 		recording: {
+			selectSource: (target) => selectAgentRecordingSource(target),
 			isRecording: () => desktopRecordingActive,
 			requestStart: () => {
-				// Agent control runs only on Hyprland, where the system picker chooses
-				// the screen; without a source the recorder would block on an alert.
-				if (!selectedSource) selectLinuxPortalSource();
+				// On Hyprland the system picker chooses the screen; without a source
+				// the recorder would block on an alert. Elsewhere the agent chose one.
+				if (!selectedSource && process.platform === "linux") selectLinuxPortalSource();
 				agentHudStarts.request();
 				return true;
 			},
 			cancelStart: () => agentHudStarts.cancel(),
 			requestStop: requestStopRecording,
 		},
-	}).catch((error) => console.error("[agent-control] Could not start:", error));
+	});
+	ipcMain.handle("desktop-control", (event, enabled: unknown) => {
+		if (!isTrustedRenderer(event)) throw new Error("Invalid renderer");
+		return desktopControl.apply(typeof enabled === "boolean" ? enabled : undefined);
+	});
+	void desktopControl
+		.init()
+		.catch((error) => console.error("[agent-control] Could not start:", error));
 	if (process.platform !== "darwin") {
 		void appLinks.listen(bringAppForward);
 		app.on("browser-window-focus", () => void appLinks.markFocused());

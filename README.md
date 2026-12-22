@@ -22,17 +22,22 @@ Showrun is an independent fork of [Recordly](https://github.com/webadderallorg/R
 
 ## Let an agent record a demo
 
-Agent control currently supports Linux on Hyprland, using `ydotool` (with `ydotoold` running), `wtype` and `grim`.
+Agent control works on Windows, macOS and Linux (X11, Hyprland, GNOME, KDE and other Wayland desktops with the RemoteDesktop portal).
 
-1. Start Showrun with agent control turned on:
+| Desktop | What it uses | What to install |
+| --- | --- | --- |
+| Windows | Windows' own input (`SendInput`) | Nothing |
+| macOS | macOS's own events | Nothing. macOS asks once for Accessibility permission (System Settings > Privacy & Security > Accessibility). |
+| Linux on X11 | `xdotool` | `xdotool` |
+| Linux on Hyprland | Hyprland, `ydotool` (with `ydotoold` running), `wtype`, `grim` | Those four |
+| GNOME, KDE and other Wayland desktops | The system's RemoteDesktop and Screenshot portals, through Showrun's portal helper | Nothing. The desktop asks once to allow remote control. |
 
-   ```sh
-   SHOWRUN_AGENT_CONTROL=1 npm run dev
-   ```
+`tesseract` is optional everywhere. With it, agents can read text on screen and click a button by its label.
 
+1. Turn on **Desktop control** in Connect agents. Agents you connect there get the desktop tools straight away. You can also start Showrun with `SHOWRUN_AGENT_CONTROL=1`, which keeps it on.
 2. Showrun writes its address and access token to `agent-control.json` in its user data folder (`~/.config/Showrun-dev/` in development). That file contains a ready-made `claude mcp add …` command for Claude Code.
-3. Ask the agent to record a demo. The agent asks you which screen or window to record, then Showrun starts recording it.
-4. To skip Hyprland's screen-share picker, let the agent run `set_up_screen_picker` once (it asks first). It adds this to `~/.config/hypr/xdph.conf`, keeping a backup (the path is your own, and `Showrun-dev` in development):
+3. Ask the agent to record a demo. The agent asks you which screen or window to record, then Showrun starts recording it. On Windows, macOS and X11, Showrun selects it itself, with no picker. On GNOME, KDE and other Wayland desktops, you pick it in the system's sharing dialog.
+4. On Hyprland, to skip its screen-share picker, let the agent run `set_up_screen_picker` once (it asks first). It adds this to `~/.config/hypr/xdph.conf`, keeping a backup (the path is your own, and `Showrun-dev` in development):
 
    ```
    screencopy {
@@ -42,7 +47,33 @@ Agent control currently supports Linux on Hyprland, using `ydotool` (with `ydoto
 
    Then restart the portal with `systemctl --user restart xdg-desktop-portal-hyprland`. Showrun's picker answers only for a screen an agent chose in the last 45 seconds; every other screen share still shows the normal picker.
 
-The server is off unless the variable is set, listens only on this computer, refuses requests from web pages and requires the token.
+The server is off unless the switch or the variable turns it on, listens only on this computer, refuses requests from web pages and requires the token.
+
+### Free plans and local models
+
+Free plans count requests, and local models are slower and less precise at clicking from screenshots. Showrun has a lighter connection for them at `/mcp/lite` (the `liteUrl` in `agent-control.json`). It offers eight tools instead of sixteen:
+
+- `read_screen` lists the text on screen with the point to click each line. It sends no image, so models without image input can drive the desktop too. It needs Tesseract (`sudo pacman -S tesseract tesseract-data-eng`).
+- `click_text` clicks a button or menu item by its label, such as "Save", so the model never has to work out coordinates.
+- `run_steps` runs up to 30 actions (clicks, typing, keys, waits, scrolling, focusing a window) in one request, and can send back the screen as text or a picture at the end.
+- `screenshot` takes `size: "small"` or `"medium"` for compact JPEGs, which cost a fraction of a full-size PNG.
+
+The full connection at `/mcp` has these tools too.
+
+To use a local model in LM Studio (0.3.17 or later), load a model that supports tool use, open the Program tab, choose Install > Edit mcp.json and add Showrun with your token from `agent-control.json`:
+
+```json
+{
+  "mcpServers": {
+    "showrun": {
+      "url": "http://127.0.0.1:47615/mcp/lite",
+      "headers": { "Authorization": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+Any other app that connects to MCP servers over HTTP with a header works the same way. ChatGPT's free web app cannot reach a server on your computer.
 
 ## Develop
 

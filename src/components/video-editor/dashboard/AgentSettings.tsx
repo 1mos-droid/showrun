@@ -13,6 +13,7 @@ import { agentClients as clients } from "@/shared/agentClients";
 import type { AgentAction, AgentClient, AgentStatus, Scope } from "@/shared/editorAgent";
 import { AgentPermissions } from "./AgentPermissions";
 import { AgentPicker } from "./AgentPicker";
+import { DesktopControlCard } from "./DesktopControlCard";
 import { notifyAgentSetup, publishAgentChange, subscribeAgentForm } from "./agentSetup";
 import { type ConfigFormat, formatConnection, formats } from "./mcpConfig";
 
@@ -129,7 +130,10 @@ function ConnectionForm({
 	}
 
 	const form = !client ? (
-		<AgentPicker state={state} detected={detected} onChoose={choose} inDialog={inDialog} />
+		<div className="flex min-h-0 w-full flex-1 flex-col gap-3">
+			<DesktopControlCard />
+			<AgentPicker state={state} detected={detected} onChoose={choose} inDialog={inDialog} />
+		</div>
 	) : (
 		<div className="flex w-full flex-col gap-4 text-sm">
 			<div className="flex items-center gap-2">

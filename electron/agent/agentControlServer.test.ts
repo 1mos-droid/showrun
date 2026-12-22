@@ -2,7 +2,13 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+// @ts-expect-error The agent server package is plain JavaScript.
+import { registerDesktop } from "../../services/recordly-mcp/desktop.mjs";
 import {
 	agentControlPort,
 	DEFAULT_AGENT_CONTROL_PORT,
@@ -11,6 +17,7 @@ import {
 	loadOrCreateToken,
 	startAgentControlServer,
 } from "./agentControlServer";
+import { ElectronDesktop, type InputDriver } from "./electronDesktop";
 
 describe("agentControlPort", () => {
 	it("is off unless enabled", () => {
@@ -129,8 +136,8 @@ describe("agent control server", () => {
 		return JSON.parse(fs.readFileSync(configPath, "utf8")) as { token: string; url: string };
 	}
 
-	const call = (token: string, body: unknown) =>
-		fetch(`http://127.0.0.1:${port}/mcp`, {
+	const call = (token: string, body: unknown, route = "/mcp") =>
+		fetch(`http://127.0.0.1:${port}${route}`, {
 			method: "POST",
 			headers: {
 				Authorization: `Bearer ${token}`,
@@ -203,6 +210,139 @@ describe("agent control server", () => {
 		expect(moved.result.isError).toBeFalsy();
 		expect(dispatched.at(-1)).toBe("dispatch hl.dsp.cursor.move({x=300, y=200})");
 		expect(dispatched.length).toBeGreaterThan(1);
+	});
+
+	it("offers a lite tool set that runs several steps in one call", async () => {
+		const { token } = await start();
+		const config = JSON.parse(fs.readFileSync(path.join(dir, "agent-control.json"), "utf8"));
+		expect(config.liteUrl).toBe(`http://127.0.0.1:${port}/mcp/lite`);
+		const list = await (
+			await call(token, { jsonrpc: "2.0", id: 1, method: "tools/list" }, "/mcp/lite")
+		).json();
+		const names = list.result.tools.map((tool: { name: string }) => tool.name).sort();
+		expect(names).toEqual([
+			"click_text",
+			"list_windows",
+			"read_screen",
+			"recording_status",
+			"run_steps",
+			"screenshot",
+			"start_recording",
+			"stop_recording",
+		]);
+		const ran = await (
+			await call(
+				token,
+				{
+					jsonrpc: "2.0",
+					id: 2,
+					method: "tools/call",
+					params: {
+						name: "run_steps",
+						arguments: {
+							steps: [
+								{ do: "focus_window", window: "0x5a1b2c3d" },
+								{ do: "move", x: 40, y: 50 },
+								{ do: "wait", ms: 1 },
+								{ do: "drag", x: 1, y: 1 },
+								{ do: "wait", ms: 1 },
+							],
+						},
+					},
+				},
+				"/mcp/lite",
+			)
+		).json();
+		expect(ran.result.isError).toBe(true);
+		expect(ran.result.content[0].text).toContain("1. focused 0x5a1b2c3d");
+		expect(ran.result.content[0].text).toContain("Stopped at step 4");
+		expect(dispatched).toContain('dispatch hl.dsp.focus({window="address:0x5a1b2c3d"})');
+		expect(dispatched.at(-1)).toBe("dispatch hl.dsp.cursor.move({x=40, y=50})");
+		// The full set still has every tool, the lite ones included.
+		const full = await (
+			await call(token, { jsonrpc: "2.0", id: 3, method: "tools/list" })
+		).json();
+		expect(full.result.tools.map((tool: { name: string }) => tool.name)).toEqual(
+			expect.arrayContaining(["drag", "press_keys", "run_steps", "read_screen"]),
+		);
+	});
+
+	it("works from an MCP client the way LM Studio connects, with simple tool schemas", async () => {
+		const { token } = await start();
+		// LM Studio and similar apps take a URL and an Authorization header.
+		const client = new Client({ name: "local-model-app", version: "1.0.0" });
+		await client.connect(
+			new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp/lite`), {
+				requestInit: { headers: { Authorization: `Bearer ${token}` } },
+			}),
+		);
+		try {
+			const { tools } = await client.listTools();
+			// Small local models stumble on unions and references in schemas.
+			const schemas = JSON.stringify(tools.map((tool) => tool.inputSchema));
+			expect(schemas).not.toMatch(/"(anyOf|oneOf|allOf|\$ref)"/);
+			const prompt = tools.map((tool) => `${tool.name} ${tool.description}`).join(" ");
+			// The whole lite tool list stays small enough for a short context.
+			expect(prompt.length).toBeLessThan(3000);
+			const result = await client.callTool({
+				name: "run_steps",
+				arguments: { steps: [{ do: "move", x: 5, y: 6 }] },
+			});
+			expect(result.isError).toBeFalsy();
+			expect(dispatched.at(-1)).toBe("dispatch hl.dsp.cursor.move({x=5, y=6})");
+		} finally {
+			await client.close();
+		}
+	});
+
+	it("reaches agents connected through Connect agents as desktop_* tools", async () => {
+		await start();
+		// The editor agent server every connected app already runs.
+		const editor = new McpServer({ name: "recordly", version: "0" });
+		editor.registerTool("list_projects", { description: "List." }, async () => ({
+			content: [],
+		}));
+		const stopBridge = registerDesktop({
+			server: editor,
+			canUse: async () => true,
+			configPath: path.join(dir, "agent-control.json"),
+			pollMs: 50,
+		});
+		const [a, b] = InMemoryTransport.createLinkedPair();
+		await editor.connect(a);
+		const agent = new Client({ name: "claude", version: "0" });
+		await agent.connect(b);
+		try {
+			let names: string[] = [];
+			for (let i = 0; i < 60 && !names.includes("desktop_run_steps"); i++) {
+				await new Promise((resolve) => setTimeout(resolve, 50));
+				names = (await agent.listTools()).tools.map((tool) => tool.name);
+			}
+			expect(names).toEqual(
+				expect.arrayContaining([
+					"desktop_screenshot",
+					"desktop_click",
+					"desktop_run_steps",
+					"desktop_read_screen",
+					"desktop_start_recording",
+				]),
+			);
+			const result = await agent.callTool({
+				name: "desktop_run_steps",
+				arguments: { steps: [{ do: "move", x: 7, y: 8 }] },
+			});
+			expect(result.isError).toBeFalsy();
+			expect(dispatched.at(-1)).toBe("dispatch hl.dsp.cursor.move({x=7, y=8})");
+			// Bad arguments are caught before they reach the desktop.
+			const bad = await agent.callTool({
+				name: "desktop_run_steps",
+				arguments: { steps: [{ do: "launch" }] },
+			});
+			expect(bad.isError).toBe(true);
+		} finally {
+			stopBridge();
+			await agent.close();
+		}
 	});
 
 	it("falls back to the legacy dispatcher for hyprlang configs", async () => {
@@ -305,6 +445,142 @@ describe("agent control server", () => {
 		const result = await callTool(token, "start_recording", { screen: "HDMI-9" });
 		expect(result.isError).toBe(true);
 		expect(result.content[0].text).toContain('No monitor named "HDMI-9"');
+	});
+
+	describe("on desktops other than Hyprland", () => {
+		const moves: string[] = [];
+		const input: InputDriver = {
+			glide: async (points) => {
+				moves.push(`glide ${points.at(-1)?.x},${points.at(-1)?.y}`);
+			},
+			button: async (button, action, count) => {
+				moves.push(`${button} ${action} ${count ?? 1}`);
+			},
+			scroll: async () => {},
+			type: async (text) => {
+				moves.push(`type ${text}`);
+			},
+			keys: async () => {},
+			focus: async () => {},
+		};
+		const otherDesktop = () =>
+			new ElectronDesktop({
+				name: "Windows",
+				displays: {
+					getAllDisplays: () => [
+						{
+							id: 7,
+							label: "Built-in",
+							bounds: { x: 0, y: 0, width: 1280, height: 800 },
+							scaleFactor: 1,
+						},
+					],
+					getCursorScreenPoint: () => ({ x: 0, y: 0 }),
+					getDisplayNearestPoint: () => ({ id: 7 }),
+				},
+				captureScreens: async () => [],
+				listWindows: async () => [
+					{ id: "window:4242:0", name: "Notes", appName: "Notepad" },
+				],
+				input,
+			});
+
+		async function startOther(
+			recording: Parameters<typeof startAgentControlServer>[0]["recording"],
+		) {
+			const configPath = path.join(dir, "agent-control.json");
+			stop = await startAgentControlServer({
+				configPath,
+				env: { SHOWRUN_AGENT_CONTROL: String(port) },
+				recording,
+				createDesktop: otherDesktop,
+			});
+			return JSON.parse(fs.readFileSync(configPath, "utf8")) as { token: string };
+		}
+
+		it("selects the chosen screen or window itself and records, with no picker", async () => {
+			const chosen: unknown[] = [];
+			const { token } = await startOther({
+				...startingRecorder(),
+				selectSource: async (target) => {
+					chosen.push(target);
+					return true;
+				},
+			});
+			const tools = (
+				await (await call(token, { jsonrpc: "2.0", id: 1, method: "tools/list" })).json()
+			).result.tools.map((tool: { name: string }) => tool.name);
+			expect(tools).toContain("start_recording");
+			expect(tools).not.toContain("set_up_screen_picker");
+
+			const choices = await callTool(token, "start_recording", {});
+			expect(choices.content[0].text).toContain('screen "Built-in"');
+			expect(choices.content[0].text).toContain('window "window:4242:0": Notes [Notepad]');
+
+			expect(
+				(await callTool(token, "start_recording", { screen: "Built-in" })).content[0].text,
+			).toBe("Recording screen Built-in");
+			expect(chosen).toEqual([{ kind: "screen", displayId: 7 }]);
+		});
+
+		it("records a window by its source id", async () => {
+			const chosen: unknown[] = [];
+			const { token } = await startOther({
+				...startingRecorder(),
+				selectSource: async (target) => {
+					chosen.push(target);
+					return true;
+				},
+			});
+			const result = await callTool(token, "start_recording", { window: "window:4242:0" });
+			expect(result.isError).toBeFalsy();
+			expect(chosen).toEqual([{ kind: "window", address: "window:4242:0" }]);
+		});
+
+		it("says so when the source could not be selected", async () => {
+			let starts = 0;
+			const { token } = await startOther({
+				...startingRecorder(() => starts++),
+				selectSource: async () => false,
+			});
+			const result = await callTool(token, "start_recording", { screen: "Built-in" });
+			expect(result.isError).toBe(true);
+			expect(starts).toBe(0);
+		});
+
+		it("leaves the choice to the system's dialog where the system chooses", async () => {
+			const configPath = path.join(dir, "agent-control.json");
+			let starts = 0;
+			stop = await startAgentControlServer({
+				configPath,
+				env: { SHOWRUN_AGENT_CONTROL: String(port) },
+				recording: { ...startingRecorder(() => starts++), selectSource: async () => false },
+				createDesktop: () =>
+					new Proxy(otherDesktop(), {
+						get: (target, key) =>
+							key === "sourcePicker" ? "system" : Reflect.get(target, key, target),
+					}),
+			});
+			const { token } = JSON.parse(fs.readFileSync(configPath, "utf8"));
+			const choices = await callTool(token, "start_recording", {});
+			expect(choices.content[0].text).toContain("the system's own dialog asks the user");
+			const result = await callTool(token, "start_recording", { screen: "Built-in" });
+			expect(result.isError).toBeFalsy();
+			expect(result.content[0].text).toContain(
+				"check with them that screen Built-in was picked",
+			);
+			expect(starts).toBe(1);
+		});
+
+		it("moves, clicks and types through the desktop's own input", async () => {
+			moves.length = 0;
+			const { token } = await startOther(startingRecorder());
+			expect((await callTool(token, "click", { x: 100, y: 50 })).isError).toBeFalsy();
+			expect((await callTool(token, "type_text", { text: "hello" })).isError).toBeFalsy();
+			expect(moves[0]).toMatch(/^glide /);
+			expect(moves).toContain("left click 1");
+			expect(moves).toContain("type hello");
+		});
 	});
 
 	it("answers an oversized body with 413 instead of dropping the connection", async () => {
