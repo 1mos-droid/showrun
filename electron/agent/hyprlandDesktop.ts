@@ -291,6 +291,12 @@ export const CURSOR_MOVE_SYNTAXES = [
 	(point: ScreenPoint) => `movecursor ${point.x} ${point.y}`,
 ];
 
+/** Focusing a window, in the Lua (0.57+) and hyprlang dispatch syntaxes. */
+export const FOCUS_WINDOW_SYNTAXES = [
+	(address: string) => `hl.dsp.focus({window="address:${address}"})`,
+	(address: string) => `focuswindow address:${address}`,
+];
+
 export class HyprlandDesktop {
 	private cursorMove: ((point: ScreenPoint) => string) | null = null;
 
@@ -344,13 +350,35 @@ export class HyprlandDesktop {
 		return point;
 	}
 
-	async screenshot(monitor: Monitor): Promise<Buffer> {
-		const { stdout } = await tool(
-			"grim",
-			["-o", monitor.name, "-s", String(monitor.imageScale), "-t", "png", "-"],
-			{ encoding: "buffer" },
-		);
+	/**
+	 * Captures a monitor at `scale` image pixels per logical pixel (the
+	 * monitor's screenshot scale by default). JPEG is several times smaller
+	 * than PNG, which matters for models and plans that count every image.
+	 */
+	async screenshot(
+		monitor: Monitor,
+		options: { scale?: number; format?: "png" | "jpeg"; quality?: number } = {},
+	): Promise<Buffer> {
+		const { scale = monitor.imageScale, format = "png", quality = 70 } = options;
+		const args = ["-o", monitor.name, "-s", String(scale), "-t", format];
+		if (format === "jpeg")
+			args.push("-q", String(Math.round(Math.min(100, Math.max(1, quality)))));
+		const { stdout } = await tool("grim", [...args, "-"], { encoding: "buffer" });
 		return stdout as unknown as Buffer;
+	}
+
+	/** Brings a window to the front by its Hyprland address. */
+	async focusWindow(address: string) {
+		if (!/^0x[0-9a-f]+$/i.test(address)) throw new Error(`Bad window address "${address}"`);
+		let failure: unknown;
+		for (const syntax of FOCUS_WINDOW_SYNTAXES) {
+			try {
+				return await this.dispatch(syntax(address));
+			} catch (error) {
+				failure = error;
+			}
+		}
+		throw failure;
 	}
 
 	private async moveCursor(point: ScreenPoint) {

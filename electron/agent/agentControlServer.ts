@@ -10,6 +10,12 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { globalToImage, HyprlandDesktop, imageToGlobal, type Monitor } from "./hyprlandDesktop";
 import {
+	registerLiteTools,
+	SCREENSHOT_EDGES,
+	type ScreenshotSize,
+	withScreenshotEdge,
+} from "./liteTools";
+import {
 	clearPendingSelection,
 	configurePicker,
 	installPickerScript,
@@ -82,6 +88,8 @@ function writeConfig(configPath: string, url: string, token: string) {
 	fs.mkdirSync(path.dirname(configPath), { recursive: true });
 	const config = {
 		url,
+		// Fewer, cheaper tools for free plans and local models.
+		liteUrl: `${url}/lite`,
 		token,
 		claudeCode: `claude mcp add --transport http showrun-agent ${url} --header "Authorization: Bearer ${token}"`,
 	};
@@ -132,17 +140,51 @@ function createActionQueue() {
 
 type PickerContext = { scriptPath: string | null; env: NodeJS.ProcessEnv };
 
+type ControlState = { monitor?: string; screenshotEdge?: number };
+
+/**
+ * The tools a lite connection offers: fewer, cheaper ones for free plans and
+ * local models, whose context and request budgets are small.
+ */
+export const LITE_TOOLS = new Set([
+	"screenshot",
+	"read_screen",
+	"click_text",
+	"run_steps",
+	"list_windows",
+	"recording_status",
+	"start_recording",
+	"stop_recording",
+]);
+
+/** The URL path for each tool set. */
+export const AGENT_CONTROL_PATHS = { full: "/mcp", lite: "/mcp/lite" } as const;
+
 const runFile = promisify(execFile);
 
 function createMcpServer(
 	desktop: HyprlandDesktop,
 	recording: AgentRecordingControl,
-	state: { monitor?: string },
+	state: ControlState,
 	enqueue: ReturnType<typeof createActionQueue>,
 	picker: PickerContext,
+	options: { lite?: boolean } = {},
 ) {
 	const server = new McpServer({ name: "showrun-agent", version: "0.1.0" });
-	const monitorFor = (name?: string) => desktop.monitor(name ?? state.monitor);
+	// Every tool goes through this, so a lite connection can drop the rest.
+	const registered = new Map<string, { remove(): void }>();
+	const registerTool = server.registerTool.bind(server) as (
+		name: string,
+		...rest: unknown[]
+	) => { remove(): void };
+	server.registerTool = ((name: string, ...rest: unknown[]) => {
+		const handle = registerTool(name, ...rest);
+		registered.set(name, handle);
+		return handle;
+	}) as typeof server.registerTool;
+	// Pointer coordinates are in the pixels of the latest screenshot's size.
+	const monitorFor = async (name?: string) =>
+		withScreenshotEdge(await desktop.monitor(name ?? state.monitor), state.screenshotEdge);
 	const act = (work: () => Promise<string>) =>
 		enqueue(work).then(text, failure) as Promise<ReturnType<typeof text>>;
 	const target = async (monitorName: string | undefined, at: ScreenPoint) =>
@@ -152,16 +194,28 @@ function createMcpServer(
 		"screenshot",
 		{
 			description:
-				"Capture a monitor. Every pointer tool takes coordinates in this screenshot's pixels.",
-			inputSchema: monitorArg,
+				"Capture a monitor. Every pointer tool takes coordinates in the pixels of the latest screenshot. small and medium are compact JPEGs that cost far less on free plans and local models; large is full detail.",
+			inputSchema: {
+				...monitorArg,
+				size: z
+					.enum(["small", "medium", "large"])
+					.optional()
+					.describe("Image size; defaults to the previous one"),
+			},
 		},
-		async ({ monitor: name }) => {
+		async ({ monitor: name, size }) => {
 			try {
 				return await enqueue(async () => {
+					const chosen: ScreenshotSize | undefined =
+						size ?? (options.lite && !state.screenshotEdge ? "medium" : undefined);
+					if (chosen) state.screenshotEdge = SCREENSHOT_EDGES[chosen];
 					const monitor: Monitor = await monitorFor(name);
 					state.monitor = monitor.name;
+					const compact =
+						state.screenshotEdge !== undefined &&
+						state.screenshotEdge < SCREENSHOT_EDGES.large;
 					const [image, cursor] = await Promise.all([
-						desktop.screenshot(monitor),
+						desktop.screenshot(monitor, { format: compact ? "jpeg" : "png" }),
 						desktop.cursor(),
 					]);
 					const width = Math.round(monitor.width * monitor.imageScale);
@@ -172,7 +226,7 @@ function createMcpServer(
 							{
 								type: "image" as const,
 								data: image.toString("base64"),
-								mimeType: "image/png",
+								mimeType: compact ? "image/jpeg" : "image/png",
 							},
 							{
 								type: "text" as const,
@@ -467,6 +521,18 @@ function createMcpServer(
 		},
 	);
 
+	registerLiteTools(server, {
+		desktop,
+		monitorFor,
+		rememberMonitor: (monitor) => {
+			state.monitor = monitor.name;
+		},
+		enqueue,
+	});
+
+	if (options.lite) {
+		for (const [name, handle] of registered) if (!LITE_TOOLS.has(name)) handle.remove();
+	}
 	return server;
 }
 
@@ -539,7 +605,7 @@ export async function startAgentControlServer(options: {
 	}
 	const url = `http://127.0.0.1:${port}/mcp`;
 	const token = loadOrCreateToken(options.configPath, url);
-	const state: { monitor?: string } = {};
+	const state: ControlState = {};
 	const enqueue = createActionQueue();
 	let scriptPath: string | null = null;
 	try {
@@ -554,7 +620,9 @@ export async function startAgentControlServer(options: {
 		if (!isAuthorized(request.headers.authorization, token)) {
 			return reply(response, 401, "Unauthorized");
 		}
-		if (request.url !== "/mcp") return reply(response, 404, "Not found");
+		const lite = request.url === AGENT_CONTROL_PATHS.lite;
+		if (request.url !== AGENT_CONTROL_PATHS.full && !lite)
+			return reply(response, 404, "Not found");
 		if (request.method !== "POST") return reply(response, 405, "Method not allowed");
 		let body: unknown;
 		try {
@@ -564,7 +632,9 @@ export async function startAgentControlServer(options: {
 			return reply(response, status, error instanceof Error ? error.message : "Bad request");
 		}
 		// Stateless: a fresh server and transport per request.
-		const server = createMcpServer(desktop, options.recording, state, enqueue, picker);
+		const server = createMcpServer(desktop, options.recording, state, enqueue, picker, {
+			lite,
+		});
 		const transport = new StreamableHTTPServerTransport({
 			sessionIdGenerator: undefined,
 			enableJsonResponse: true,

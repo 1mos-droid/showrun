@@ -2,6 +2,8 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	agentControlPort,
@@ -129,8 +131,8 @@ describe("agent control server", () => {
 		return JSON.parse(fs.readFileSync(configPath, "utf8")) as { token: string; url: string };
 	}
 
-	const call = (token: string, body: unknown) =>
-		fetch(`http://127.0.0.1:${port}/mcp`, {
+	const call = (token: string, body: unknown, route = "/mcp") =>
+		fetch(`http://127.0.0.1:${port}${route}`, {
 			method: "POST",
 			headers: {
 				Authorization: `Bearer ${token}`,
@@ -203,6 +205,89 @@ describe("agent control server", () => {
 		expect(moved.result.isError).toBeFalsy();
 		expect(dispatched.at(-1)).toBe("dispatch hl.dsp.cursor.move({x=300, y=200})");
 		expect(dispatched.length).toBeGreaterThan(1);
+	});
+
+	it("offers a lite tool set that runs several steps in one call", async () => {
+		const { token } = await start();
+		const config = JSON.parse(fs.readFileSync(path.join(dir, "agent-control.json"), "utf8"));
+		expect(config.liteUrl).toBe(`http://127.0.0.1:${port}/mcp/lite`);
+		const list = await (
+			await call(token, { jsonrpc: "2.0", id: 1, method: "tools/list" }, "/mcp/lite")
+		).json();
+		const names = list.result.tools.map((tool: { name: string }) => tool.name).sort();
+		expect(names).toEqual([
+			"click_text",
+			"list_windows",
+			"read_screen",
+			"recording_status",
+			"run_steps",
+			"screenshot",
+			"start_recording",
+			"stop_recording",
+		]);
+		const ran = await (
+			await call(
+				token,
+				{
+					jsonrpc: "2.0",
+					id: 2,
+					method: "tools/call",
+					params: {
+						name: "run_steps",
+						arguments: {
+							steps: [
+								{ do: "focus_window", window: "0x5a1b2c3d" },
+								{ do: "move", x: 40, y: 50 },
+								{ do: "wait", ms: 1 },
+								{ do: "drag", x: 1, y: 1 },
+								{ do: "wait", ms: 1 },
+							],
+						},
+					},
+				},
+				"/mcp/lite",
+			)
+		).json();
+		expect(ran.result.isError).toBe(true);
+		expect(ran.result.content[0].text).toContain("1. focused 0x5a1b2c3d");
+		expect(ran.result.content[0].text).toContain("Stopped at step 4");
+		expect(dispatched).toContain('dispatch hl.dsp.focus({window="address:0x5a1b2c3d"})');
+		expect(dispatched.at(-1)).toBe("dispatch hl.dsp.cursor.move({x=40, y=50})");
+		// The full set still has every tool, the lite ones included.
+		const full = await (
+			await call(token, { jsonrpc: "2.0", id: 3, method: "tools/list" })
+		).json();
+		expect(full.result.tools.map((tool: { name: string }) => tool.name)).toEqual(
+			expect.arrayContaining(["drag", "press_keys", "run_steps", "read_screen"]),
+		);
+	});
+
+	it("works from an MCP client the way LM Studio connects, with simple tool schemas", async () => {
+		const { token } = await start();
+		// LM Studio and similar apps take a URL and an Authorization header.
+		const client = new Client({ name: "local-model-app", version: "1.0.0" });
+		await client.connect(
+			new StreamableHTTPClientTransport(new URL(`http://127.0.0.1:${port}/mcp/lite`), {
+				requestInit: { headers: { Authorization: `Bearer ${token}` } },
+			}),
+		);
+		try {
+			const { tools } = await client.listTools();
+			// Small local models stumble on unions and references in schemas.
+			const schemas = JSON.stringify(tools.map((tool) => tool.inputSchema));
+			expect(schemas).not.toMatch(/"(anyOf|oneOf|allOf|\$ref)"/);
+			const prompt = tools.map((tool) => `${tool.name} ${tool.description}`).join(" ");
+			// The whole lite tool list stays small enough for a short context.
+			expect(prompt.length).toBeLessThan(3000);
+			const result = await client.callTool({
+				name: "run_steps",
+				arguments: { steps: [{ do: "move", x: 5, y: 6 }] },
+			});
+			expect(result.isError).toBeFalsy();
+			expect(dispatched.at(-1)).toBe("dispatch hl.dsp.cursor.move({x=5, y=6})");
+		} finally {
+			await client.close();
+		}
 	});
 
 	it("falls back to the legacy dispatcher for hyprlang configs", async () => {

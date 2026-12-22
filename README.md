@@ -44,6 +44,32 @@ Agent control currently supports Linux on Hyprland, using `ydotool` (with `ydoto
 
 The server is off unless the variable is set, listens only on this computer, refuses requests from web pages and requires the token.
 
+### Free plans and local models
+
+Free plans count requests, and local models are slower and less precise at clicking from screenshots. Showrun has a lighter connection for them at `/mcp/lite` (the `liteUrl` in `agent-control.json`). It offers eight tools instead of sixteen:
+
+- `read_screen` lists the text on screen with the point to click each line. It sends no image, so models without image input can drive the desktop too. It needs Tesseract (`sudo pacman -S tesseract tesseract-data-eng`).
+- `click_text` clicks a button or menu item by its label, such as "Save", so the model never has to work out coordinates.
+- `run_steps` runs up to 30 actions (clicks, typing, keys, waits, scrolling, focusing a window) in one request, and can send back the screen as text or a picture at the end.
+- `screenshot` takes `size: "small"` or `"medium"` for compact JPEGs, which cost a fraction of a full-size PNG.
+
+The full connection at `/mcp` has these tools too.
+
+To use a local model in LM Studio (0.3.17 or later), load a model that supports tool use, open the Program tab, choose Install > Edit mcp.json and add Showrun with your token from `agent-control.json`:
+
+```json
+{
+  "mcpServers": {
+    "showrun": {
+      "url": "http://127.0.0.1:47615/mcp/lite",
+      "headers": { "Authorization": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+Any other app that connects to MCP servers over HTTP with a header works the same way. ChatGPT's free web app cannot reach a server on your computer.
+
 ## Develop
 
 ```sh
