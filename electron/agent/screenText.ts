@@ -1,4 +1,6 @@
 import { execFile } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 
 // Reads the text on screen with Tesseract, so an agent can click a button by
 // its label instead of guessing pixel coordinates, and so models without
@@ -166,10 +168,49 @@ export type TesseractRunner = (image: Buffer) => Promise<string>;
  * Runs `tesseract stdin stdout tsv`. Sparse-text mode suits app windows,
  * where labels sit apart rather than in paragraphs.
  */
+/**
+ * Where the usual installers put Tesseract. Apps opened from the Finder or the
+ * Start menu don't get the shell's PATH, so a Homebrew or Windows install is
+ * often not on it.
+ */
+export function tesseractCandidates(
+	platform: NodeJS.Platform = process.platform,
+	env: NodeJS.ProcessEnv = process.env,
+): string[] {
+	if (platform === "darwin") return ["/opt/homebrew/bin/tesseract", "/usr/local/bin/tesseract"];
+	if (platform === "win32") {
+		return [
+			env.ProgramFiles,
+			env["ProgramFiles(x86)"],
+			env.LOCALAPPDATA && path.join(env.LOCALAPPDATA, "Programs"),
+		]
+			.filter((dir): dir is string => Boolean(dir))
+			.map((dir) => path.join(dir, "Tesseract-OCR", "tesseract.exe"));
+	}
+	return [];
+}
+
+/** Tesseract's path when it is installed somewhere PATH doesn't reach, else "tesseract". */
+export function tesseractCommand(
+	platform: NodeJS.Platform = process.platform,
+	env: NodeJS.ProcessEnv = process.env,
+	exists: (file: string) => boolean = fs.existsSync,
+): string {
+	return tesseractCandidates(platform, env).find((file) => exists(file)) ?? "tesseract";
+}
+
+/** How to install Tesseract on this system. */
+export function tesseractInstallHint(platform: NodeJS.Platform = process.platform): string {
+	if (platform === "darwin") return "Install it with Homebrew: brew install tesseract";
+	if (platform === "win32")
+		return "Install it from github.com/UB-Mannheim/tesseract/wiki, keeping the default folder";
+	return "Install it with your package manager, for example: sudo apt install tesseract-ocr, sudo dnf install tesseract or sudo pacman -S tesseract tesseract-data-eng";
+}
+
 export const runTesseract: TesseractRunner = (image) =>
 	new Promise((resolve, reject) => {
 		const child = execFile(
-			"tesseract",
+			tesseractCommand(),
 			["stdin", "stdout", "--psm", "11", "-l", process.env.SHOWRUN_OCR_LANG || "eng", "tsv"],
 			{
 				encoding: "utf8",
@@ -184,7 +225,7 @@ export const runTesseract: TesseractRunner = (image) =>
 				if ((error as NodeJS.ErrnoException).code === "ENOENT") {
 					return reject(
 						new Error(
-							"Reading text on screen needs Tesseract. Install it, for example: sudo pacman -S tesseract tesseract-data-eng",
+							`Reading text on screen needs Tesseract. ${tesseractInstallHint()}.`,
 						),
 					);
 				}

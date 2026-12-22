@@ -158,7 +158,12 @@ export function windowsKeysCommand(chord: Chord): string {
 		vk = chord.key.toUpperCase().charCodeAt(0);
 	if (vk === undefined && /^f\d+$/.test(chord.key)) vk = 0x6f + Number(chord.key.slice(1));
 	if (vk === undefined) throw new Error(`Windows cannot press "${chord.key}"`);
-	const modifiers = chord.modifiers.map((modifier) => MODIFIER_VK[modifier]);
+	// The plus key is shift and the = key on Windows' virtual keys.
+	const chordModifiers =
+		chord.key === "+" && !chord.modifiers.includes("shift")
+			? [...chord.modifiers, "shift" as const]
+			: chord.modifiers;
+	const modifiers = chordModifiers.map((modifier) => MODIFIER_VK[modifier]);
 	return `keys ${modifiers.length ? modifiers.join(",") : "-"} ${vk} ${EXTENDED.has(chord.key) ? 1 : 0}`;
 }
 
@@ -192,6 +197,7 @@ export function startWindowsHelper(
 			{ windowsHide: true },
 		),
 	startTimeoutMs = 30_000,
+	commandTimeoutMs = 10_000,
 ): Helper {
 	const child = spawnHelper();
 	const waiting: Array<{ resolve: () => void; reject: (error: Error) => void }> = [];
@@ -229,6 +235,8 @@ export function startWindowsHelper(
 		}
 	});
 	child.on("error", (error) => fail(new Error(`Could not start PowerShell: ${error.message}`)));
+	// Writing to a helper that just exited throws EPIPE; treat it as stopped.
+	child.stdin.on("error", () => fail(new Error("The Windows input helper stopped")));
 	child.on("exit", () => {
 		clearTimeout(startTimer);
 		fail(new Error("The Windows input helper stopped"));
@@ -238,7 +246,26 @@ export function startWindowsHelper(
 			await started;
 			if (failed) throw failed;
 			await new Promise<void>((resolve, reject) => {
-				waiting.push({ resolve, reject });
+				// A stuck helper would hold every later action, so give up on it and let
+				// the next action start a new one. Typing waits between keys.
+				const timer = setTimeout(
+					() => {
+						fail(new Error("The Windows input helper stopped answering"));
+						child.kill();
+					},
+					commandTimeoutMs + line.length * 20,
+				);
+				timer.unref?.();
+				waiting.push({
+					resolve: () => {
+						clearTimeout(timer);
+						resolve();
+					},
+					reject: (error) => {
+						clearTimeout(timer);
+						reject(error);
+					},
+				});
 				child.stdin.write(`${line}\n`);
 			});
 		},

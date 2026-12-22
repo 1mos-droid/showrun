@@ -48,7 +48,10 @@ describe("Windows key chords", () => {
 		expect(windowsKeysCommand({ modifiers: [], key: "enter" })).toBe("keys - 13 0");
 		expect(windowsKeysCommand({ modifiers: ["super"], key: "e" })).toBe("keys 91 69 0");
 		expect(windowsKeysCommand({ modifiers: ["alt"], key: "f4" })).toBe("keys 18 115 0");
-		expect(windowsKeysCommand({ modifiers: ["ctrl"], key: "+" })).toBe("keys 17 187 0");
+		// Plus is shift and the = key, or a lone "+" would type "=".
+		expect(windowsKeysCommand({ modifiers: ["ctrl"], key: "+" })).toBe("keys 17,16 187 0");
+		expect(windowsKeysCommand({ modifiers: [], key: "+" })).toBe("keys 16 187 0");
+		expect(windowsKeysCommand({ modifiers: [], key: "=" })).toBe("keys - 187 0");
 	});
 
 	it("marks the keys Windows would read as the number pad", () => {
@@ -141,6 +144,21 @@ describe("Windows input helper", () => {
 		await expect(first).rejects.toThrow("stopped");
 		await expect(input.scroll(0, 1)).resolves.toBeUndefined();
 		expect(spawned).toHaveBeenCalledTimes(2);
+	});
+
+	it("gives up on a helper that stops answering, so the next action starts a new one", async () => {
+		const stuck = fakeChild(() => null);
+		const helper = startWindowsHelper(() => stuck as never, 1000, 20);
+		await expect(helper.send("move 1 1")).rejects.toThrow("stopped answering");
+		await expect(helper.send("move 1 1")).rejects.toThrow("stopped answering");
+	});
+
+	it("treats a write to a helper that just exited as stopped", async () => {
+		const child = fakeChild();
+		const helper = startWindowsHelper(() => child as never);
+		await helper.send("move 1 1");
+		child.stdin.emit("error", Object.assign(new Error("write EPIPE"), { code: "EPIPE" }));
+		await expect(helper.send("move 2 2")).rejects.toThrow("stopped");
 	});
 
 	it("gives up on a helper that never starts", async () => {

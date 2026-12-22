@@ -120,6 +120,8 @@ export type PortalHelper = {
 	ready: Promise<PortalStream[]>;
 	send(command: Record<string, unknown>): Promise<Reply>;
 	close(): void;
+	/** False once the helper has exited or given up. */
+	alive?(): boolean;
 };
 
 export function startPortalHelper(
@@ -192,6 +194,10 @@ export function startPortalHelper(
 	child.on("error", (error) =>
 		fail(new Error(`Could not start the portal helper: ${error.message}`)),
 	);
+	// A helper that exits mid-write would otherwise throw EPIPE at Showrun.
+	child.stdin.on("error", (error) =>
+		fail(new Error(`The portal helper stopped: ${error.message}`)),
+	);
 	child.on("exit", (code) => {
 		const reason = stderr
 			.split("\n")
@@ -235,11 +241,17 @@ export function startPortalHelper(
 			child.stdin.end();
 			child.kill();
 		},
+		alive: () => failure === null,
 	};
 }
 
 export type PortalDesktopOptions = {
 	startHelper: () => PortalHelper;
+	/**
+	 * The whole desktop's layout, which the Screenshot portal captures even
+	 * when the person shared only some screens. Falls back to the shared ones.
+	 */
+	desktopBounds?: () => { x: number; y: number; width: number; height: number } | null;
 	decodeImage(data: Buffer): PortalImage;
 	readFile?: (path: string) => Promise<Buffer>;
 	/** Removes the screenshot file the portal wrote for this request. */
@@ -293,7 +305,14 @@ export class PortalDesktop implements AgentDesktop {
 
 	private async run(command: Record<string, unknown>) {
 		const { helper } = await this.session();
-		return await helper.send(command);
+		try {
+			return await helper.send(command);
+		} catch (error) {
+			// A helper that crashed is started again on the next action. The portal's
+			// restore token brings the session back without asking the person again.
+			if (helper.alive && !helper.alive() && this.helper === helper) this.helper = null;
+			throw error;
+		}
 	}
 
 	private async layout() {
@@ -345,23 +364,35 @@ export class PortalDesktop implements AgentDesktop {
 		const data = await (this.options.readFile ?? fs.readFile)(reply.path);
 		await this.removeScreenshot(reply.path, requestedAt);
 		const image = this.options.decodeImage(data);
-		// The portal shoots the whole desktop; cut out this monitor.
+		// The portal shoots the whole desktop, every screen, shared or not; cut
+		// out this monitor.
 		const monitors = await this.layout();
-		const left = Math.min(...monitors.map((m) => m.x));
-		const top = Math.min(...monitors.map((m) => m.y));
-		const right = Math.max(...monitors.map((m) => m.x + m.width));
-		const bottom = Math.max(...monitors.map((m) => m.y + m.height));
+		const desktop = this.options.desktopBounds?.() ?? null;
+		const left = Math.min(desktop?.x ?? Infinity, ...monitors.map((m) => m.x));
+		const top = Math.min(desktop?.y ?? Infinity, ...monitors.map((m) => m.y));
+		const right = Math.max(
+			desktop ? desktop.x + desktop.width : -Infinity,
+			...monitors.map((m) => m.x + m.width),
+		);
+		const bottom = Math.max(
+			desktop ? desktop.y + desktop.height : -Infinity,
+			...monitors.map((m) => m.y + m.height),
+		);
 		const ratioX = image.width / (right - left);
 		const ratioY = image.height / (bottom - top);
-		const cropped =
-			monitors.length > 1
-				? image.crop({
-						x: Math.round((monitor.x - left) * ratioX),
-						y: Math.round((monitor.y - top) * ratioY),
-						width: Math.round(monitor.width * ratioX),
-						height: Math.round(monitor.height * ratioY),
-					})
-				: image;
+		const wholeDesktop =
+			monitor.x === left &&
+			monitor.y === top &&
+			monitor.width === right - left &&
+			monitor.height === bottom - top;
+		const cropped = !wholeDesktop
+			? image.crop({
+					x: Math.round((monitor.x - left) * ratioX),
+					y: Math.round((monitor.y - top) * ratioY),
+					width: Math.round(monitor.width * ratioX),
+					height: Math.round(monitor.height * ratioY),
+				})
+			: image;
 		const sized = cropped.resize({
 			width: Math.max(1, Math.round(monitor.width * scale)),
 			height: Math.max(1, Math.round(monitor.height * scale)),
