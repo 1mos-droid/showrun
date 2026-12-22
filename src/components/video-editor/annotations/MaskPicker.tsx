@@ -40,17 +40,21 @@ function MaskPreview({
 		if (!node) return;
 		setReady(false);
 		setFailed(false);
-		const seek = () => {
-			setRatio((node.videoWidth * crop.width) / (node.videoHeight * crop.height));
-			node.currentTime = Math.min(previewMs / 1000, node.duration);
-		};
+		const target = () => Math.min(previewMs / 1000, node.duration);
 		const show = () => {
+			// Within half a frame: Chromium can land a seek on a frame boundary.
 			if (
 				!node.seeking &&
 				node.readyState >= 2 &&
-				Math.abs(node.currentTime - Math.min(previewMs / 1000, node.duration)) < 0.001
+				Math.abs(node.currentTime - target()) < 0.02
 			)
 				setReady(true);
+		};
+		const seek = () => {
+			setRatio((node.videoWidth * crop.width) / (node.videoHeight * crop.height));
+			node.currentTime = target();
+			// Seeking to where the video already is may fire no "seeked", so check now too.
+			show();
 		};
 		node.addEventListener("loadedmetadata", seek);
 		node.addEventListener("seeked", show);

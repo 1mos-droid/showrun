@@ -21,12 +21,14 @@ export function DropdownItem({
 	icon,
 	children,
 	trailing,
+	disabled,
 }: {
 	onClick: () => void;
 	selected?: boolean;
 	icon: ReactNode;
 	children: ReactNode;
 	trailing?: ReactNode;
+	disabled?: boolean;
 }) {
 	const content = (
 		<>
@@ -42,7 +44,12 @@ export function DropdownItem({
 		</>
 	);
 	return selected === undefined ? (
-		<Button variant="ghost" className="w-full justify-start gap-3" onClick={onClick}>
+		<Button
+			variant="ghost"
+			className="w-full justify-start gap-3"
+			isDisabled={disabled}
+			onClick={onClick}
+		>
 			{content}
 		</Button>
 	) : (
@@ -50,6 +57,7 @@ export function DropdownItem({
 			variant="ghost"
 			isSelected={selected}
 			className="w-full justify-start gap-3"
+			isDisabled={disabled}
 			onClick={onClick}
 		>
 			{content}

@@ -115,9 +115,7 @@ export function DesktopGift({
 			<div className="flex flex-col items-center gap-2 text-center">
 				<img src={recordlyFade} width={120} height={99} alt="" />
 				<div>
-					<h1>
-						{state === "redeemed" ? "Your license is ready" : "You’ve got Recordly"}
-					</h1>
+					<h1>{state === "redeemed" ? "Your license is ready" : "You’ve got Showrun"}</h1>
 					<p>Desktop license · 1 device</p>
 				</div>
 			</div>
@@ -165,14 +163,14 @@ export function DesktopGift({
 			{state === "redeemed" && (
 				<>
 					<p role="status">
-						Open Recordly and sign in as <strong>{session.user.email}</strong> on the
+						Open Showrun and sign in as <strong>{session.user.email}</strong> on the
 						computer you want to activate.
 					</p>
 					<Button
 						className="w-full"
 						onPress={() => location.assign("showrun://app/open")}
 					>
-						Open Recordly
+						Open Showrun
 					</Button>
 				</>
 			)}

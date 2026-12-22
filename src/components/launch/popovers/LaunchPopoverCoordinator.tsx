@@ -7,6 +7,7 @@ import {
 	useMemo,
 	useState,
 } from "react";
+import { isNativeHudMenuShowing } from "./HudMenu";
 
 interface LaunchPopoverCoordinatorValue {
 	openId: string | null;
@@ -31,7 +32,11 @@ export function LaunchPopoverCoordinatorProvider({ children }: { children: React
 	const isOpen = useCallback((id: string) => openId === id, [openId]);
 
 	useEffect(() => {
-		const handleBlur = () => setOpenId(null);
+		// A native menu takes focus while open; closing it then would unmount its
+		// companion and lose the in-app fallback if the OS refuses the menu.
+		const handleBlur = () => {
+			if (!isNativeHudMenuShowing()) setOpenId(null);
+		};
 		window.addEventListener("blur", handleBlur);
 		return () => window.removeEventListener("blur", handleBlur);
 	}, []);

@@ -5,9 +5,11 @@ import { HudInteractionContext } from "../contexts/HudInteractionContext";
 import {
 	canUseNativeHudMenus,
 	HudMenu,
+	isNativeHudMenuShowing,
 	replayDismissingPress,
 	resetNativeHudMenuAvailability,
 } from "./HudMenu";
+import { DropdownItem } from "./PopoverScaffold";
 
 function render() {
 	return renderToStaticMarkup(
@@ -41,6 +43,17 @@ describe("HudMenu", () => {
 		expect(html).toContain('aria-expanded="false"');
 	});
 
+	it("shows a disabled item as disabled in the in-app menu", () => {
+		vi.stubGlobal("window", { electronAPI: {} });
+		const html = renderToStaticMarkup(
+			<DropdownItem icon={null} disabled onClick={vi.fn()}>
+				No camera found
+			</DropdownItem>,
+		);
+		expect(html).toMatch(/disabled/);
+		expect(isNativeHudMenuShowing()).toBe(false);
+	});
+
 	it("uses the in-app menu when the native menu bridge is missing", () => {
 		vi.stubGlobal("window", { electronAPI: {} });
 		expect(canUseNativeHudMenus()).toBe(false);
@@ -61,7 +74,11 @@ describe("replayDismissingPress", () => {
 			disabled,
 			click: vi.fn(),
 			closest: (selector) =>
-				selector === "button" ? self : selector === "[data-hud-surface]" && inBar ? {} : null,
+				selector === "button"
+					? self
+					: selector === "[data-hud-surface]" && inBar
+						? {}
+						: null,
 			contains: (other) => other === self,
 		};
 		return self;
