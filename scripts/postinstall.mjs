@@ -18,7 +18,9 @@ function runScript(scriptName) {
 	console.log(`[postinstall] Running npm script: ${scriptName}`);
 	const result = spawnSync(npmInvoker.command, [...npmInvoker.argsPrefix, "run", scriptName], {
 		stdio: "inherit",
-		env: process.env,
+		// Nested `npm run` overwrites npm_lifecycle_event, so mark the
+		// install explicitly for scripts that go easier on a first install.
+		env: { ...process.env, SHOWRUN_POSTINSTALL: "1" },
 		shell: npmInvoker.shell,
 	});
 

@@ -125,11 +125,14 @@ try {
 		prefix: "build-cursor-monitor",
 		clearCache: clearCmakeCache,
 		configure: (generator, toolset) =>
-			execSync(`${cmake} .. -G "${generator}" -A x64${toolset ? ` -T ${toolset}` : ""}`, {
-				cwd: buildDir,
-				stdio: "inherit",
-				timeout: 120000,
-			}),
+			execSync(
+				`${cmake} .. -G "${generator}" -A ${process.arch === "arm64" ? "ARM64" : "x64"}${toolset ? ` -T ${toolset}` : ""}`,
+				{
+					cwd: buildDir,
+					stdio: "inherit",
+					timeout: 120000,
+				},
+			),
 	});
 } catch (error) {
 	console.error("[build-cursor-monitor] CMake configure failed:", error.message);

@@ -143,9 +143,9 @@ jobs:
               required_assets=(
                 recordly-official-release.txt
                 latest.yml latest-mac.yml latest-linux.yml
-                Recordly-x64.dmg Recordly-x64.zip Recordly-arm64.dmg Recordly-arm64.zip
-                Recordly-windows-x64.exe Recordly-windows-x64.zip Recordly-linux-x64.AppImage
-                Recordly-windows-x64-ffmpeg-source.zip Recordly-linux-x64-ffmpeg-source.zip
+                Showrun-x64.dmg Showrun-x64.zip Showrun-arm64.dmg Showrun-arm64.zip
+                Showrun-windows-x64.exe Showrun-windows-x64.zip Showrun-linux-x64.AppImage
+                Showrun-windows-x64-ffmpeg-source.zip Showrun-linux-x64-ffmpeg-source.zip
               )
               for asset in "${required_assets[@]}"; do
                 if ! grep -Fxq "$asset" <<< "$checksum_assets"; then
@@ -594,13 +594,13 @@ jobs:
         run: |
           $env:RECORDLY_RELEASE_DIR = 'release/zip-smoke'
           New-Item -ItemType Directory -Path $env:RECORDLY_RELEASE_DIR -Force | Out-Null
-          tar -xf release/Recordly-windows-x64.zip -C $env:RECORDLY_RELEASE_DIR
+          tar -xf release/Showrun-windows-x64.zip -C $env:RECORDLY_RELEASE_DIR
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           npm run smoke:packaged-binaries
 
 
       - name: Archive corresponding FFmpeg source
-        run: tar -a -cf release/Recordly-windows-x64-ffmpeg-source.zip -C node_modules/ffmpeg-static/ffmpeg.exe.sources .
+        run: tar -a -cf release/Showrun-windows-x64-ffmpeg-source.zip -C node_modules/ffmpeg-static/ffmpeg.exe.sources .
 
       - name: Generate Windows x64 artifact checksums
         run: npm run checksums:release -- SHA256SUMS-windows-x64.txt
@@ -618,7 +618,7 @@ jobs:
             release/*.exe
             release/*.blockmap
             release/latest*.yml
-            release/Recordly-windows-x64.zip
+            release/Showrun-windows-x64.zip
             release/*-ffmpeg-source.zip
             release/SHA256SUMS*.txt
           if-no-files-found: error
@@ -693,7 +693,7 @@ jobs:
           npm run smoke:electron-main-cjs
           npx electron-builder --linux dir AppImage --x64 --publish never --config "$RECORDLY_BUILDER_CONFIG"
           if [ "$RECORDLY_APPIMAGE_DELTA" = '1' ] && [ -f scripts/prepare-appimage-delta.mjs ]; then
-            test -s release/Recordly-linux-x64.AppImage.zsync
+            test -s release/Showrun-linux-x64.AppImage.zsync
           fi
 
       - name: Smoke test packaged Linux x64 paths
@@ -702,7 +702,7 @@ jobs:
 
       - name: Archive corresponding FFmpeg source
         working-directory: node_modules/ffmpeg-static/ffmpeg.sources
-        run: zip -qr ../../../release/Recordly-linux-x64-ffmpeg-source.zip .
+        run: zip -qr ../../../release/Showrun-linux-x64-ffmpeg-source.zip .
 
       - name: Generate Linux x64 artifact checksums
         run: npm run checksums:release -- SHA256SUMS-linux-x64.txt
@@ -831,7 +831,7 @@ jobs:
           fi
 
           assets=(
-            release-assets/windows-x64/Recordly-windows-x64.zip
+            release-assets/windows-x64/Showrun-windows-x64.zip
             release-assets/windows-x64/*-ffmpeg-source.zip
             release-assets/linux-x64/*-ffmpeg-source.zip
             release-assets/windows-x64/*.exe

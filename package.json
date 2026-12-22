@@ -101,6 +101,7 @@
 		"dnd-timeline": "^2.2.0",
 		"electron": "^43.8.13",
 		"electron-builder": "^26.16.1",
+		"esbuild": "0.25.12",
 		"fast-check": "^4.5.2",
 		"gif.js": "^0.2.0",
 		"json5": "2.2.3",

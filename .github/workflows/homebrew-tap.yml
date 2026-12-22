@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
-      TAP_REPO: ${{ inputs.tap_repo || vars.HOMEBREW_TAP_REPO || 'webadderall/homebrew-tap' }}
+      TAP_REPO: ${{ inputs.tap_repo || vars.HOMEBREW_TAP_REPO }}
       AUTO_MERGE_TAP_PR: ${{ vars.HOMEBREW_TAP_AUTO_MERGE || 'true' }}
     steps:
       - name: Resolve release tag
@@ -44,20 +44,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p /tmp/recordly-release
+          mkdir -p /tmp/showrun-release
           gh release download "${{ steps.tag.outputs.tag }}" \
             --repo "${{ github.repository }}" \
-            --dir /tmp/recordly-release \
-            --pattern "Recordly-arm64.dmg" \
-            --pattern "Recordly-x64.dmg"
+            --dir /tmp/showrun-release \
+            --pattern "Showrun-arm64.dmg" \
+            --pattern "Showrun-x64.dmg"
 
       - name: Compute checksums
         id: sha
         shell: bash
         run: |
           set -euo pipefail
-          ARM_FILE=$(find /tmp/recordly-release -maxdepth 1 -name 'Recordly-arm64.dmg' | head -n 1)
-          INTEL_FILE=$(find /tmp/recordly-release -maxdepth 1 -name 'Recordly-x64.dmg' | head -n 1)
+          ARM_FILE=$(find /tmp/showrun-release -maxdepth 1 -name 'Showrun-arm64.dmg' | head -n 1)
+          INTEL_FILE=$(find /tmp/showrun-release -maxdepth 1 -name 'Showrun-x64.dmg' | head -n 1)
 
           if [ -z "$ARM_FILE" ] || [ -z "$INTEL_FILE" ]; then
             echo "Unable to locate macOS release artifacts for ${{ steps.tag.outputs.tag }}"
@@ -102,11 +102,11 @@ jobs:
           cd /tmp/homebrew-tap
           mkdir -p Casks
 
-          BRANCH="recordly-cask-${{ steps.tag.outputs.tag }}"
+          BRANCH="showrun-cask-${{ steps.tag.outputs.tag }}"
           git checkout -B "$BRANCH"
 
-          cat > Casks/recordly.rb <<'RUBY'
-          cask "recordly" do
+          cat > Casks/showrun.rb <<'RUBY'
+          cask "showrun" do
             version "__VERSION__"
 
             on_arm do
@@ -119,23 +119,23 @@ jobs:
               url "https://github.com/__REPO__/releases/download/__TAG__/__INTEL_FILE__"
             end
 
-            name "Recordly"
+            name "Showrun"
             desc "Open-source screen recorder and editor"
-            homepage "https://www.recordly.dev"
+            homepage "https://github.com/__REPO__"
 
-            app "Recordly.app"
+            app "Showrun.app"
           end
           RUBY
 
-          sed -i "s/__VERSION__/${{ steps.tag.outputs.version }}/g" Casks/recordly.rb
-          sed -i "s/__SHA_ARM__/${{ steps.sha.outputs.arm }}/g" Casks/recordly.rb
-          sed -i "s/__SHA_INTEL__/${{ steps.sha.outputs.intel }}/g" Casks/recordly.rb
-          sed -i "s#__REPO__#${{ github.repository }}#g" Casks/recordly.rb
-          sed -i "s#__TAG__#${{ steps.tag.outputs.tag }}#g" Casks/recordly.rb
-          sed -i "s#__ARM_FILE__#${{ steps.sha.outputs.arm_file }}#g" Casks/recordly.rb
-          sed -i "s#__INTEL_FILE__#${{ steps.sha.outputs.intel_file }}#g" Casks/recordly.rb
+          sed -i "s/__VERSION__/${{ steps.tag.outputs.version }}/g" Casks/showrun.rb
+          sed -i "s/__SHA_ARM__/${{ steps.sha.outputs.arm }}/g" Casks/showrun.rb
+          sed -i "s/__SHA_INTEL__/${{ steps.sha.outputs.intel }}/g" Casks/showrun.rb
+          sed -i "s#__REPO__#${{ github.repository }}#g" Casks/showrun.rb
+          sed -i "s#__TAG__#${{ steps.tag.outputs.tag }}#g" Casks/showrun.rb
+          sed -i "s#__ARM_FILE__#${{ steps.sha.outputs.arm_file }}#g" Casks/showrun.rb
+          sed -i "s#__INTEL_FILE__#${{ steps.sha.outputs.intel_file }}#g" Casks/showrun.rb
 
-          git add Casks/recordly.rb
+          git add Casks/showrun.rb
           if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
@@ -143,7 +143,7 @@ jobs:
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "chore(cask): update recordly to ${{ steps.tag.outputs.tag }}"
+          git commit -m "chore(cask): update showrun to ${{ steps.tag.outputs.tag }}"
           git push --force-with-lease origin "$BRANCH"
 
           echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -177,7 +177,7 @@ jobs:
 
           PR_URL=$(gh pr create \
             --repo "$TAP_REPO" \
-            --title "chore(cask): update recordly to $RELEASE_TAG" \
+            --title "chore(cask): update showrun to $RELEASE_TAG" \
             --body-file "$body_file" \
             --head "$CASK_BRANCH")
 
