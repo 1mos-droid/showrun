@@ -29,7 +29,7 @@ export function replayDismissingPress(
 	windowMs = HUD_MENU_REPLAY_WINDOW_MS,
 ) {
 	const stop = () => {
-		target.removeEventListener("pointerup", onRelease, true);
+		target.removeEventListener("pointerup", onRelease, { capture: true });
 		clearTimeout(timer);
 	};
 	const onRelease = (event: Event) => {
@@ -40,7 +40,7 @@ export function replayDismissingPress(
 		button.click();
 	};
 	const timer = setTimeout(stop, windowMs);
-	target.addEventListener("pointerup", onRelease, true);
+	target.addEventListener("pointerup", onRelease, { capture: true });
 	return stop;
 }
 
