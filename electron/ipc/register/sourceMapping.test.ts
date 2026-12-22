@@ -151,6 +151,25 @@ describe("opaque portal selections", () => {
 			await confirmPortalDisplay(null, displays.slice(0, 1), async () => ({ response: 0 })),
 		).toBeNull();
 	});
+	it("can set up window and region tracking instead of naming a monitor", async () => {
+		const setup = vi.fn();
+		const ask = vi.fn(async (options: Electron.MessageBoxOptions) => ({
+			response: (options.buttons?.length ?? 1) - 1,
+		}));
+		expect(await confirmPortalDisplay(null, displays, ask, setup)).toBeNull();
+		expect(ask.mock.calls[0][0].buttons).toEqual([
+			"Skip",
+			expect.stringContaining("Left"),
+			expect.stringContaining("Right"),
+			"Track windows and regions from now on",
+		]);
+		expect(setup).toHaveBeenCalledOnce();
+		// Picking a monitor still picks the monitor.
+		expect(
+			await confirmPortalDisplay(null, displays, async () => ({ response: 1 }), setup),
+		).toBe("7");
+		expect(setup).toHaveBeenCalledOnce();
+	});
 });
 
 describe("findPortalDisplayForFrame", () => {

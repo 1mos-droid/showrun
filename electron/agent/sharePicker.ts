@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { SHARE_RECORD_FILE } from "../ipc/cursor/hyprlandShare";
 
 // On Hyprland, every screen recording goes through xdg-desktop-portal-hyprland,
 // which runs a picker program and waits for the person to choose a screen.
@@ -8,7 +9,9 @@ import path from "node:path";
 // takes the choice from a "[SELECTION]/screen:NAME" line on the picker's stdout.
 // Showrun installs a small picker that answers with the screen or window an
 // agent asked for, once, for a short time, and otherwise opens the usual
-// hyprland-share-picker so every other app keeps its normal prompt.
+// hyprland-share-picker so every other app keeps its normal prompt. It also
+// notes each choice, which lets Showrun follow the pointer inside a shared
+// window or region (electron/ipc/cursor/hyprlandShare.ts).
 
 /** A choice lasts this long, enough for the recorder's video and cursor sessions. */
 export const SELECTION_LIFETIME_S = 45;
@@ -52,8 +55,28 @@ export function selectionLine(target: ShareTarget): string {
 export const PICKER_SCRIPT = `#!/bin/sh
 # Showrun share picker for xdg-desktop-portal-hyprland.
 # Answers with the screen or window a Showrun agent asked to record, and runs
-# the usual hyprland-share-picker for everything else.
-pending="\${XDG_RUNTIME_DIR:-/tmp}/showrun/agent-share-selection"
+# the usual hyprland-share-picker for everything else. Either way it notes
+# what was shared, so Showrun can place the pointer inside that window,
+# region or monitor and zoom on it.
+dir="\${XDG_RUNTIME_DIR:-/tmp}/showrun"
+pending="$dir/agent-share-selection"
+
+# Prints field N of the window in xdph's list whose field M is VALUE.
+window_field() {
+	printf '%s' "$XDPH_WINDOW_SHARING_LIST" | awk -v RS='\\\\[HA>\\\\]' -v key="$1" -v want="$2" -v out="$3" '
+		{ n = split($0, part, /\\[H[CTE]>\\]/); if (n >= 4 && part[key] == want) { print part[out]; exit } }'
+}
+
+remember() {
+	choice=$1
+	address=
+	case "$choice" in window:*) address=$(window_field 1 "\${choice#window:}" 4) ;; esac
+	mkdir -p "$dir" 2>/dev/null && chmod 700 "$dir" 2>/dev/null
+	note="$dir/${SHARE_RECORD_FILE}"
+	printf 'time=%s\\nselection=%s\\naddress=%s\\n' "$(date +%s)" "$choice" "$address" > "$note.$$" 2>/dev/null &&
+		mv -f "$note.$$" "$note"
+}
+
 if [ -f "$pending" ] && [ ! -L "$pending" ]; then
 	now=$(date +%s)
 	expires=$(sed -n 's/^expires=//p' "$pending")
@@ -68,14 +91,14 @@ if [ -f "$pending" ] && [ ! -L "$pending" ]; then
 		fi
 		case "$target" in
 			screen:*)
+				remember "$target"
 				printf '[SELECTION]/%s\\n' "$target"
 				exit 0
 				;;
 			window-address:*)
-				address=\${target#window-address:}
-				handle=$(printf '%s' "$XDPH_WINDOW_SHARING_LIST" | awk -v RS='\\\\[HA>\\\\]' -v want="$address" '
-					{ n = split($0, part, /\\[H[CTE]>\\]/); if (n >= 4 && part[4] == want) { print part[1]; exit } }')
+				handle=$(window_field 4 "\${target#window-address:}" 1)
 				if [ -n "$handle" ]; then
+					remember "window:$handle"
 					printf '[SELECTION]/window:%s\\n' "$handle"
 					exit 0
 				fi
@@ -83,7 +106,13 @@ if [ -f "$pending" ] && [ ! -L "$pending" ]; then
 		esac
 	fi
 fi
-exec hyprland-share-picker "$@"
+
+output=$(hyprland-share-picker "$@")
+status=$?
+printf '%s\\n' "$output"
+choice=$(printf '%s\\n' "$output" | sed -n 's/^.*\\[SELECTION\\][^/]*\\///p' | head -n 1)
+if [ "$status" -eq 0 ] && [ -n "$choice" ]; then remember "$choice"; fi
+exit "$status"
 `;
 
 /** Writes the picker into Showrun's data folder; returns its path. */

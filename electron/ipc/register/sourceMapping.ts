@@ -68,27 +68,40 @@ export async function confirmPortalDisplay(
 	displayId: string | null,
 	displays: ReadonlyArray<Pick<Electron.Display, "id" | "label" | "bounds">>,
 	ask: (options: Electron.MessageBoxOptions) => Promise<{ response: number }>,
+	/**
+	 * Offers to set up Showrun's Hyprland picker, which records what was
+	 * shared so windows and regions get pointer tracking too.
+	 */
+	pickerSetup?: () => void | Promise<void>,
 ) {
 	const available = displays.filter((display) => display.id !== -1 && display.id !== -10);
 	if (!available.length) return null;
 	if (displayId && available.some((display) => String(display.id) === displayId))
 		return displayId;
+	const monitorButtons = available.map(
+		({ label, bounds }, index) =>
+			`${index + 1}. ${label || "Display"} (${bounds.width} × ${bounds.height}, x ${bounds.x}, y ${bounds.y})`,
+	);
 	const { response } = await ask({
 		type: "question",
 		title: "Cursor tracking",
 		message: "Which monitor did you share?",
-		detail: "The Linux screen picker did not identify the monitor. Choose the same monitor to record pointer movement and clicks for automatic zoom. If you shared a window, skip tracking.",
+		detail: pickerSetup
+			? "The screen picker did not say what you shared. Choose the same monitor to record pointer movement and clicks for automatic zoom. If you shared a window, skip and Showrun will look for it. To have windows and regions tracked every time, let Showrun read the picker's choice."
+			: "The Linux screen picker did not identify the monitor. Choose the same monitor to record pointer movement and clicks for automatic zoom. If you shared a window, skip tracking.",
 		buttons: [
-			"Skip tracking",
-			...available.map(
-				({ label, bounds }, index) =>
-					`${index + 1}. ${label || "Display"} (${bounds.width} × ${bounds.height}, x ${bounds.x}, y ${bounds.y})`,
-			),
+			pickerSetup ? "Skip" : "Skip tracking",
+			...monitorButtons,
+			...(pickerSetup ? ["Track windows and regions from now on"] : []),
 		],
 		defaultId: 0,
 		cancelId: 0,
 		noLink: true,
 	});
+	if (pickerSetup && response === available.length + 1) {
+		await pickerSetup();
+		return null;
+	}
 	const chosen = available[response - 1];
 	return chosen ? String(chosen.id) : null;
 }
