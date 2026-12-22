@@ -507,16 +507,16 @@ html[data-theme="dark"] :is(.dashboard-settings, .app-settings-dialog) {
 	border: 1px solid var(--separator);
 	border-radius: 12px;
 	isolation: isolate;
-	background: linear-gradient(125deg, #77bdff, #d6ecff 55%, #94a9ff);
+	background: linear-gradient(125deg, #dfe6f8, #f4f6fa 55%, #d3dcf5);
 	transition:
 		border-color var(--ui-feedback),
 		box-shadow var(--ui-feedback);
 }
 .theme-preview-dark {
-	background: linear-gradient(125deg, #136fda, #263f88 60%, #191a49);
+	background: linear-gradient(125deg, #34363d, #232326 60%, #18181a);
 }
 .theme-preview-system {
-	background: linear-gradient(90deg, #136fda, #263f88 50%, #d6ecff 50%, #94a9ff);
+	background: linear-gradient(90deg, #34363d, #232326 50%, #f4f6fa 50%, #d3dcf5);
 }
 /* Show the editor at its native aspect ratio, inset from the top left. */
 .theme-preview-window {

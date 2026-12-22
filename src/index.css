@@ -148,7 +148,7 @@
 			"DM Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
 			sans-serif;
 		--brand-accent: var(--accent);
-		--brand-accent-rgb: 214, 40, 106;
+		--brand-accent-rgb: 57, 103, 223;
 		--primary: var(--accent);
 		--primary-foreground: var(--accent-foreground);
 		--muted-foreground: var(--muted);
@@ -609,13 +609,13 @@
 	scrollbar-gutter: auto !important;
 }
 
-/* Showrun brand: a rose accent, distinct from the danger red, taken from the
-   app icon's gradient. White text on it meets WCAG AA (4.8:1). Unlayered so it
+/* Showrun brand: a cobalt blue accent, clearly apart from the red used for
+   recording and danger. White text on it meets WCAG AA (5.0:1). Unlayered so it
    wins over HeroUI's light and dark theme tokens. */
 :root,
 .light,
 .dark,
 [data-theme="light"],
 [data-theme="dark"] {
-	--accent: oklch(58% 0.21 5);
+	--accent: oklch(55% 0.19 265);
 }

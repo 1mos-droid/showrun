@@ -4,7 +4,7 @@
 </h1>
 
 <p align="center">
-  <a href="./LICENSE.md"><img src="https://img.shields.io/badge/source-AGPLv3-d6286a?style=for-the-badge" alt="Source code licensed under GNU AGPLv3" /></a>
+  <a href="./LICENSE.md"><img src="https://img.shields.io/badge/source-AGPLv3-3967df?style=for-the-badge" alt="Source code licensed under GNU AGPLv3" /></a>
 </p>
 
 Showrun records polished demo videos of your desktop. You can drive it yourself, or let an AI agent run the show: the agent sees the screen, glides the cursor, clicks and types, and Showrun records it all with automatic zooms, cursor effects, backgrounds and annotations.

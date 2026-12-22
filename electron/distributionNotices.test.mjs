@@ -46,7 +46,6 @@ async function fixture() {
 		"build/legal",
 		"src/assets/cursors/community",
 		"src/assets/cursors/pixel-glove",
-		"src/assets/fonts/bricolage-grotesque",
 		"src/assets/fonts/dm-sans",
 		"src/assets/fonts/geist",
 		"src/assets/fonts/geist-mono",
@@ -180,8 +179,6 @@ describe("desktop distribution notices", () => {
 			],
 			["src/assets/cursors/pixel-glove/arrow.svg", "assets/cursors/pixel-glove/arrow.svg"],
 			[
-				"src/assets/fonts/bricolage-grotesque/OFL.txt",
-				"assets/fonts/bricolage-grotesque/OFL.txt",
 			],
 			["src/assets/fonts/dm-sans/OFL.txt", "assets/fonts/dm-sans/OFL.txt"],
 			["src/assets/fonts/geist/OFL.txt", "assets/fonts/geist/OFL.txt"],

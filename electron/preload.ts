@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from "electron";
+import type { HudMenuRequest, HudMenuResult } from "../src/lib/hudMenu";
 import type { PreviewProxyProfile } from "../src/lib/preview-proxy/profile";
 import type { CaptionModelDownloadProgress, CaptionModelId } from "../src/shared/captionModels";
 import type { CloudBillingInput } from "../src/types/cloudBilling";
@@ -214,9 +215,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	hudOverlaySetIgnoreMouse: (ignore: boolean) => {
 		ipcRenderer.send("hud-overlay-set-ignore-mouse", ignore);
 	},
-	hudOverlaySetPopoverOpen: (open: boolean) => {
-		ipcRenderer.send("hud-overlay-set-popover-open", open);
-	},
+	hudOverlayShowMenu: (request: HudMenuRequest): Promise<HudMenuResult> =>
+		ipcRenderer.invoke("hud-overlay-show-menu", request),
 	hudOverlaySetSourceSelectionActive: (active: boolean) => {
 		ipcRenderer.send("hud-overlay-set-source-selection-active", active);
 	},
@@ -752,6 +752,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		startedAtMs?: number,
 		portalMonitor?: boolean,
 		screenStreamId?: string,
+		portalFrame?: { width: number; height: number },
 	) => {
 		return ipcRenderer.invoke(
 			"set-recording-state",
@@ -759,6 +760,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			startedAtMs,
 			portalMonitor,
 			screenStreamId,
+			portalFrame,
 		);
 	},
 	setCursorScale: (scale: number) => {

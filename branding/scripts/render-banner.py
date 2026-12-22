@@ -1,7 +1,7 @@
 """Renders the Showrun onboarding banner stills and the looping demo video.
 
 Usage: python3 banner.py OUT_DIR FFMPEG
-A rose agent cursor glides across a mock editor window, clicking cards,
+A blue agent cursor glides across a mock editor window, clicking cards,
 while a REC pill counts up. Frames are SVG rendered with rsvg-convert.
 """
 import math, os, subprocess, sys, tempfile
@@ -10,12 +10,13 @@ OUT, FFMPEG = sys.argv[1], sys.argv[2]
 W, H, FPS, SECONDS = 1920, 1080, 30, 8
 
 THEMES = {
-    "dark": dict(bg0="#140B1C", bg1="#2B0F25", glow="#E5306B", win="#1E1724", bar="#2A2130",
-                 card="#2E2534", card2="#3A2F41", text="#F4EEF6", muted="#8E8396"),
-    "light": dict(bg0="#FFF6F2", bg1="#FFE3EC", glow="#FF7A3D", win="#FFFFFF", bar="#F4EEF1",
-                  card="#F6EFF2", card2="#EDE3E8", text="#24161E", muted="#9A8B93"),
+    "dark": dict(bg0="#1C1C1E", bg1="#2A2C33", glow="#3967DF", win="#2A2A2C", bar="#333336",
+                 card="#38383B", card2="#45454A", text="#F2F2F3", muted="#8E8E93"),
+    "light": dict(bg0="#F7F8FA", bg1="#E6ECFA", glow="#5B8CFF", win="#FFFFFF", bar="#F1F2F4",
+                  card="#F3F4F6", card2="#E5E7EB", text="#1F1F22", muted="#8E8E93"),
 }
-ROSE = "#D6286A"
+BLUE = "#3967DF"
+REC_RED = "#E5484D"
 # Window geometry.
 WX, WY, WW, WH = 360, 170, 1200, 740
 CARDS = [(WX + 300 + i % 3 * 290, WY + 150 + i // 3 * 250, 250, 200) for i in range(6)]
@@ -63,7 +64,7 @@ def frame(theme, time):
         parts.append(f'<rect x="{WX + 40}" y="{WY + 110 + i * 70}" width="{width}" height="22" rx="11" fill="{t["card2"]}"/>')
     for i, (cx, cy, cw, ch) in enumerate(CARDS):
         is_active = i == active and click is not None
-        fill = ROSE if is_active else t["card"]
+        fill = BLUE if is_active else t["card"]
         parts.append(f'<rect x="{cx}" y="{cy}" width="{cw}" height="{ch}" rx="20" fill="{fill}" fill-opacity="{0.9 if is_active else 1}"/>')
         bar = "#FFFFFF" if is_active else t["card2"]
         parts.append(f'<rect x="{cx + 24}" y="{cy + ch - 56}" width="{cw * 0.55:.0f}" height="16" rx="8" fill="{bar}"/>')
@@ -71,19 +72,19 @@ def frame(theme, time):
     # REC pill with a running timer.
     seconds = int(time)
     blink = 1 if (time * 2) % 2 < 1.4 else 0.35
-    parts.append(f'<rect x="{WX + WW - 210}" y="{WY + 14}" width="176" height="36" rx="18" fill="{ROSE}"/>')
+    parts.append(f'<rect x="{WX + WW - 210}" y="{WY + 14}" width="176" height="36" rx="18" fill="{REC_RED}"/>')
     parts.append(f'<circle cx="{WX + WW - 186}" cy="{WY + 32}" r="7" fill="#FFFFFF" fill-opacity="{blink}"/>')
-    parts.append(f'<text x="{WX + WW - 168}" y="{WY + 40}" font-family="DM Sans, Inter, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">REC 0:{seconds:02d}</text>')
+    parts.append(f'<text x="{WX + WW - 168}" y="{WY + 40}" font-family="Geist, Inter, sans-serif" font-size="22" font-weight="700" fill="#FFFFFF">REC 0:{seconds:02d}</text>')
     # Click ripple.
     if click is not None and click <= 1:
         radius = 18 + 46 * click
-        parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{radius:.1f}" fill="none" stroke="{ROSE}" stroke-width="5" stroke-opacity="{1 - click:.2f}"/>')
-    # The agent cursor: the Showrun mark, tip at (x, y).
+        parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{radius:.1f}" fill="none" stroke="{BLUE}" stroke-width="5" stroke-opacity="{1 - click:.2f}"/>')
+    # The agent cursor, tip at (x, y).
     scale = 1.3
     parts.append(
         f'<g transform="translate({x - 24 * scale:.1f} {y - 15 * scale:.1f}) scale({scale})">'
         '<path d="M24 15 L79 50 L53 56.5 L39 82 Z" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="17" stroke-linejoin="round"/>'
-        f'<path d="M24 15 L79 50 L53 56.5 L39 82 Z" fill="{ROSE}" stroke="{ROSE}" stroke-width="9" stroke-linejoin="round"/></g>'
+        f'<path d="M24 15 L79 50 L53 56.5 L39 82 Z" fill="{BLUE}" stroke="{BLUE}" stroke-width="9" stroke-linejoin="round"/></g>'
     )
     parts.append("</svg>")
     return "".join(parts)

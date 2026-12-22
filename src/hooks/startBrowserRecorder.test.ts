@@ -291,6 +291,7 @@ describe("browser recording editor boundary", () => {
 			1800,
 			false,
 			"screen-stream",
+			{ width: 1920, height: 1080 },
 		);
 		expect(video.srcObject).toBeNull();
 	});
@@ -347,6 +348,7 @@ describe("browser recording editor boundary", () => {
 			1000,
 			false,
 			"screen-stream",
+			{ width: 1920, height: 1080 },
 		);
 	});
 	it("does not start when the portal countdown is cancelled", async () => {

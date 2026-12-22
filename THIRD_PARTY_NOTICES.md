@@ -74,10 +74,6 @@ The Voom software is provided under the following license:
 Solar Icon Set by 480 Design, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 Source: https://github.com/480-Design/Solar-Icon-Set. Icons are rendered using the MIT-licensed `@solar-icons/react` package. The muted microphone adds a diagonal stroke.
 
-## Bricolage Grotesque
-
-Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage). Showrun bundles the unmodified variable weight axis (Latin, Latin Extended and Vietnamese subsets, from Fontsource) under the SIL Open Font License, Version 1.1. The full license is included in [src/assets/fonts/bricolage-grotesque/OFL.txt](src/assets/fonts/bricolage-grotesque/OFL.txt).
-
 ## Geist and Geist Mono
 
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font). Showrun bundles the unmodified Geist and Geist Mono variable fonts (subsets from Fontsource) under the SIL Open Font License, Version 1.1. The full licenses are included in [src/assets/fonts/geist/OFL.txt](src/assets/fonts/geist/OFL.txt) and [src/assets/fonts/geist-mono/OFL.txt](src/assets/fonts/geist-mono/OFL.txt).

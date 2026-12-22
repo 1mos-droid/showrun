@@ -27,6 +27,8 @@ import {
 	setWindowsPendingVideoPath,
 	windowsPendingVideoPath,
 } from "../state";
+import { getScreen } from "../utils";
+import { findPortalDisplayForFrame } from "./sourceMapping";
 
 export function registerRecordingHandlers(
 	onRecordingStateChange?: (recording: boolean, sourceName: string) => void,
@@ -118,6 +120,7 @@ export function registerRecordingHandlers(
 			startedAtMs?: unknown,
 			portalMonitor?: unknown,
 			screenStreamId?: unknown,
+			portalFrame?: unknown,
 		) => {
 			if (!isTrustedRenderer(event) || typeof recording !== "boolean")
 				throw new Error("Invalid recording state caller");
@@ -145,6 +148,9 @@ export function registerRecordingHandlers(
 					consumePortalPicker(
 						event.sender.id,
 						Boolean(activeBrowser) && portalMonitor === true,
+						activeBrowser && portalFrame !== undefined
+							? findPortalDisplayForFrame(portalFrame, getScreen().getAllDisplays())
+							: null,
 					);
 			}
 			setRecordingState(

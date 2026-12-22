@@ -66,12 +66,6 @@
 			"upToDateTitle": "Showrun {{version}} is up-to-date.",
 			"availableTitle": "Showrun {{version}} is beschikbaar.",
 			"availableGenericTitle": "Er is een update beschikbaar."
-		},
-		"tally": {
-			"ready": "Klaar",
-			"onAir": "In de lucht",
-			"hold": "Gepauzeerd",
-			"saving": "Opslaan"
 		}
 	},
 	"sourceSelector": {

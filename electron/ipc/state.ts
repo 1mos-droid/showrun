@@ -157,11 +157,20 @@ export function beginPortalPicker(owner: number) {
 		}
 	};
 }
-export function consumePortalPicker(owner: number, monitor: boolean) {
+/**
+ * `monitor` is the stream's own monitor label; `frameDisplay` is the display
+ * whose size the first frame matches, if exactly one does.
+ */
+export function consumePortalPicker(owner: number, monitor: boolean, frameDisplay: string | null) {
 	const request = pendingPortal;
 	pendingPortal = null;
 	portalMonitorActive = Boolean(
-		monitor && request?.ready && request.display && request.owner === owner,
+		request?.ready &&
+			request.display &&
+			request.owner === owner &&
+			// Electron labels some portal monitor streams as windows, so a first
+			// frame the size of the chosen display also counts as that monitor.
+			(monitor || frameDisplay === request.display),
 	);
 	portalDisplayId = portalMonitorActive ? (request?.display ?? null) : null;
 }

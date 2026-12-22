@@ -66,12 +66,6 @@
 			"upToDateTitle": "Showrun {{version}} đã là phiên bản mới nhất.",
 			"availableTitle": "Đã có Showrun {{version}}.",
 			"availableGenericTitle": "Đã có bản cập nhật mới."
-		},
-		"tally": {
-			"ready": "Sẵn sàng",
-			"onAir": "Đang quay",
-			"hold": "Tạm dừng",
-			"saving": "Đang lưu"
 		}
 	},
 	"sourceSelector": {

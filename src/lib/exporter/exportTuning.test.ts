@@ -80,4 +80,36 @@ describe("exportTuning", () => {
 		expect(breezeHeavyProfile.maxDecodeQueue).toBe(8);
 		expect(breezeHeavyProfile.maxPendingFrames).toBe(16);
 	});
+
+	it("caps in-flight frames on low-memory devices", () => {
+		for (const encodeBackend of ["ffmpeg", "webcodecs"] as const) {
+			const profile = getExportBackpressureProfile({
+				encodeBackend,
+				width: 1920,
+				height: 1080,
+				frameRate: 60,
+				encodingMode: "quality",
+				hardwareConcurrency: 8,
+				deviceMemory: 4,
+			});
+
+			expect(profile.name).toBe(
+				encodeBackend === "ffmpeg" ? "breeze-low-memory" : "webcodecs-low-memory",
+			);
+			expect(profile.maxEncodeQueue).toBe(24);
+			expect(profile.maxDecodeQueue).toBe(4);
+			expect(profile.maxPendingFrames).toBe(8);
+			expect(profile.maxInFlightNativeWrites).toBe(1);
+		}
+
+		const roomyProfile = getExportBackpressureProfile({
+			encodeBackend: "ffmpeg",
+			width: 1280,
+			height: 720,
+			frameRate: 60,
+			hardwareConcurrency: 8,
+			deviceMemory: 8,
+		});
+		expect(roomyProfile.name).toBe("breeze-balanced-plus");
+	});
 });

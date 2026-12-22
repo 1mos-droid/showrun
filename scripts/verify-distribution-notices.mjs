@@ -49,7 +49,6 @@ export function verifyPackagedDistributionNotices(resourcesDir, binaryPath) {
 		"assets/cursors/community/catppuccin-pink/LICENSE",
 		"assets/cursors/pixel-glove/LICENSE.GPL",
 		"assets/cursors/pixel-glove/arrow.svg",
-		"assets/fonts/bricolage-grotesque/OFL.txt",
 		"assets/fonts/dm-sans/OFL.txt",
 		"assets/fonts/geist/OFL.txt",
 		"assets/fonts/geist-mono/OFL.txt",

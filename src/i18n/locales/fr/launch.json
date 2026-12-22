@@ -66,12 +66,6 @@
 			"upToDateTitle": "Showrun {{version}} est à jour.",
 			"availableTitle": "Showrun {{version}} est disponible.",
 			"availableGenericTitle": "Une mise à jour est disponible."
-		},
-		"tally": {
-			"ready": "Prêt",
-			"onAir": "À l’antenne",
-			"hold": "En pause",
-			"saving": "Enregistrement"
 		}
 	},
 	"sourceSelector": {
