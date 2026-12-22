@@ -86,7 +86,7 @@ function render() {
 		OldPhone: "your previous phone number",
 		Provider: "Google",
 		FactorType: "authenticator app",
-		PlanName: "Showrun Plus",
+		PlanName: "Showrun Cloud",
 		PreviousPlan: "Showrun Free",
 		Amount: "US$9.00",
 		Interval: "month",

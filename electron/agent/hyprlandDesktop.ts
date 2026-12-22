@@ -18,6 +18,17 @@ const COMMAND_TIMEOUT_MS = 5000;
 /** Long screenshot edge in pixels; larger images cost agents tokens without adding detail. */
 export const MAX_SCREENSHOT_EDGE = 1568;
 const GLIDE_FRAME_MS = 16;
+/** wtype's delay between keystrokes when typing text. */
+const TYPE_KEY_DELAY_MS = 12;
+
+/**
+ * Time allowed for typing text. wtype waits between keystrokes, so a fixed
+ * timeout would kill it partway through any text longer than a few hundred
+ * characters and leave half the text typed.
+ */
+export function typeTextTimeoutMs(text: string): number {
+	return COMMAND_TIMEOUT_MS + [...text].length * TYPE_KEY_DELAY_MS * 3;
+}
 
 export type MouseButton = "left" | "right" | "middle";
 
@@ -193,16 +204,24 @@ export function ydotoolButton(button: MouseButton, phase: "click" | "down" | "up
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function tool(command: string, args: string[], input?: { encoding: "buffer" }) {
+async function tool(
+	command: string,
+	args: string[],
+	options?: { encoding?: "buffer"; timeoutMs?: number },
+) {
+	const { timeoutMs = COMMAND_TIMEOUT_MS, ...execOptions } = options ?? {};
 	try {
 		return await run(command, args, {
-			timeout: COMMAND_TIMEOUT_MS,
+			timeout: timeoutMs,
 			maxBuffer: 64 * 1024 * 1024,
-			...(input ?? {}),
+			...execOptions,
 		});
 	} catch (error) {
 		const code = (error as NodeJS.ErrnoException).code;
 		if (code === "ENOENT") throw new Error(`${command} is not installed`);
+		if ((error as { killed?: boolean }).killed) {
+			throw new Error(`${command} did not finish within ${Math.round(timeoutMs / 1000)} s`);
+		}
 		const stderr = String((error as { stderr?: unknown }).stderr ?? "").trim();
 		throw new Error(`${command} failed${stderr ? `: ${stderr}` : ""}`);
 	}
@@ -327,7 +346,9 @@ export class HyprlandDesktop {
 	}
 
 	async typeText(text: string) {
-		await tool("wtype", ["-d", "12", "--", text]);
+		await tool("wtype", ["-d", String(TYPE_KEY_DELAY_MS), "--", text], {
+			timeoutMs: typeTextTimeoutMs(text),
+		});
 	}
 
 	async pressKeys(chord: string) {

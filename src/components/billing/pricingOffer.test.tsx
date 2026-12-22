@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type CloudBillingPrice, parseCloudBillingCatalog } from "@/types/cloudBilling";
 import {
 	getDiscountMonths,
@@ -51,19 +51,31 @@ const parse = (prices: unknown[], plusWeeklyUploadLimit?: unknown) =>
 beforeEach(() => {
 	state.prices = [];
 	state.messages = {};
+	vi.stubEnv("DEV", false);
 });
+afterEach(() => vi.unstubAllEnvs());
 
 describe("catalog-driven pricing and promotions", () => {
+	it("does not advertise an Upgrade button in development", () => {
+		vi.stubEnv("DEV", true);
+		state.prices = [price];
+		expect(renderToStaticMarkup(<UpgradeButton />)).toBe("");
+	});
+
+	it("renders Upgrade without a filled button surface", () => {
+		expect(renderToStaticMarkup(<UpgradeButton />)).toContain("button--ghost");
+	});
+
 	it("preserves a custom label in the visible and accessible names, including its discount", () => {
 		const markup = renderToStaticMarkup(
-			<UpgradeButton label="Get Showrun Plus" truncateLabel />,
+			<UpgradeButton label="Get Showrun Cloud" truncateLabel />,
 		);
-		expect(markup).toContain('aria-label="Get Showrun Plus"');
-		expect(markup).toContain('title="Get Showrun Plus"');
-		expect(markup).toContain(">Get Showrun Plus</span>");
+		expect(markup).toContain('aria-label="Get Showrun Cloud"');
+		expect(markup).toContain('title="Get Showrun Cloud"');
+		expect(markup).toContain(">Get Showrun Cloud</span>");
 		state.prices = [price];
-		expect(renderToStaticMarkup(<UpgradeButton label="Get Showrun Plus" />)).toContain(
-			'aria-label="Get Showrun Plus, 40% off"',
+		expect(renderToStaticMarkup(<UpgradeButton label="Get Showrun Cloud" />)).toContain(
+			'aria-label="Get Showrun Cloud, 40% off"',
 		);
 	});
 
@@ -71,14 +83,14 @@ describe("catalog-driven pricing and promotions", () => {
 		state.messages = {
 			upgradeButtonLabel: "Passer à l’offre supérieure",
 			upgradeShort: "Ancien texte",
-			getCloud: "Obtenir Showrun Plus",
+			getCloud: "Obtenir Showrun Cloud",
 		};
 		const markup = renderToStaticMarkup(<UpgradeButton truncateLabel />);
 		expect(markup).toContain('aria-label="Passer à l’offre supérieure"');
 		expect(markup).toContain('title="Passer à l’offre supérieure"');
 		expect(markup).toContain(">Passer à l’offre supérieure</span>");
 		expect(markup).not.toContain("Ancien texte");
-		expect(markup).not.toContain("Obtenir Showrun Plus");
+		expect(markup).not.toContain("Obtenir Showrun Cloud");
 	});
 
 	it("preserves verified promotional fields across IPC and renderer parsing", () => {
@@ -125,7 +137,7 @@ describe("catalog-driven pricing and promotions", () => {
 		expect(renderToStaticMarkup(<EarlyBirdTag />)).toBe("");
 		const markup = renderToStaticMarkup(<UpgradeButton />);
 		expect(markup).toContain("Upgrade");
-		expect(markup).not.toContain("Upgrade to Plus");
+		expect(markup).not.toContain("Upgrade to Cloud");
 		expect(markup).not.toContain("% off");
 	});
 	it("updates both badges with the calculated discount", () => {

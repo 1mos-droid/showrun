@@ -167,8 +167,7 @@ export function FeedbackDialog({
 							{sent.replyEmail
 								? ` ${t(
 										"common.feedback.replyConfirmation",
-										"I’ll reach out from {{senderEmail}}.",
-										{ senderEmail: "youngchen3442@gmail.com" },
+										"Showrun support can reply to your account email.",
 									)}`
 								: sent.allowReply &&
 									` ${t("common.feedback.replyUnavailable", "Your email couldn't be shared.")}`}
