@@ -591,12 +591,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		return () => ipcRenderer.removeListener("onboarding-intro-shown", listener);
 	},
 	waitForOnboardingBanner: () => ipcRenderer.invoke("wait-for-onboarding-banner"),
-	onOnboardingSoundtrackStart: (callback: () => void) => {
-		const listener = () => callback();
-		ipcRenderer.on("onboarding-soundtrack-start", listener);
-		ipcRenderer.send("onboarding-soundtrack-ready");
-		return () => ipcRenderer.removeListener("onboarding-soundtrack-start", listener);
-	},
 	createProjectFile: (data: unknown, thumbnail?: string | null) =>
 		invokeWithDiagnostics("create-project-file", data, thumbnail),
 	renameLibraryProject: (path: string, name: string) =>

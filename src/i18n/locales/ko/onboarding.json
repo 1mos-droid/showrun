@@ -56,8 +56,6 @@
 	"welcomeLabel": "Showrun에 오신 것을 환영합니다",
 	"signInLabel": "Showrun에 로그인",
 	"closeWindow": "시작 안내 창 닫기",
-	"muteMusic": "환영 음악 음소거",
-	"unmuteMusic": "환영 음악 켜기",
 	"checkFailed": "권한을 확인하지 못했습니다. 다시 시도하세요.",
 	"accessibilityFailed": "손쉬운 사용 접근 권한을 요청하지 못했습니다.",
 	"openSettingsFailed": "시스템 설정을 열지 못했습니다.",

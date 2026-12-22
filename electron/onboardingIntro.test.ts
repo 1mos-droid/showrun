@@ -65,7 +65,7 @@ it("identifies a replacement executable even when its version stays the same", (
 	expect(getOnboardingInstallStamp(executable, version)).not.toBe(original);
 });
 
-function start(withSoundtrack = true) {
+function start() {
 	const popup = new TestWindow();
 	const show = vi.fn();
 	const backdrop = startOnboardingIntro(
@@ -80,31 +80,8 @@ function start(withSoundtrack = true) {
 			{ senderFrame: backdrop.webContents.mainFrame },
 			name,
 		);
-	const soundtrackReady = (senderFrame = popup.webContents.mainFrame) =>
-		popup.webContents.ipc.emit("onboarding-soundtrack-ready", { senderFrame });
-	if (withSoundtrack) soundtrackReady();
-	return { popup, show, backdrop, stage, soundtrackReady };
+	return { popup, show, backdrop, stage };
 }
-
-it("starts the soundtrack at logo reveal and keeps the same playback through handoff", () => {
-	const { backdrop, popup, show, stage, soundtrackReady } = start(false);
-	popup.emit("ready-to-show");
-	soundtrackReady({});
-	expect(backdrop.isVisible()).toBe(false);
-	expect(popup.webContents.send).not.toHaveBeenCalled();
-
-	soundtrackReady();
-	expect(popup.webContents.send).not.toHaveBeenCalled();
-	stage("ready");
-	expect(backdrop.isVisible()).toBe(true);
-	expect(popup.webContents.send).toHaveBeenCalledExactlyOnceWith("onboarding-soundtrack-start");
-	expect(popup.webContents.send).toHaveBeenCalledBefore(backdrop.webContents.send);
-	expect(show).not.toHaveBeenCalled();
-
-	stage("finished");
-	expect(show).toHaveBeenCalledOnce();
-	expect(popup.webContents.send).toHaveBeenCalledTimes(1);
-});
 
 it.each([
 	"finished",
@@ -131,63 +108,6 @@ it.each([
 	expect(started).toHaveBeenCalledOnce();
 	expect(backdrop.setOpacity).not.toHaveBeenCalled();
 	await expect(waitForBanner(frame)).resolves.toBeUndefined();
-});
-
-it("shows the logo during a popup reload and starts audio from the replacement document", () => {
-	const { backdrop, popup, stage, soundtrackReady } = start();
-	popup.emit("ready-to-show");
-	const oldFrame = popup.webContents.mainFrame;
-	popup.webContents.emit("did-start-navigation", { isMainFrame: true, isSameDocument: false });
-	stage("ready");
-	soundtrackReady(oldFrame);
-	expect(backdrop.isVisible()).toBe(true);
-	expect(popup.webContents.send).not.toHaveBeenCalled();
-
-	popup.webContents.mainFrame = {};
-	popup.webContents.emit("did-navigate");
-	soundtrackReady(oldFrame);
-	expect(popup.webContents.send).not.toHaveBeenCalled();
-	soundtrackReady();
-	expect(popup.webContents.send).toHaveBeenCalledExactlyOnceWith("onboarding-soundtrack-start");
-});
-
-it("delivers the pending audio cue when the popup reload is canceled", () => {
-	const { backdrop, popup, stage } = start();
-	popup.emit("ready-to-show");
-	popup.webContents.emit("did-start-navigation", { isMainFrame: true, isSameDocument: false });
-	stage("ready");
-	expect(backdrop.isVisible()).toBe(true);
-	expect(popup.webContents.send).not.toHaveBeenCalled();
-
-	popup.webContents.emit("did-stop-loading");
-	popup.webContents.emit("did-stop-loading");
-	expect(popup.webContents.send).toHaveBeenCalledExactlyOnceWith("onboarding-soundtrack-start");
-});
-
-it.each([
-	"during reveal",
-	"after the backdrop closes",
-])("starts late audio as soon as it is ready %s", (when) => {
-	const { backdrop, popup, show, stage, soundtrackReady } = start(false);
-	popup.emit("ready-to-show");
-	stage("ready");
-	expect(backdrop.isVisible()).toBe(true);
-	expect(popup.webContents.send).not.toHaveBeenCalled();
-	if (when === "during reveal") {
-		soundtrackReady();
-		expect(popup.webContents.send).toHaveBeenCalledExactlyOnceWith(
-			"onboarding-soundtrack-start",
-		);
-	}
-	stage("finished");
-	expect(show).toHaveBeenCalledOnce();
-	if (when === "after the backdrop closes") {
-		vi.advanceTimersByTime(2300);
-		expect(backdrop.isDestroyed()).toBe(true);
-		expect(popup.webContents.send).not.toHaveBeenCalled();
-		soundtrackReady();
-	}
-	expect(popup.webContents.send).toHaveBeenCalledExactlyOnceWith("onboarding-soundtrack-start");
 });
 
 it("waits for both the intro and popup, then fades the backdrop out", () => {

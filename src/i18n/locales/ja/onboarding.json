@@ -56,8 +56,6 @@
 	"welcomeLabel": "Showrunへようこそ",
 	"signInLabel": "Showrunにログイン",
 	"closeWindow": "初期設定ウインドウを閉じる",
-	"muteMusic": "ウェルカム音楽をミュート",
-	"unmuteMusic": "ウェルカム音楽のミュートを解除",
 	"checkFailed": "権限を確認できませんでした。もう一度お試しください。",
 	"accessibilityFailed": "アクセシビリティの許可をリクエストできませんでした。",
 	"openSettingsFailed": "システム設定を開けませんでした。",

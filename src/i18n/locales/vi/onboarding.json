@@ -56,8 +56,6 @@
 	"welcomeLabel": "Chào mừng đến với Showrun",
 	"signInLabel": "Đăng nhập vào Showrun",
 	"closeWindow": "Đóng cửa sổ hướng dẫn",
-	"muteMusic": "Tắt nhạc chào mừng",
-	"unmuteMusic": "Bật nhạc chào mừng",
 	"checkFailed": "Không kiểm tra được quyền truy cập. Hãy thử lại.",
 	"accessibilityFailed": "Không yêu cầu được quyền Trợ năng.",
 	"openSettingsFailed": "Không mở được Cài đặt hệ thống.",

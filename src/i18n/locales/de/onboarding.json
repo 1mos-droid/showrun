@@ -56,8 +56,6 @@
 	"welcomeLabel": "Willkommen bei Showrun",
 	"signInLabel": "Bei Showrun anmelden",
 	"closeWindow": "Einführungsfenster schließen",
-	"muteMusic": "Willkommensmusik stummschalten",
-	"unmuteMusic": "Willkommensmusik einschalten",
 	"checkFailed": "Berechtigungen konnten nicht geprüft werden. Versuche es erneut.",
 	"accessibilityFailed": "Zugriff auf Bedienungshilfen konnte nicht angefordert werden.",
 	"openSettingsFailed": "Systemeinstellungen konnten nicht geöffnet werden.",

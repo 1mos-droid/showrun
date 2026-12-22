@@ -56,8 +56,6 @@
 	"welcomeLabel": "Showrun'ye Hoş Geldiniz",
 	"signInLabel": "Showrun'ye Giriş Yap",
 	"closeWindow": "Başlangıç penceresini kapat",
-	"muteMusic": "Karşılama müziğini kapat",
-	"unmuteMusic": "Karşılama müziğini aç",
 	"checkFailed": "İzinler kontrol edilemedi. Tekrar deneyin.",
 	"accessibilityFailed": "Erişilebilirlik izni talep edilemedi.",
 	"openSettingsFailed": "Sistem Ayarları açılamadı.",

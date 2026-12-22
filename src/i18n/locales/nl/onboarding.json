@@ -56,8 +56,6 @@
 	"welcomeLabel": "Welkom bij Showrun",
 	"signInLabel": "Aanmelden bij Showrun",
 	"closeWindow": "Introductievenster sluiten",
-	"muteMusic": "Welkomstmuziek dempen",
-	"unmuteMusic": "Welkomstmuziek inschakelen",
 	"checkFailed": "Machtigingen konden niet worden gecontroleerd. Probeer het opnieuw.",
 	"accessibilityFailed": "Toegang tot toegankelijkheid kon niet worden aangevraagd.",
 	"openSettingsFailed": "Systeeminstellingen konden niet worden geopend.",

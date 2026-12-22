@@ -56,8 +56,6 @@
 	"welcomeLabel": "Welcome to Showrun",
 	"signInLabel": "Sign in to Showrun",
 	"closeWindow": "Close onboarding window",
-	"muteMusic": "Mute welcome music",
-	"unmuteMusic": "Unmute welcome music",
 	"checkFailed": "Could not check permissions. Try again.",
 	"accessibilityFailed": "Could not request Accessibility access.",
 	"openSettingsFailed": "Could not open System Settings.",

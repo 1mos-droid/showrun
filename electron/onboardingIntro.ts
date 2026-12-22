@@ -40,9 +40,6 @@ export function startOnboardingIntro(
 	backdrop.setBounds(bounds);
 
 	let popupReady = false;
-	let soundtrackPending = false;
-	let soundtrackCanStart = false;
-	let popupNavigating = false;
 	let introFinished = false;
 	let startedHandoff = false;
 	let deadline: NodeJS.Timeout;
@@ -59,22 +56,6 @@ export function startOnboardingIntro(
 				return bannerStart;
 		});
 	}
-	const sendSoundtrackCue = () => {
-		if (
-			!soundtrackCanStart ||
-			!soundtrackPending ||
-			popupNavigating ||
-			!handoff ||
-			handoff.popup.isDestroyed()
-		)
-			return;
-		soundtrackPending = false;
-		handoff.popup.webContents.send("onboarding-soundtrack-start");
-	};
-	const allowSoundtrack = () => {
-		soundtrackCanStart = true;
-		sendSoundtrackCue();
-	};
 	const closeBackdrop = () => {
 		clearInterval(fadeTimer);
 		if (!backdrop.isDestroyed()) backdrop.destroy();
@@ -100,7 +81,6 @@ export function startOnboardingIntro(
 		const { popup, show } = handoff;
 		if (startedHandoff || !popupReady || !introFinished || popup.isDestroyed()) return;
 		startedHandoff = true;
-		allowSoundtrack();
 		const animateHandoff = !backdrop.isDestroyed() && backdrop.isVisible();
 		if (animateHandoff) {
 			fadingPopup = popup;
@@ -148,27 +128,6 @@ export function startOnboardingIntro(
 			finish(false);
 		}
 	};
-	// The popup owns the audio so destroying the logo cannot interrupt the soundtrack.
-	handoff?.popup.webContents.on("did-start-navigation", ({ isMainFrame, isSameDocument }) => {
-		if (!isMainFrame || isSameDocument) return;
-		popupNavigating = true;
-	});
-	handoff?.popup.webContents.on("did-navigate", () => {
-		popupNavigating = false;
-		soundtrackPending = false;
-	});
-	handoff?.popup.webContents.on("did-stop-loading", () => {
-		if (!popupNavigating) return;
-		// A canceled navigation keeps the current document and its pending cue.
-		popupNavigating = false;
-		sendSoundtrackCue();
-	});
-	handoff?.popup.webContents.ipc.on("onboarding-soundtrack-ready", (event) => {
-		const { webContents } = handoff.popup;
-		if (!event.senderFrame || event.senderFrame !== webContents.mainFrame) return;
-		soundtrackPending = true;
-		sendSoundtrackCue();
-	});
 	backdrop.webContents.ipc.on("onboarding-intro", (event, stage: unknown) => {
 		if (introFinished || backdrop.isDestroyed()) return;
 		if (event.senderFrame !== backdrop.webContents.mainFrame) return;
@@ -177,7 +136,6 @@ export function startOnboardingIntro(
 			deadline = setTimeout(onTimeout, INTRO_PLAYBACK_TIMEOUT_MS);
 			backdrop.showInactive();
 			backdrop.moveTop();
-			allowSoundtrack();
 			backdrop.webContents.send("onboarding-intro-shown");
 		} else if (stage === "finished" || stage === "skipped") {
 			finish(stage === "finished");

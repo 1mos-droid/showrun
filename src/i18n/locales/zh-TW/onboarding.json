@@ -56,8 +56,6 @@
 	"welcomeLabel": "歡迎使用 Showrun",
 	"signInLabel": "登入 Showrun",
 	"closeWindow": "關閉入門導覽視窗",
-	"muteMusic": "將歡迎音樂靜音",
-	"unmuteMusic": "開啟歡迎音樂",
 	"checkFailed": "無法檢查權限。請再試一次。",
 	"accessibilityFailed": "無法要求輔助使用權限。",
 	"openSettingsFailed": "無法開啟系統設定。",

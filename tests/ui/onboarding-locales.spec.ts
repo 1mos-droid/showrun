@@ -37,11 +37,6 @@ for (const locale of SUPPORTED_LOCALES) {
 			messages.welcomeTitle.replace("{{brand}}", "Showrun"),
 		);
 		await expect(dialog.locator(".onboarding-header .description")).toHaveCount(0);
-		await expect(
-			dialog
-				.getByRole("button", { name: messages.muteMusic, exact: true })
-				.or(dialog.getByRole("button", { name: messages.unmuteMusic, exact: true })),
-		).toBeVisible();
 		await expect(dialog.getByLabel(messages.email, { exact: true })).toBeVisible();
 		await expect(
 			dialog.getByRole("button", {
