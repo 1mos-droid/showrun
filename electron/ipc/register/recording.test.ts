@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
 	handlers: new Map<string, (...args: unknown[]) => unknown>(),
@@ -139,6 +139,38 @@ describe("recording IPC composition", () => {
 	});
 	afterEach(() => Object.defineProperty(process, "platform", { value: platform }));
 
+	it("keeps pointer tracking when the recorder asks the portal again without audio", () => {
+		const bind = vi
+			.spyOn(RecordingFileStreams.prototype, "bindCursor")
+			.mockImplementation(() => () => undefined);
+		onTestFinished(() => bind.mockRestore());
+		registerRecordingHandlers();
+		const event = { sender: sender() };
+		invoke("reserve-recording-session", event);
+		// The first request picked a screen, then failed on system audio.
+		beginPortalPicker(event.sender.id)?.("41");
+		mocks.listeners.get("retry-portal-picker")!(event);
+		beginPortalPicker(event.sender.id)?.("42");
+		invoke("set-recording-state", event, true, 1000, true, "take");
+		expect(portalMonitorActive).toBe(true);
+		invoke("set-recording-state", event, false, undefined, undefined, "take");
+	});
+
+	it("still drops tracking for a second request nobody retried", () => {
+		const bind = vi
+			.spyOn(RecordingFileStreams.prototype, "bindCursor")
+			.mockImplementation(() => () => undefined);
+		onTestFinished(() => bind.mockRestore());
+		registerRecordingHandlers();
+		const event = { sender: sender() };
+		invoke("reserve-recording-session", event);
+		beginPortalPicker(event.sender.id)?.("41");
+		beginPortalPicker(event.sender.id)?.("42");
+		invoke("set-recording-state", event, true, 1000, true, "take");
+		expect(portalMonitorActive).toBe(false);
+		invoke("set-recording-state", event, false, undefined, undefined, "take");
+	});
+
 	it("seals only the matching screen stream and ignores delayed duplicate stops", () => {
 		const bind = vi
 			.spyOn(RecordingFileStreams.prototype, "bindCursor")
@@ -201,7 +233,10 @@ describe("recording IPC composition", () => {
 				"store-recorded-video",
 			].sort(),
 		);
-		expect([...mocks.listeners.keys()]).toEqual(["recording-startup-finished"]);
+		expect([...mocks.listeners.keys()].sort()).toEqual([
+			"recording-startup-finished",
+			"retry-portal-picker",
+		]);
 		expect(mocks.acquire).not.toHaveBeenCalled();
 		expect(mocks.startTelemetry).not.toHaveBeenCalled();
 	});

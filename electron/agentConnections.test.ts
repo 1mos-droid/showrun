@@ -45,6 +45,18 @@ describe("managed MCP clients", () => {
 		expect(changed).toContain("replacement-grant");
 		expect(updateConfig("codex", changed, updated)).toEqual(original);
 	});
+	it("replaces a Codex block written before the rename to Showrun", () => {
+		const original = '[mcp_servers.other]\ncommand = "elsewhere"\n';
+		const before = updateConfig("codex", original, undefined, old).replaceAll(
+			"# Showrun managed MCP",
+			"# Recordly managed MCP",
+		);
+		const changed = updateConfig("codex", before, old, updated);
+		expect(changed).not.toContain("Recordly managed MCP");
+		expect(changed).not.toContain("old-grant");
+		expect(changed).toContain("# Showrun managed MCP begin");
+		expect(updateConfig("codex", changed, updated)).toEqual(original);
+	});
 	it("rejects unmanaged and malformed client settings", () => {
 		expect(() => updateConfig("codex", "[mcp_servers.recordly]", undefined, old)).toThrow();
 		expect(() => updateConfig("vscode", "{ // custom }", undefined, old)).toThrow();

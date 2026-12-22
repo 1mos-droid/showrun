@@ -146,6 +146,8 @@ export async function acquireRecorderBrowserStream(
 								: false,
 							video: browserScreenVideoConstraints,
 						}),
+			// The second portal request replaces the failed one, so pointer tracking stays.
+			onRetry: useLinuxPortal ? () => window.electronAPI?.retryPortalPicker?.() : undefined,
 			onAudioFallback: () => {
 				alert(
 					translate(

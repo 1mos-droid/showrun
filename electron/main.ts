@@ -1652,6 +1652,11 @@ app.whenReady().then(async () => {
 			requestStop: requestStopRecording,
 		},
 	});
+	// Close the control server and any input helper with the app, so the port
+	// and the portal session are free for the next start.
+	app.once("will-quit", () => {
+		void desktopControl.stop();
+	});
 	ipcMain.handle("desktop-control", (event, enabled: unknown) => {
 		if (!isTrustedRenderer(event)) throw new Error("Invalid renderer");
 		return desktopControl.apply(typeof enabled === "boolean" ? enabled : undefined);

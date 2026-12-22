@@ -26,6 +26,7 @@ import {
 	clearPortalPicker,
 	consumePortalPicker,
 	reservePortalPicker,
+	retryPortalPicker,
 	setWindowsPendingVideoPath,
 	windowsPendingVideoPath,
 } from "../state";
@@ -40,6 +41,11 @@ export function registerRecordingHandlers(
 	const recordingProcessGuard = new RecordingProcessGuard((args) =>
 		sessionLock.acquire((args[0] as Electron.IpcMainInvokeEvent).sender.id),
 	);
+
+	ipcMain.on("retry-portal-picker", (event) => {
+		if (!isTrustedRenderer(event) || sessionLock.isOwnedByAnother(event.sender.id)) return;
+		retryPortalPicker(event.sender.id);
+	});
 
 	ipcMain.handle("reserve-recording-session", (event) => {
 		if (!isTrustedRenderer(event)) throw new Error("Untrusted recording caller");

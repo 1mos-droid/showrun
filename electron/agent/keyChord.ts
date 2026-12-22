@@ -47,6 +47,22 @@ const KEY_NAMES: Record<string, string> = {
 	print: "print",
 };
 
+/** XKB keysym names for punctuation, which wtype and xdotool need spelled out. */
+export const PUNCTUATION_KEYSYMS: Record<string, string> = {
+	"+": "plus",
+	"-": "minus",
+	"=": "equal",
+	",": "comma",
+	".": "period",
+	"/": "slash",
+	";": "semicolon",
+	"'": "apostrophe",
+	"[": "bracketleft",
+	"]": "bracketright",
+	"\\": "backslash",
+	"`": "grave",
+};
+
 export function parseChord(chord: string): Chord {
 	const parts = chord
 		.split("+")

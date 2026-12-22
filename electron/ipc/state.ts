@@ -171,6 +171,15 @@ export function beginPortalPicker(owner: number) {
 	};
 }
 /**
+ * Lets the next picker request replace the last one, after the recorder's
+ * first request failed and it asks again without system audio. Without this,
+ * the retry looked like a second request and pointer tracking was dropped.
+ */
+export function retryPortalPicker(owner: number) {
+	if (pendingPortal?.owner !== owner) return;
+	pendingPortal = { owner, display: null, share: null, ready: false };
+}
+/**
  * `monitor` is the stream's own monitor label; `frameDisplay` is the display
  * whose size the first frame matches, if exactly one does.
  */

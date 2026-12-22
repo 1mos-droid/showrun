@@ -167,3 +167,64 @@ describe("configurePicker", () => {
 		expect(isPickerConfigured(script, env)).toBe(false);
 	});
 });
+
+describe("withdrawing a choice", () => {
+	it("removes only the choice it was given, never a newer one", () => {
+		const first = writePendingSelection({ kind: "screen", monitor: "eDP-1" }, env);
+		const second = writePendingSelection({ kind: "screen", monitor: "HDMI-A-1" }, env);
+		// The first recording's timer fires after the second recording chose a screen.
+		clearPendingSelection(env, first);
+		expect(fs.readFileSync(pendingSelectionPath(env), "utf8")).toContain("HDMI-A-1");
+		clearPendingSelection(env, second);
+		expect(fs.existsSync(pendingSelectionPath(env))).toBe(false);
+	});
+
+	it("keeps the choice's id when the picker uses it up, and writes the file whole", () => {
+		const id = writePendingSelection({ kind: "screen", monitor: "eDP-1" }, env);
+		runPicker();
+		const left = fs.readFileSync(pendingSelectionPath(env), "utf8");
+		expect(left).toContain("uses=1");
+		expect(left).toContain(`id=${id}`);
+		expect(fs.readdirSync(path.dirname(pendingSelectionPath(env)))).not.toContainEqual(
+			expect.stringMatching(/agent-share-selection\.\d+$/),
+		);
+		clearPendingSelection(env, id);
+		expect(fs.existsSync(pendingSelectionPath(env))).toBe(false);
+	});
+});
+
+describe("reading xdph.conf", () => {
+	const write = (text: string) => {
+		fs.mkdirSync(path.dirname(xdphConfigPath(env)), { recursive: true });
+		fs.writeFileSync(xdphConfigPath(env), text);
+	};
+
+	it("ignores a comment after the path", () => {
+		write(`screencopy {\n    custom_picker_binary = ${script}   # Showrun\n}\n`);
+		expect(isPickerConfigured(script, env)).toBe(true);
+		expect(configurePicker(script, env).changed).toBe(false);
+	});
+
+	it("reads the flat screencopy:custom_picker_binary form", () => {
+		write(`screencopy:custom_picker_binary = ${script}\n`);
+		expect(isPickerConfigured(script, env)).toBe(true);
+	});
+
+	it("reads a # written as ## in the path", () => {
+		const odd = path.join(dir, "a#b", "showrun-share-picker");
+		write(`screencopy {\n    custom_picker_binary = ${odd.replace(/#/g, "##")}\n}\n`);
+		expect(isPickerConfigured(odd, env)).toBe(true);
+	});
+
+	it("swaps the development build's picker for the installed one in place", () => {
+		const dev = path.join(dir, "Showrun-dev", "bin", "showrun-share-picker");
+		write(`screencopy {\n    max_fps = 60\n    custom_picker_binary = ${dev} # mine\n}\n`);
+		const result = configurePicker(script, env);
+		expect(result.changed).toBe(true);
+		const updated = fs.readFileSync(xdphConfigPath(env), "utf8");
+		expect(updated).toBe(
+			`screencopy {\n    max_fps = 60\n    custom_picker_binary = ${script} # mine\n}\n`,
+		);
+		expect(isPickerConfigured(script, env)).toBe(true);
+	});
+});

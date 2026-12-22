@@ -6,6 +6,7 @@ import {
 	queryHyprland,
 	type ScreenPoint,
 } from "../ipc/cursor/linuxWaylandPointer";
+import { PUNCTUATION_KEYSYMS } from "./keyChord";
 
 // Desktop control for agents on Hyprland. Hyprland's socket moves the cursor
 // in global logical coordinates, ydotoold's uinput device presses buttons and
@@ -225,6 +226,8 @@ export function chordToWtypeArgs(chord: string): string[] {
 		.split("+")
 		.map((part) => part.trim())
 		.filter(Boolean);
+	// "ctrl++" means ctrl and the plus key, which split() drops.
+	if (chord.trim().endsWith("++")) parts.push("+");
 	if (parts.length === 0) throw new Error("Empty key chord");
 	const key = parts[parts.length - 1];
 	const modifiers = parts.slice(0, -1).map((part) => {
@@ -234,7 +237,9 @@ export function chordToWtypeArgs(chord: string): string[] {
 	});
 	const lower = key.toLowerCase();
 	const keysym =
-		KEY_ALIASES[lower] ?? (/^f([1-9]|1[0-9]|2[0-4])$/.test(lower) ? key.toUpperCase() : key);
+		KEY_ALIASES[lower] ??
+		PUNCTUATION_KEYSYMS[key] ??
+		(/^f([1-9]|1[0-9]|2[0-4])$/.test(lower) ? key.toUpperCase() : key);
 	if (!/^[A-Za-z0-9_]+$/.test(keysym) && [...keysym].length !== 1) {
 		throw new Error(`Unknown key "${key}" in "${chord}"`);
 	}

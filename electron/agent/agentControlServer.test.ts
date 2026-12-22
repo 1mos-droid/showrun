@@ -523,6 +523,22 @@ describe("agent control server", () => {
 			expect(chosen).toEqual([{ kind: "screen", displayId: 7 }]);
 		});
 
+		it("starts one recording at a time", async () => {
+			const { token } = await startOther({
+				...startingRecorder(),
+				selectSource: async () => true,
+			});
+			const [first, second] = await Promise.all([
+				callTool(token, "start_recording", { screen: "Built-in" }),
+				new Promise((resolve) => setTimeout(resolve, 10)).then(() =>
+					callTool(token, "start_recording", { screen: "Built-in" }),
+				),
+			]);
+			expect(first.content[0].text).toBe("Recording screen Built-in");
+			expect(second.isError).toBe(true);
+			expect(second.content[0].text).toContain("already starting");
+		});
+
 		it("records a window by its source id", async () => {
 			const chosen: unknown[] = [];
 			const { token } = await startOther({

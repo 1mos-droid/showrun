@@ -155,7 +155,12 @@ function createActionQueue() {
 
 type PickerContext = { scriptPath: string | null; env: NodeJS.ProcessEnv };
 
-type ControlState = { monitor?: string; screenshotEdge?: number };
+type ControlState = {
+	monitor?: string;
+	screenshotEdge?: number;
+	/** A start_recording call is waiting for capture to begin. */
+	startingRecording?: boolean;
+};
 
 /**
  * The tools a lite connection offers: fewer, cheaper ones for free plans and
@@ -436,6 +441,12 @@ function createMcpServer(
 			},
 		},
 		async ({ screen, window }) => {
+			// Two starts at once would race for the same picker choice and recorder.
+			if (state.startingRecording)
+				return failure(
+					"Another recording is already starting. Wait for it, then call recording_status.",
+				);
+			state.startingRecording = true;
 			try {
 				if (recording.isRecording()) return text("Already recording");
 				if (screen && window) return failure("Give either screen or window, not both");
@@ -508,9 +519,11 @@ function createMcpServer(
 				}
 				const automatic =
 					picker.scriptPath !== null && isPickerConfigured(picker.scriptPath, picker.env);
-				if (automatic) writePendingSelection(shareTarget, picker.env);
+				const selection = automatic
+					? writePendingSelection(shareTarget, picker.env)
+					: undefined;
 				if (!recording.requestStart()) {
-					if (automatic) clearPendingSelection(picker.env);
+					if (selection) clearPendingSelection(picker.env, selection);
 					return failure("The recorder window is not open");
 				}
 				const started = await waitFor(
@@ -518,11 +531,12 @@ function createMcpServer(
 					RECORDING_START_TIMEOUT_MS,
 				);
 				const label = screen ? `screen ${screen}` : `window ${window}`;
-				if (automatic) {
+				if (selection) {
 					// The cursor-tracking session can ask the portal just after capture
-					// starts, so keep the choice briefly before withdrawing it.
+					// starts, so keep the choice briefly before withdrawing it. Only this
+					// choice goes, never one a later recording made.
 					const withdraw = setTimeout(
-						() => clearPendingSelection(picker.env),
+						() => clearPendingSelection(picker.env, selection),
 						started ? SELECTION_GRACE_MS : 0,
 					);
 					withdraw.unref?.();
@@ -542,6 +556,8 @@ function createMcpServer(
 				);
 			} catch (error) {
 				return failure(error);
+			} finally {
+				state.startingRecording = false;
 			}
 		},
 	);

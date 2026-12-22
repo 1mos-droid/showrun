@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 import type { ScreenPoint } from "../../ipc/cursor/linuxWaylandPointer";
 import type { InputDriver } from "../electronDesktop";
 import type { MouseButton } from "../hyprlandDesktop";
-import type { Chord } from "../keyChord";
+import { type Chord, PUNCTUATION_KEYSYMS } from "../keyChord";
 
 // Linux on X11, through xdotool. A whole glide is one xdotool run, chaining
 // moves and short sleeps, so the cursor moves smoothly without a process per
@@ -33,18 +33,7 @@ const KEYSYMS: Record<string, string> = {
 	pagedown: "Next",
 	capslock: "Caps_Lock",
 	print: "Print",
-	"+": "plus",
-	"-": "minus",
-	"=": "equal",
-	",": "comma",
-	".": "period",
-	"/": "slash",
-	";": "semicolon",
-	"'": "apostrophe",
-	"[": "bracketleft",
-	"]": "bracketright",
-	"\\": "backslash",
-	"`": "grave",
+	...PUNCTUATION_KEYSYMS,
 };
 
 const MODIFIERS = { ctrl: "ctrl", shift: "shift", alt: "alt", super: "super" } as const;
