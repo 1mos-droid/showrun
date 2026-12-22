@@ -1,0 +1,337 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T09:24:04.319574+00:00",
+  "title": "Design System: Showrun",
+  "extensions": {
+    "colorMeta": {
+      "cobalt": {
+        "role": "primary",
+        "displayName": "Signal Cobalt",
+        "canonical": "oklch(55% 0.19 265)",
+        "tonalRamp": [
+          "oklch(15% 0.12 265)",
+          "oklch(25% 0.12 265)",
+          "oklch(35% 0.12 265)",
+          "oklch(45% 0.12 265)",
+          "oklch(55% 0.12 265)",
+          "oklch(68% 0.12 265)",
+          "oklch(82% 0.12 265)",
+          "oklch(95% 0.12 265)"
+        ]
+      },
+      "tally-red": {
+        "role": "secondary",
+        "displayName": "Tally Red",
+        "canonical": "oklch(63% 0.23 27)",
+        "tonalRamp": [
+          "oklch(15% 0.15 27)",
+          "oklch(25% 0.15 27)",
+          "oklch(35% 0.15 27)",
+          "oklch(45% 0.15 27)",
+          "oklch(55% 0.15 27)",
+          "oklch(68% 0.15 27)",
+          "oklch(82% 0.15 27)",
+          "oklch(95% 0.15 27)"
+        ]
+      },
+      "charcoal-bg": {
+        "role": "neutral",
+        "displayName": "Charcoal Ground",
+        "canonical": "oklch(22% 0 0)",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(22% 0 0)",
+          "oklch(25.5% 0 0)",
+          "oklch(29% 0 0)",
+          "oklch(32.5% 0 0)",
+          "oklch(50% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "charcoal-surface": {
+        "role": "neutral",
+        "displayName": "Charcoal Surface",
+        "canonical": "oklch(25.5% 0 0)",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(22% 0 0)",
+          "oklch(25.5% 0 0)",
+          "oklch(29% 0 0)",
+          "oklch(32.5% 0 0)",
+          "oklch(50% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "charcoal-raised": {
+        "role": "neutral",
+        "displayName": "Charcoal Raised",
+        "canonical": "oklch(29% 0 0)",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(22% 0 0)",
+          "oklch(25.5% 0 0)",
+          "oklch(29% 0 0)",
+          "oklch(32.5% 0 0)",
+          "oklch(50% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "charcoal-text": {
+        "role": "neutral",
+        "displayName": "Charcoal Text",
+        "canonical": "oklch(95% 0 0)",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(22% 0 0)",
+          "oklch(25.5% 0 0)",
+          "oklch(29% 0 0)",
+          "oklch(32.5% 0 0)",
+          "oklch(50% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "charcoal-muted": {
+        "role": "neutral",
+        "displayName": "Charcoal Muted",
+        "canonical": "oklch(72% 0 0)",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(22% 0 0)",
+          "oklch(25.5% 0 0)",
+          "oklch(29% 0 0)",
+          "oklch(32.5% 0 0)",
+          "oklch(50% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "paper-bg": {
+        "role": "neutral",
+        "displayName": "Paper Ground",
+        "canonical": "oklch(96.6% 0.007 75)",
+        "tonalRamp": [
+          "oklch(15% 0.012 75)",
+          "oklch(25% 0.012 75)",
+          "oklch(35% 0.012 75)",
+          "oklch(45% 0.012 75)",
+          "oklch(55% 0.012 75)",
+          "oklch(68% 0.012 75)",
+          "oklch(82% 0.012 75)",
+          "oklch(95% 0.012 75)"
+        ]
+      },
+      "paper-surface": {
+        "role": "neutral",
+        "displayName": "Paper Surface",
+        "canonical": "oklch(99.4% 0.003 80)",
+        "tonalRamp": [
+          "oklch(15% 0.006 80)",
+          "oklch(25% 0.006 80)",
+          "oklch(35% 0.006 80)",
+          "oklch(45% 0.006 80)",
+          "oklch(55% 0.006 80)",
+          "oklch(68% 0.006 80)",
+          "oklch(82% 0.006 80)",
+          "oklch(95% 0.006 80)"
+        ]
+      },
+      "paper-text": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "oklch(22% 0.018 45)",
+        "tonalRamp": [
+          "oklch(15% 0.018 45)",
+          "oklch(25% 0.018 45)",
+          "oklch(35% 0.018 45)",
+          "oklch(45% 0.018 45)",
+          "oklch(55% 0.018 45)",
+          "oklch(68% 0.018 45)",
+          "oklch(82% 0.018 45)",
+          "oklch(95% 0.018 45)"
+        ]
+      },
+      "paper-muted": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "oklch(49% 0.016 50)",
+        "tonalRamp": [
+          "oklch(15% 0.016 50)",
+          "oklch(25% 0.016 50)",
+          "oklch(35% 0.016 50)",
+          "oklch(45% 0.016 50)",
+          "oklch(55% 0.016 50)",
+          "oklch(68% 0.016 50)",
+          "oklch(82% 0.016 50)",
+          "oklch(95% 0.016 50)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page titles such as Your projects and General."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Empty-state headings and dialog titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Interface text and descriptions."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase section heads in the sidebar, menus and settings."
+      },
+      "timecode": {
+        "displayName": "Timecode",
+        "purpose": "Timers, durations, sizes and keyboard shortcuts only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "surface",
+        "value": "0 0 0 1px oklch(100% 0 0 / 0.08)",
+        "purpose": "Hairline ring on panels in dark mode; not a drop shadow."
+      },
+      {
+        "name": "overlay",
+        "value": "0 0 0 1px oklch(100% 0 0 / 0.1), 0 16px 40px -12px oklch(0% 0 0 / 0.6)",
+        "purpose": "Menus, popovers and dialogs."
+      },
+      {
+        "name": "record-key",
+        "value": "0 6px 14px -6px oklch(0% 0 0 / 0.6)",
+        "purpose": "The one control that lifts; deepens on hover."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ui-feedback",
+        "value": "150ms ease-out",
+        "purpose": "Colour and opacity changes."
+      },
+      {
+        "name": "ui-enter",
+        "value": "180ms ease-out",
+        "purpose": "Entrances."
+      },
+      {
+        "name": "ui-spring",
+        "value": "250ms ease-out",
+        "purpose": "Resizing, with the critically damped spring in src/lib/uiSpring.ts."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action on a screen.",
+      "html": "<button class=\"ds-btn-primary\">Export video</button>",
+      "css": ".ds-btn-primary{background:oklch(55% 0.19 265);color:#fff;border:0;border-radius:8px;padding:8px 16px;font:500 14px Geist,Inter,system-ui,sans-serif;transition:background 150ms ease-out}.ds-btn-primary:hover{background:oklch(50% 0.19 265)}.ds-btn-primary:focus-visible{outline:2px solid oklch(55% 0.19 265);outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Neutral actions such as Open folder.",
+      "html": "<button class=\"ds-btn-secondary\">Open folder</button>",
+      "css": ".ds-btn-secondary{background:oklch(31% 0 0);color:oklch(95% 0 0);border:0;border-radius:8px;padding:8px 16px;font:500 14px Geist,Inter,system-ui,sans-serif;transition:background 150ms ease-out}.ds-btn-secondary:hover{background:oklch(34% 0 0)}.ds-btn-secondary:focus-visible{outline:2px solid oklch(55% 0.19 265);outline-offset:2px}"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Text input with a hairline border and cobalt focus.",
+      "html": "<input class=\"ds-input\" placeholder=\"Search projects…\">",
+      "css": ".ds-input{background:oklch(24% 0 0);color:oklch(95% 0 0);border:1px solid oklch(100% 0 0 / 0.12);border-radius:8px;padding:8px 12px;font:400 13px Geist,Inter,system-ui,sans-serif;transition:border-color 150ms ease-out,box-shadow 150ms ease-out}.ds-input:focus{outline:none;border-color:color-mix(in oklab,oklch(55% 0.19 265) 65%,oklch(100% 0 0 / 0.12));box-shadow:0 0 0 3px color-mix(in oklab,oklch(55% 0.19 265) 12%,transparent)}"
+    },
+    {
+      "name": "Sidebar Navigation",
+      "kind": "nav",
+      "description": "Active item on a neutral highlight with a cobalt icon.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item is-active\" href=\"#\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><path d=\"M2 7 8 2l6 5v7H2z\" fill=\"currentColor\"/></svg>Home</a><a class=\"ds-nav-item\" href=\"#\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><path d=\"M4 12a3 3 0 0 1 0-6 4 4 0 0 1 8 1 2.5 2.5 0 0 1 0 5z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\"/></svg>Shared links</a></nav>",
+      "css": ".ds-nav{display:flex;flex-direction:column;gap:4px;width:200px;background:oklch(22% 0 0);padding:8px}.ds-nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:oklch(72% 0 0);text-decoration:none;font:500 13px Geist,Inter,system-ui,sans-serif;transition:background 150ms ease-out,color 150ms ease-out}.ds-nav-item:hover{background:oklch(26% 0 0);color:oklch(95% 0 0)}.ds-nav-item.is-active{background:oklch(27.5% 0 0);color:oklch(95% 0 0)}.ds-nav-item.is-active svg{color:oklch(55% 0.19 265)}.ds-nav-item:focus-visible{outline:2px solid oklch(55% 0.19 265);outline-offset:2px}"
+    },
+    {
+      "name": "Record Tile",
+      "kind": "custom",
+      "refersTo": "record-key",
+      "description": "Home's first tile: a dark monitor framed by viewfinder brackets with the red record key.",
+      "html": "<button class=\"ds-record-tile\"><span class=\"ds-record-key\"><span class=\"ds-record-dot\"></span></span><span class=\"ds-record-label\">Screen, window or area</span></button>",
+      "css": ".ds-record-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;width:220px;aspect-ratio:4/3;border-radius:8px;border:1px solid oklch(100% 0 0 / 0.06);background:radial-gradient(120% 90% at 50% 0%,oklch(100% 0 0 / 0.05),transparent 60%),oklch(24% 0 0);cursor:pointer}.ds-record-tile::before{content:\"\";position:absolute;inset:8px;pointer-events:none;background:linear-gradient(oklch(100% 0 0/.38),oklch(100% 0 0/.38)) top left/14px 1.5px,linear-gradient(oklch(100% 0 0/.38),oklch(100% 0 0/.38)) top left/1.5px 14px,linear-gradient(oklch(100% 0 0/.38),oklch(100% 0 0/.38)) top right/14px 1.5px,linear-gradient(oklch(100% 0 0/.38),oklch(100% 0 0/.38)) top right/1.5px 14px,linear-gradient(oklch(100% 0 0/.38),oklch(100% 0 0/.38)) bottom left/14px 1.5px,linear-gradient(oklch(100% 0 0/.38),oklch(100% 0 0/.38)) bottom left/1.5px 14px,linear-gradient(oklch(100% 0 0/.38),oklch(100% 0 0/.38)) bottom right/14px 1.5px,linear-gradient(oklch(100% 0 0/.38),oklch(100% 0 0/.38)) bottom right/1.5px 14px;background-repeat:no-repeat}.ds-record-key{display:grid;place-items:center;width:52px;height:52px;border-radius:14px;background:oklch(63% 0.23 27);box-shadow:0 0 0 1px oklch(100% 0 0/.2) inset,0 6px 14px -6px oklch(0% 0 0/.6);transition:transform 220ms cubic-bezier(.2,.8,.2,1),box-shadow 220ms ease-out}.ds-record-tile:hover .ds-record-key{transform:translateY(-1px);box-shadow:0 0 0 1px oklch(100% 0 0/.25) inset,0 10px 20px -8px oklch(0% 0 0/.65)}.ds-record-tile:focus-visible{outline:2px solid oklch(55% 0.19 265);outline-offset:2px}.ds-record-dot{width:18px;height:18px;border-radius:999px;background:#fff}.ds-record-label{color:oklch(74% 0 0);font:500 12px Geist,Inter,system-ui,sans-serif}"
+    },
+    {
+      "name": "Recording Bar",
+      "kind": "custom",
+      "refersTo": "recording-bar",
+      "description": "The floating charcoal console used while recording.",
+      "html": "<div class=\"ds-bar\"><span class=\"ds-bar-rec\"></span><span class=\"ds-bar-item\">Pick source</span><span class=\"ds-bar-sep\"></span><span class=\"ds-bar-time\">00:42</span></div>",
+      "css": ".ds-bar{display:inline-flex;align-items:center;gap:10px;padding:7px 10px 7px 12px;border-radius:10px;background:linear-gradient(oklch(100% 0 0/.045),transparent 45%),oklch(24% 0 0/.97);color:oklch(95% 0 0);border:1px solid oklch(100% 0 0/.11);box-shadow:0 1px 0 oklch(100% 0 0/.06) inset,0 10px 28px -10px oklch(0% 0 0/.55)}.ds-bar-rec{width:30px;height:30px;border-radius:8px;background:oklch(63% 0.23 27)}.ds-bar-item{font:500 13px Geist,Inter,system-ui,sans-serif}.ds-bar-sep{width:1px;height:20px;background:oklch(100% 0 0/.1)}.ds-bar-time{font:500 13px 'Geist Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Control Room",
+    "overview": "Showrun is the desk a take is directed from. Surfaces are calm and neutral so the recording is the only thing on screen with real colour. One cobalt signal marks what is selected, focused or primary; red means recording and nothing else. Structure comes from hairline borders and tonal steps, not shadows.\n\nThe interface is an Operate surface: dense where the editor needs it, quiet everywhere else, and built on patterns people already know. Personality lives in precise details: the viewfinder corner brackets from the logo frame anything that records, timers read like a timecode, and corners are crisp.\n\nThe owner rejected the previous pink accents and the warm, brownish dark theme; both are retired.",
+    "keyCharacteristics": [
+      "Neutral charcoal dark theme, warm paper light theme, one cobalt accent.",
+      "Red reserved for recording and destructive states.",
+      "Hairlines and tonal layering instead of drop shadows.",
+      "One sans family; monospace only for measurements.",
+      "Viewfinder brackets on recording surfaces, echoing the logo."
+    ],
+    "rules": [
+      {
+        "name": "The One Signal Rule",
+        "body": "Cobalt is the only accent. It marks state (selected, focused, primary), never decoration. No second accent, no gradients in the interface.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Means Rolling Rule",
+        "body": "Red appears only for recording and for destructive or error states. A red element that is neither is a bug.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Warm Charcoal Rule",
+        "body": "Dark-theme neutrals have zero chroma. Never tint them warm.",
+        "section": "colors"
+      },
+      {
+        "name": "The Measurement-Only Mono Rule",
+        "body": "Monospace is for numbers that must align (time, size, shortcuts). Never use it to make a label look \"technical\".",
+        "section": "typography"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "Headings use Geist too. Do not add a display face.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline Over Shadow Rule",
+        "body": "Cards and panels use a 1px hairline, never a soft drop shadow. A zero-offset coloured glow is never allowed.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use `--accent` (Signal Cobalt) for the one primary action, the focused control and the selected item.",
+      "Do separate panels with hairlines and tonal steps between charcoal levels.",
+      "Do frame recording surfaces with the viewfinder brackets.",
+      "Do set timers, durations and shortcuts in Geist Mono with tabular numbers.",
+      "Do keep keyboard focus visible and give icon buttons accessible names."
+    ],
+    "donts": [
+      "Don't use pink or rose accents, or warm brown tints in the dark theme; both were rejected.",
+      "Don't use red for anything other than recording, destructive actions and errors.",
+      "Don't mark the active item with a bar down one side; use the highlight and a cobalt icon.",
+      "Don't use monospace for labels or decoration.",
+      "Don't add soft drop shadows or coloured glows to cards and panels.",
+      "Don't use the Recordly name, logo or squircle signature."
+    ]
+  }
+}
