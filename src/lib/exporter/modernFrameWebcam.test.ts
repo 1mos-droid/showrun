@@ -399,7 +399,7 @@ describe("ModernFrameRenderer webcam export fallback", () => {
 		renderer.webcam.updateWebcamOverlay(loop ? 0 : 10);
 
 		expect(renderer.scene.webcamRootContainer.visible).toBe(true);
-		expect(renderer.webcam.webcamSprite).toBeTruthy();
+		expect(renderer.webcam.webcamBlurSprite).toMatchObject({ visible: true });
 	});
 
 	it("keeps the webcam live when the media element time is current but lastSyncedWebcamTime is stale", () => {
@@ -442,7 +442,16 @@ describe("ModernFrameRenderer webcam export fallback", () => {
 		renderer.webcam.updateWebcamOverlay();
 
 		expect(renderer.scene.webcamRootContainer.visible).toBe(true);
+		expect(renderer.webcam.webcamBlurSprite).toMatchObject({ visible: true });
+		// The composited sprite replaces the raw one, so the raw frame is never uploaded.
+		expect(renderer.webcam.webcamSprite).toBeNull();
+
+		// Without a 2D context the compositor draws nothing and the raw frame takes over.
+		vi.spyOn(renderer.webcam.webcamMotionBlur, "render").mockReturnValue(null);
+		renderer.webcam.updateWebcamOverlay();
+		expect(renderer.webcam.webcamBlurSprite).toMatchObject({ visible: false });
 		expect(renderer.webcam.webcamSprite).toBeTruthy();
+		expect(renderer.scene.webcamContainer.visible).toBe(true);
 	});
 
 	it("snapshots media-element webcam frames into the cache before rendering", () => {

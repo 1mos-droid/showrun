@@ -206,16 +206,6 @@ export class FrameWebcam {
 			return;
 		}
 
-		this.ensureWebcamSprite(
-			renderableWebcamSource.source,
-			renderableWebcamSource.width,
-			renderableWebcamSource.height,
-		);
-		if (!this.webcamSprite) {
-			this.context.scene.webcamRootContainer.visible = false;
-			return;
-		}
-
 		const margin = scaleWebcamOverlayPixels(webcam.margin ?? 24, this.context.config.width);
 		const widthPercent = webcam.width ?? webcam.size ?? DEFAULT_WEBCAM_SIZE;
 		const aspectSourceWidth =
@@ -315,6 +305,17 @@ export class FrameWebcam {
 			return;
 		}
 		if (this.webcamBlurSprite) this.webcamBlurSprite.visible = false;
+		// Only without a 2D context. Uploading the camera frame before the compositor above
+		// had a chance to draw it staged and uploaded every frame twice.
+		this.ensureWebcamSprite(
+			renderableWebcamSource.source,
+			renderableWebcamSource.width,
+			renderableWebcamSource.height,
+		);
+		if (!this.webcamSprite) {
+			this.context.scene.webcamRootContainer.visible = false;
+			return;
+		}
 		if (this.context.scene.webcamContainer) this.context.scene.webcamContainer.visible = true;
 		if (!this.hasMatchingWebcamLayout(nextLayout)) {
 			this.applyWebcamLayout(nextLayout);
