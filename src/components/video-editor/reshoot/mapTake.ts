@@ -155,82 +155,124 @@ type Gap = {
 	from: Span;
 	to: Span;
 	edge?: "start" | "end";
+	/** The steps at both ends, as they were in the old take. */
+	before?: AgentStep;
+	after?: AgentStep;
 	removed: AgentStep[];
 	added: AgentStep[];
 };
 
-function mapGap(gap: Gap, from: Take, to: Take, clips: readonly ClipRegion[]): MapPart[] {
-	const stretches = stretchesOf(gap.from, clips);
+const at = (ms: number): Span => ({ startMs: ms, endMs: ms });
+
+/**
+ * Where the old take comes apart: up to there it stays with the step before,
+ * and from there on with the step after. Null when there is nothing to split,
+ * because the new take has no time to spare.
+ */
+function splitOf(gap: Gap, inner: Span, from: Take, to: Take, clips: readonly ClipRegion[]) {
+	const hole = cutIn(stretchesOf(inner, clips));
+	const gone = gap.removed.flatMap((step) => shared(step, inner) ?? []);
+	if (hole || gone.length) return hull([...gone, ...(hole ? [hole] : [])]);
+	if (gap.added.length) {
+		// The opening stays in front of the first step, and the ending behind the last one.
+		if (gap.edge === "start")
+			return at(clamp((gap.after?.startMs ?? 0) - ROOM_MS, inner.startMs, inner.endMs));
+		if (gap.edge === "end")
+			return at(clamp((gap.before?.endMs ?? 0) + ROOM_MS, inner.startMs, inner.endMs));
+		const pause = longest(pausesIn(from, inner)) ?? inner;
+		return at((pause.startMs + pause.endMs) / 2);
+	}
+	if (gap.edge === "start") return { startMs: gap.from.startMs, endMs: inner.startMs };
+	if (gap.edge === "end") return { startMs: inner.endMs, endMs: gap.from.endMs };
+
 	const over = lengthOf(gap.to) - lengthOf(gap.from);
-	const hole = cutIn(stretches);
-	const gone = gap.removed.flatMap((step) => shared(step, gap.from) ?? []);
-	const at = (ms: number): Span => ({ startMs: ms, endMs: ms });
+	if (over <= 0) return null;
+	const stretches = stretchesOf(gap.from, clips);
+	const weights = stretches.map(({ weight }) => weight);
+	const fastest = Math.min(...weights);
+	const waiting =
+		fastest < SPED_UP * Math.max(...weights)
+			? longest(stretches.filter(({ weight }) => weight === fastest))
+			: undefined;
+	const { startMs, endMs } = waiting ?? gap.from;
+	const shift = gap.to.startMs - gap.from.startMs;
+	const range = { startMs: startMs + shift, endMs: endMs + shift };
+	return at(quietestCut(range, over, to, gap.to) - shift);
+}
 
-	// Where the old take is split: its first part stays with the step before,
-	// the last part with the step after.
-	let split: Span;
+function mapGap(gap: Gap, from: Take, to: Take, clips: readonly ClipRegion[]): MapPart[] {
+	const { from: old, to: now, edge } = gap;
+	const stretches = stretchesOf(old, clips);
+	const isCutOut = (part?: Stretch) =>
+		part?.weight === 0 && lengthOf(part) >= REAL_CUT_MS ? part : undefined;
+	/** Without what was trimmed off the very start or end. */
+	const inner = {
+		startMs: (edge === "start" && isCutOut(stretches[0])?.endMs) || old.startMs,
+		endMs: (edge === "end" && isCutOut(stretches[stretches.length - 1])?.startMs) || old.endMs,
+	};
+	const split = splitOf(gap, inner, from, to, clips);
+	if (!split) return place(stretches, fit(stretches, lengthOf(now)), now.startMs);
+
+	/** Parts of the new take in between that are shown too. */
 	let kept: Span[] = [];
-	if (hole || gone.length) split = hull([...gone, ...(hole ? [hole] : [])]);
-	else if (gap.edge) split = at(gap.edge === "start" ? gap.from.startMs : gap.from.endMs);
-	else if (gap.added.length) {
-		const pause = longest(pausesIn(from, gap.from)) ?? gap.from;
-		split = at((pause.startMs + pause.endMs) / 2);
-	} else if (over <= 0) return place(stretches, fit(stretches, lengthOf(gap.to)), gap.to.startMs);
-	else {
-		const slowest = Math.max(...stretches.map(({ weight }) => weight));
-		const fastest = Math.min(...stretches.map(({ weight }) => weight));
-		const waiting =
-			fastest < SPED_UP * slowest
-				? longest(stretches.filter(({ weight }) => weight === fastest))
-				: gap.from;
-		const { startMs, endMs } = waiting ?? gap.from;
-		const shift = gap.to.startMs - gap.from.startMs;
-		const range = { startMs: startMs + shift, endMs: endMs + shift };
-		split = at(quietestCut(range, over, to, gap.to) - shift);
-	}
+	const first = gap.added.length > 0 && edge === "start" ? inner.startMs : old.startMs;
+	const last = gap.added.length > 0 && edge === "end" ? inner.endMs : old.endMs;
+	const left = stretchesOf(
+		{ startMs: Math.min(first, split.startMs), endMs: split.startMs },
+		clips,
+	);
+	const right = stretchesOf({ startMs: split.endMs, endMs: Math.max(last, split.endMs) }, clips);
+	const both = fit([...left, ...right], lengthOf(now));
+	let [lefts, rights] = [both.slice(0, left.length), both.slice(left.length)];
+	let leftAt = now.startMs;
+	let rightAt = now.endMs - sum(rights);
 
-	const left = stretchesOf({ startMs: gap.from.startMs, endMs: split.startMs }, clips);
-	const right = stretchesOf({ startMs: split.endMs, endMs: gap.from.endMs }, clips);
-	if (!hole && !gone.length && !gap.added.length && over > 0 && to.clicksOnly) {
-		// Only what stands still is surely waiting. The rest stays.
-		const startMs = gap.to.startMs + lengthOf({ ...gap.from, endMs: split.startMs });
-		const waiting = { startMs, endMs: startMs + over };
-		const still = longest((to.quiet ?? []).flatMap((quiet) => shared(quiet, waiting) ?? []));
-		if (gap.edge !== "start") kept = without(waiting, still ? [still] : []);
-	}
-
-	let rooms = [lengthOf(gap.to) - sum(right.map(lengthOf)), sum(right.map(lengthOf))];
 	if (gap.added.length) {
 		const { startMs, endMs } = hull(gap.added);
-		rooms = [startMs - gap.to.startMs, gap.to.endMs - endMs].map((room) => Math.max(0, room));
+		lefts = fit(left, Math.max(0, startMs - now.startMs));
+		rights = fit(right, Math.max(0, now.endMs - endMs));
+		kept = withRoom(gap.added, {
+			startMs: edge === "start" ? now.startMs : now.startMs + sum(lefts),
+			endMs: edge === "end" ? now.endMs : now.endMs - sum(rights),
+		});
+		const [opening, ending] = [kept[0]?.startMs, kept[kept.length - 1]?.endMs];
+		if (edge === "start" && opening !== undefined) {
+			lefts = fit(left, opening - now.startMs);
+			leftAt = opening - sum(lefts);
+		}
+		if (edge === "end" && ending !== undefined) {
+			rights = fit(right, now.endMs - ending);
+			rightAt = ending;
+		} else rightAt = now.endMs - sum(rights);
+	} else if (to.clicksOnly && edge !== "start" && lengthOf(split) === 0) {
+		// Only what stands still is surely waiting. The rest stays.
+		const waiting = { startMs: now.startMs + sum(lefts), endMs: rightAt };
+		const still = longest((to.quiet ?? []).flatMap((quiet) => shared(quiet, waiting) ?? []));
+		kept = without(waiting, still ? [still] : []);
 	}
-	let [lefts, rights] = [fit(left, rooms[0]), fit(right, rooms[1])];
-	if (!gap.added.length) {
-		const both = fit([...left, ...right], lengthOf(gap.to));
-		[lefts, rights] = [both.slice(0, left.length), both.slice(left.length)];
-	}
-	const middle = {
-		startMs: gap.to.startMs + sum(lefts),
-		endMs: gap.to.endMs - sum(rights),
-	};
-	if (gap.added.length) kept = withRoom(gap.added, middle);
 
-	const parts = place(left, lefts, gap.to.startMs);
-	let next = middle.startMs;
+	const parts: MapPart[] = [];
+	const leaveOut = (span: Span, startMs: number, endMs: number) => {
+		if (lengthOf(span) > 0 || endMs > startMs)
+			parts.push({ from: span, to: { startMs, endMs: Math.max(startMs, endMs) }, cut: true });
+	};
+	leaveOut({ startMs: old.startMs, endMs: Math.min(first, split.startMs) }, now.startMs, leftAt);
+	parts.push(...place(left, lefts, leftAt));
+	let next = leftAt + sum(lefts);
 	const before = at(split.startMs);
 	for (const span of kept) {
-		if (span.startMs > next)
-			parts.push({ from: before, to: { startMs: next, endMs: span.startMs }, cut: true });
+		leaveOut(before, next, span.startMs);
 		parts.push({ from: before, to: span, extra: { beforeMs: split.endMs } });
 		next = span.endMs;
 	}
-	if (middle.endMs > next || lengthOf(split) > 0)
-		parts.push({
-			from: split,
-			to: { startMs: next, endMs: Math.max(next, middle.endMs) },
-			cut: true,
-		});
-	return [...parts, ...place(right, rights, middle.endMs)];
+	leaveOut(split, next, rightAt);
+	parts.push(...place(right, rights, Math.max(next, rightAt)));
+	leaveOut(
+		{ startMs: Math.max(last, split.endMs), endMs: old.endMs },
+		Math.max(next, rightAt) + sum(rights),
+		now.endMs,
+	);
+	return parts;
 }
 
 /** Maps the whole old take, in order and without gaps. */
@@ -279,6 +321,8 @@ export function mapTake(
 					from: { startMs: last.from, endMs: event.from.startMs },
 					to: { startMs: last.to, endMs: event.to.startMs },
 					edge: index === 0 ? "start" : undefined,
+					before: match.pairs[index - 1]?.before,
+					after: before,
 					removed: removed[index],
 					added: added[index],
 				},
@@ -296,6 +340,7 @@ export function mapTake(
 		from: { startMs: last.from, endMs: Math.max(last.from, from.durationMs) },
 		to: { startMs: last.to, endMs: Math.max(last.to, to.durationMs) },
 		edge: "end" as const,
+		before: match.pairs[match.pairs.length - 1]?.before,
 		removed: removed[match.pairs.length],
 		added: added[match.pairs.length],
 	};
