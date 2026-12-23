@@ -1,6 +1,6 @@
-import type { WebDemuxer } from "web-demuxer";
 import {
 	AUDIO_BITRATE,
+	type AudioPacketSource,
 	DECODE_BACKPRESSURE_LIMIT,
 	ENCODE_BACKPRESSURE_LIMIT,
 	MP4_AUDIO_CODEC,
@@ -12,7 +12,7 @@ import { OfflineAudioProcessor } from "./offlineAudioProcessor";
 
 export class AudioTranscodeProcessor extends OfflineAudioProcessor {
 	protected async processTrimOnlyAudio(
-		demuxer: WebDemuxer,
+		demuxer: AudioPacketSource,
 		muxer: VideoMuxer,
 		sortedTrims: TrimLikeRegion[],
 		readEndSec?: number,

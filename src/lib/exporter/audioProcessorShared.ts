@@ -1,3 +1,4 @@
+import type { WebDemuxer } from "web-demuxer";
 import { SOURCE_AUDIO_NORMALIZE_GAIN } from "@/components/video-editor/audio/audioTypes";
 import type {
 	AudioRegion,
@@ -5,6 +6,9 @@ import type {
 	SourceAudioTrackSettings,
 	TrimRegion,
 } from "@/components/video-editor/types";
+
+/** What copying or transcoding encoded audio needs from a demuxer. */
+export type AudioPacketSource = Pick<WebDemuxer, "getDecoderConfig" | "read">;
 
 export type SourceTrackId = "mic" | "system" | "mixed";
 

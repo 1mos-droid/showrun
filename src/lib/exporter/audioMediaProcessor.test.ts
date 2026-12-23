@@ -46,6 +46,7 @@ vi.mock("web-demuxer", () => ({
 class TestAudioMediaProcessor extends AudioMediaProcessor {
 	streamDecode = this.streamDecodeFromUrl;
 	decodeSource = this.decodeAudioFromUrl;
+	openPackets = this.openAudioPackets;
 	bulkDecodeFromUrl = vi.fn(async (): Promise<AudioBuffer | null> => null);
 }
 
@@ -219,7 +220,12 @@ describe("reading a single audio track", () => {
 
 	function setup(
 		blocks: () => AsyncGenerator<AudioBlock>,
-		{ trackCount = 1, durationSec = 1 } = {},
+		{
+			trackCount = 1,
+			durationSec = 1,
+			decoderConfig = { codec: "mp4a.40.2" } as AudioDecoderConfig | null,
+			packets = vi.fn(),
+		} = {},
 	) {
 		closeStream.mockClear();
 		destroyDemuxer.mockClear();
@@ -229,7 +235,9 @@ describe("reading a single audio track", () => {
 			trackCount,
 			durationSec,
 			sampleRate: 10,
+			decoderConfig,
 			blocks,
+			packets,
 			close: closeStream,
 		});
 	}
@@ -312,5 +320,37 @@ describe("reading a single audio track", () => {
 		expect(closeStream).toHaveBeenCalledOnce();
 		expect(await result).toBe(recovered);
 		expect(vi.getTimerCount()).toBe(0);
+	});
+
+	describe("copying encoded audio", () => {
+		const open = () =>
+			new TestAudioMediaProcessor().openPackets("https://recordly.example/take.mp4");
+
+		it("reads the only track until it is closed", async () => {
+			const packets = vi.fn();
+			setup(vi.fn(), { packets });
+
+			const audio = await open();
+			expect(await audio?.getDecoderConfig("audio")).toEqual({ codec: "mp4a.40.2" });
+			audio?.read("audio", 0, 12);
+			expect(packets).toHaveBeenCalledExactlyOnceWith(12);
+			expect(closeStream).not.toHaveBeenCalled();
+			audio?.close();
+			expect(closeStream).toHaveBeenCalledOnce();
+		});
+
+		it.each([
+			["without audio", { trackCount: 0, decoderConfig: null }],
+			["with several tracks", { trackCount: 2 }],
+			["with an unknown codec", { decoderConfig: null }],
+		])("leaves media %s to the video demuxer", async (_name, media) => {
+			setup(vi.fn(), media);
+			expect(await open()).toBeNull();
+			expect(closeStream).toHaveBeenCalledOnce();
+		});
+
+		it("leaves media it cannot open to the video demuxer", async () => {
+			expect(await open()).toBeNull();
+		});
 	});
 });

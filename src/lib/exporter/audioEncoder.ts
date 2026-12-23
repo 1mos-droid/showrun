@@ -7,6 +7,7 @@ import type {
 	SpeedRegion,
 } from "@/components/video-editor/types";
 import {
+	type AudioPacketSource,
 	hasClipSourceAudioOverrides,
 	hasNonDefaultSourceTrackSettings,
 	MIN_SPEED_REGION_DELTA_MS,
@@ -262,6 +263,41 @@ export class AudioProcessor extends AudioTranscodeProcessor {
 			return;
 		}
 
+		const directAudio = await this.openAudioPackets(videoUrl);
+		try {
+			if (
+				await this.copyUneditedAudio(directAudio ?? demuxer, muxer, sortedTrims, readEndSec)
+			)
+				return;
+		} finally {
+			directAudio?.close();
+		}
+		if (this.cancelled) return;
+
+		// Only add a replacement when the fast path wrote no audio. A failed
+		// decode or mux may have written chunks and must propagate its error.
+		console.warn("[AudioProcessor] Fast demux produced no audio; trying offline rendering");
+		await this.renderAndMuxOfflineAudio(
+			videoUrl,
+			sortedTrims,
+			sortedSpeedRegions,
+			sortedAudioRegions,
+			sortedSourceAudioFallbackPaths,
+			sourceAudioFallbackStartDelayMsByPath,
+			sourceAudioTrackSettings,
+			clipRegions,
+			muxer,
+			sourceAudioTrackSettingsByClip,
+		);
+	}
+
+	/** Copies AAC as it is, or transcodes the audio. Returns whether any was written. */
+	private async copyUneditedAudio(
+		demuxer: AudioPacketSource,
+		muxer: VideoMuxer,
+		sortedTrims: TrimLikeRegion[],
+		readEndSec?: number,
+	): Promise<boolean> {
 		if (sortedTrims.length === 0) {
 			let audioConfig: AudioDecoderConfig | undefined;
 			try {
@@ -282,34 +318,12 @@ export class AudioProcessor extends AudioTranscodeProcessor {
 					muxer,
 				);
 
-				if (copiedSourceAudio) return;
+				if (copiedSourceAudio) return true;
 			}
 		}
 
-		if (this.cancelled) return;
-		const transcodedAudio = await this.processTrimOnlyAudio(
-			demuxer,
-			muxer,
-			sortedTrims,
-			readEndSec,
-		);
-		if (transcodedAudio || this.cancelled) return;
-
-		// Only add a replacement when the fast path wrote no audio. A failed
-		// decode or mux may have written chunks and must propagate its error.
-		console.warn("[AudioProcessor] Fast demux produced no audio; trying offline rendering");
-		await this.renderAndMuxOfflineAudio(
-			videoUrl,
-			sortedTrims,
-			sortedSpeedRegions,
-			sortedAudioRegions,
-			sortedSourceAudioFallbackPaths,
-			sourceAudioFallbackStartDelayMsByPath,
-			sourceAudioTrackSettings,
-			clipRegions,
-			muxer,
-			sourceAudioTrackSettingsByClip,
-		);
+		if (this.cancelled) return false;
+		return this.processTrimOnlyAudio(demuxer, muxer, sortedTrims, readEndSec);
 	}
 
 	async renderEditedAudioTrack(

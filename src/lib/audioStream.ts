@@ -1,6 +1,7 @@
 import {
 	ADTS,
 	AudioSampleSink,
+	EncodedPacketSink,
 	FLAC,
 	Input,
 	type InputAudioTrack,
@@ -28,8 +29,29 @@ export interface AudioStream {
 	trackCount: number;
 	durationSec: number;
 	sampleRate: number;
+	decoderConfig: AudioDecoderConfig | null;
 	blocks(): AsyncGenerator<AudioBlock>;
+	/** The encoded audio, up to the given time. */
+	packets(endSec?: number): ReadableStream<EncodedAudioChunk>;
 	close(): void;
+}
+
+function readPackets(track: InputAudioTrack | null, endSec = Infinity) {
+	const packets = track && new EncodedPacketSink(track).packets();
+	return new ReadableStream<EncodedAudioChunk>({
+		async pull(controller) {
+			const packet = (await packets?.next())?.value;
+			if (packet && packet.timestamp < endSec) {
+				controller.enqueue(packet.toEncodedAudioChunk());
+				return;
+			}
+			controller.close();
+			await packets?.return();
+		},
+		async cancel() {
+			await packets?.return();
+		},
+	});
 }
 
 async function* decodeBlocks(track: InputAudioTrack | null): AsyncGenerator<AudioBlock> {
@@ -75,7 +97,9 @@ export async function openAudioStream(media: string | Source): Promise<AudioStre
 			trackCount: tracks.length,
 			durationSec: (await track?.computeDuration()) ?? 0,
 			sampleRate: (await track?.getSampleRate()) ?? 0,
+			decoderConfig: (await track?.getDecoderConfig()) ?? null,
 			blocks: () => decodeBlocks(track),
+			packets: (endSec) => readPackets(track, endSec),
 			close: () => input.dispose(),
 		};
 	} catch (error) {

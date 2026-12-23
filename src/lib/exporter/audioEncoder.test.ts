@@ -7,6 +7,7 @@ type OfflineRenderTestHarness = AudioProcessor & {
 	decodeAudioFromUrl(url: string): Promise<AudioBuffer | null>;
 	getMediaDurationSec(url: string): Promise<number>;
 	loadAudioFileDemuxer(audioPath: string): Promise<unknown>;
+	openAudioPackets(url: string): Promise<unknown>;
 	prepareOfflineRender(
 		videoUrl: string,
 		trimRegions: never[],
@@ -339,6 +340,40 @@ describe("AudioProcessor offline render preparation", () => {
 
 		expect(demuxer.read).not.toHaveBeenCalled();
 		expect(offline).toHaveBeenCalledOnce();
+	});
+
+	it("copies untouched audio without reading it through the video's demuxer", async () => {
+		const processor = new AudioProcessor() as unknown as OfflineRenderTestHarness;
+		const chunk = { timestamp: 0 } as EncodedAudioChunk;
+		const close = vi.fn();
+		const open = vi.spyOn(processor, "openAudioPackets").mockResolvedValue({
+			getDecoderConfig: async () => ({ codec: "mp4a.40.2" }),
+			read: () =>
+				new ReadableStream({
+					start(controller) {
+						controller.enqueue(chunk);
+						controller.close();
+					},
+				}),
+			close,
+		});
+		const demuxer = { getDecoderConfig: vi.fn(), read: vi.fn() };
+		const addAudioChunk = vi.fn(async () => {
+			expect(close).not.toHaveBeenCalled();
+		});
+
+		await processor.process(
+			demuxer as unknown as WebDemuxer,
+			{ addAudioChunk } as never,
+			"recording.mp4",
+		);
+
+		expect(open).toHaveBeenCalledExactlyOnceWith("recording.mp4");
+		expect(addAudioChunk).toHaveBeenCalledOnce();
+		expect(addAudioChunk).toHaveBeenCalledWith(chunk, expect.anything());
+		expect(close).toHaveBeenCalledOnce();
+		expect(demuxer.getDecoderConfig).not.toHaveBeenCalled();
+		expect(demuxer.read).not.toHaveBeenCalled();
 	});
 
 	it("fails the export instead of mixing offline audio into a partially written track", async () => {

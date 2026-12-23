@@ -1,6 +1,10 @@
 import type { WebDemuxer } from "web-demuxer";
-import { type AudioBlock, type AudioStream, openAudioStream } from "@/lib/audioStream";
-import { DECODE_BACKPRESSURE_LIMIT, OFFLINE_AUDIO_SAMPLE_RATE } from "./audioProcessorShared";
+import { type AudioStream, openAudioStream } from "@/lib/audioStream";
+import {
+	type AudioPacketSource,
+	DECODE_BACKPRESSURE_LIMIT,
+	OFFLINE_AUDIO_SAMPLE_RATE,
+} from "./audioProcessorShared";
 import { AudioTimelineProcessor } from "./audioTimelineProcessor";
 import { resolveMediaElementSource } from "./localMediaSource";
 import { withIdleDeadline, withMediaDeadline } from "./mediaDeadline";
@@ -34,48 +38,70 @@ export class AudioMediaProcessor extends AudioTimelineProcessor {
 		return this.bulkDecodeFromUrl(url, OFFLINE_AUDIO_SAMPLE_RATE);
 	}
 
+	private async openAudio(url: string): Promise<AudioStream> {
+		const source = await resolveMediaElementSource(url);
+		return withMediaDeadline(
+			async (signal) => {
+				const audio = await openAudioStream(source.src);
+				if (signal.aborted) audio.close();
+				return audio;
+			},
+			{ timeoutMs: AUDIO_READER_IDLE_MS, message: "Reading audio metadata timed out" },
+		);
+	}
+
+	/**
+	 * Opens the encoded audio of a recording. The demuxer shared with the video needs a request
+	 * for every piece of audio between two video frames, which takes minutes for a long file.
+	 */
+	protected async openAudioPackets(
+		url: string,
+	): Promise<(AudioPacketSource & { close(): void }) | null> {
+		try {
+			const audio = await this.openAudio(url);
+			const { decoderConfig, trackCount } = audio;
+			if (trackCount === 1 && decoderConfig) {
+				return {
+					getDecoderConfig: async () => decoderConfig as never,
+					read: (_type, _startSec, endSec) => audio.packets(endSec) as never,
+					close: () => audio.close(),
+				};
+			}
+			audio.close();
+		} catch (error) {
+			console.warn("[AudioProcessor] Reading audio with the video demuxer:", url, error);
+		}
+		return null;
+	}
+
 	/** Decodes a file with one audio track. Returns null when it has none. */
 	protected async readAudioFromUrl(url: string): Promise<AudioBuffer | null> {
-		const source = await resolveMediaElementSource(url);
-		let audio: AudioStream | undefined;
+		const audio = await this.openAudio(url);
 		try {
-			audio = await withMediaDeadline(
-				async (signal) => {
-					const opened = await openAudioStream(source.src);
-					if (signal.aborted) opened.close();
-					return opened;
-				},
-				{ timeoutMs: AUDIO_READER_IDLE_MS, message: "Reading audio metadata timed out" },
-			);
 			// The fallback picks the same one of several tracks as FFmpeg.
 			if (audio.trackCount > 1) throw new Error("The media has several audio tracks");
 			if (!(audio.durationSec > 0)) return null;
-
-			const { durationSec } = audio;
-			const blocks = audio.blocks();
-			return await withIdleDeadline(
-				(progress) => this.collectAudio(blocks, durationSec, progress),
-				{ timeoutMs: AUDIO_READER_IDLE_MS, message: "Decoding audio timed out" },
-			);
+			return await withIdleDeadline((progress) => this.collectAudio(audio, progress), {
+				timeoutMs: AUDIO_READER_IDLE_MS,
+				message: "Decoding audio timed out",
+			});
 		} finally {
-			audio?.close();
-			source.revoke();
+			audio.close();
 		}
 	}
 
 	/** Writes each decoded block to its place in the result, so the PCM is never held twice. */
 	private async collectAudio(
-		blocks: AsyncIterable<AudioBlock>,
-		durationSec: number,
+		audio: AudioStream,
 		progress: () => void,
 	): Promise<AudioBuffer | null> {
 		let result: AudioBuffer | null = null;
 		let lastActivityMs = -Infinity;
-		for await (const { channels, sampleRate, startSec } of blocks) {
+		for await (const { channels, sampleRate, startSec } of audio.blocks()) {
 			if (this.cancelled) return null;
 			progress();
 			result ??= new AudioBuffer({
-				length: Math.max(1, Math.round(durationSec * sampleRate)),
+				length: Math.max(1, Math.round(audio.durationSec * sampleRate)),
 				numberOfChannels: Math.min(channels.length, 2),
 				sampleRate,
 			});
