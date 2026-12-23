@@ -418,14 +418,7 @@ describe("cursor telemetry pause clock", () => {
 
 		expect(writeFile).toHaveBeenCalledWith(
 			"/tmp/recording.cursor.json",
-			JSON.stringify(
-				{
-					version: CURSOR_TELEMETRY_VERSION,
-					samples,
-				},
-				null,
-				2,
-			),
+			JSON.stringify({ version: CURSOR_TELEMETRY_VERSION, samples }),
 			"utf-8",
 		);
 		expect(rm).not.toHaveBeenCalled();
