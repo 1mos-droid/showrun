@@ -1,11 +1,26 @@
-export type WaveformWorkerRequest = {
+import type { AudioPeaksData } from "../../timeline/core/timelineTypes";
+
+/** Audio that has already been decoded completely. */
+export interface DecodedWaveformRequest {
 	requestId: number;
+	peakCount: number;
 	channels: Float32Array[];
-	samples: number;
-};
+	sampleRate: number;
+}
+
+export type WaveformWorkerRequest =
+	| { requestId: number; peakCount: number; url: string }
+	| DecodedWaveformRequest;
+
+export type WaveformWorkerResponse =
+	| { requestId: number; waveform: AudioPeaksData }
+	| { requestId: number; error: string; noAudio: boolean };
+
+/** The media was read and holds no audio, so decoding it another way cannot help. */
+export class NoAudioError extends Error {}
 
 /** The decoded channel buffers are exclusively owned by this request. */
-export function postWaveform(worker: Pick<Worker, "postMessage">, request: WaveformWorkerRequest) {
+export function postWaveform(worker: Pick<Worker, "postMessage">, request: DecodedWaveformRequest) {
 	const buffers = [...new Set(request.channels.map((channel) => channel.buffer))];
 	try {
 		worker.postMessage(request, buffers);
