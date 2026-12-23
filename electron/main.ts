@@ -61,6 +61,7 @@ import {
 } from "./ipc/handlers";
 import { prewarmMonitorHandles } from "./ipc/monitorResolver";
 import { pruneOrphanProjectThumbnails } from "./ipc/project/manager";
+import { agentSteps } from "./ipc/recording/agentSteps";
 import { recordingFocus } from "./ipc/recording/focus";
 import { clearRecordingTrashUndo } from "./ipc/recording/library";
 import { setRecordingZoomShortcutActive } from "./ipc/recording/zoomShortcut";
@@ -1640,6 +1641,7 @@ app.whenReady().then(async () => {
 		createDesktop: () => createAgentDesktop(),
 		recording: {
 			selectSource: (target) => selectAgentRecordingSource(target),
+			steps: agentSteps,
 			isRecording: () => desktopRecordingActive,
 			requestStart: () => {
 				// On Hyprland the system picker chooses the screen; without a source

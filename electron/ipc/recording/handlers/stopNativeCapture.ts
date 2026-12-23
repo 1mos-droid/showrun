@@ -1,4 +1,5 @@
 import { windowsNativeCaptureActive } from "../../state";
+import { saveAgentSteps } from "../agentSteps";
 import { isLinuxPortalCaptureActive, stopLinuxPortalCapture } from "../linuxPortal";
 import { stopMacCapture } from "./stopMacCapture";
 import { stopWindowsCapture } from "./stopWindowsCapture";
@@ -11,7 +12,10 @@ export async function stopNativeCapture(mode: "initial" | "supplemental" = "init
 			return await stopWindowsCapture();
 		if (process.platform === "linux" && isLinuxPortalCaptureActive()) {
 			try {
-				return await stopLinuxPortalCapture(mode);
+				const result = await stopLinuxPortalCapture(mode);
+				if (result.success && result.path)
+					await saveAgentSteps(result.path, { nativeStop: true });
+				return result;
 			} catch (error) {
 				return {
 					success: false,

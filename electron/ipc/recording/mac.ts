@@ -27,6 +27,7 @@ import {
 	setNativeScreenRecordingActive,
 } from "../state";
 import { moveFileWithOverwrite } from "../utils";
+import { saveAgentSteps } from "./agentSteps";
 import {
 	getFileSizeIfPresent,
 	recordNativeCaptureDiagnostics,
@@ -293,6 +294,9 @@ export async function finalizeStoredVideo(
 	} catch (error) {
 		console.warn("[finalize] Failed to persist cursor telemetry:", error);
 	}
+	// Browser recordings pass their cursor samples; native ones finish first.
+	if (mode === "initial")
+		await saveAgentSteps(videoPath, { nativeStop: browserSamples === undefined });
 
 	if (
 		lastNativeCaptureDiagnostics?.backend === "mac-screencapturekit" ||

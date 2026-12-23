@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { agentStepsPath } from "../../../src/shared/agentSteps";
 
 /** Strip a single trailing file extension without turning extensionless names into `""`. */
 export function stripFileExtension(filePath: string) {
@@ -13,6 +14,7 @@ export async function discardRecordingFiles(videoPath: string) {
 	const files = [
 		videoPath,
 		`${videoPath}.cursor.json`,
+		agentStepsPath(videoPath),
 		...[
 			".recording-diagnostics.json",
 			".recordly-session.json",

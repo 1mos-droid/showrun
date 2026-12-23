@@ -22,6 +22,7 @@ export const STEP_ACTIONS = [
 	"keys",
 	"wait",
 	"focus_window",
+	"start_step",
 ] as const;
 
 export const stepSchema = z.object({
@@ -34,7 +35,9 @@ export const stepSchema = z.object({
 		.string()
 		.max(10_000)
 		.optional()
-		.describe("type: the text to type. click_text: the visible label to click"),
+		.describe(
+			"type: the text to type. click_text: the visible label to click. start_step: the chapter title",
+		),
 	keys: z.string().max(100).optional().describe('keys: a key or chord, such as "ctrl+s"'),
 	dy: z.number().int().min(-50).max(50).optional().describe("scroll: notches, positive is down"),
 	dx: z.number().int().min(-50).max(50).optional().describe("scroll: notches, positive is right"),
@@ -47,6 +50,8 @@ export const stepSchema = z.object({
 		.optional()
 		.describe("click_text: which match when the label appears more than once, 1 = first"),
 	window: z.string().optional().describe("focus_window: the address from list_windows"),
+	secret: z.boolean().optional().describe("type: private text, kept out of the step log"),
+	note: z.string().max(200).optional().describe("What this does, for the video's captions"),
 });
 
 export type Step = z.infer<typeof stepSchema>;
@@ -62,6 +67,8 @@ export type StepActions = {
 	/** Where a label is, in screenshot pixels; throws when it is not on screen. */
 	locateText(text: string, nth: number): Promise<ScreenPoint & { label: string }>;
 	focusWindow(address: string): Promise<void>;
+	/** Starts a chapter; false when nothing is being recorded. */
+	chapter(title: string): boolean;
 };
 
 export type StepsResult = { done: string[]; failed?: { step: number; message: string } };
@@ -133,11 +140,21 @@ async function runStep(step: Step, actions: StepActions): Promise<string> {
 			await actions.focusWindow(step.window);
 			return `focused ${step.window}`;
 		}
+		case "start_step": {
+			if (!step.text?.trim()) throw new Error('"start_step" needs text');
+			return actions.chapter(step.text)
+				? `started "${step.text}"`
+				: "not recording, so no chapter was marked";
+		}
 	}
 }
 
-/** Runs steps in order and stops at the first one that fails. */
-export async function runSteps(steps: Step[], actions: StepActions): Promise<StepsResult> {
+/** Runs steps in order and stops at the first one that fails. `around` sees each one run. */
+export async function runSteps(
+	steps: Step[],
+	actions: StepActions,
+	around: (step: Step, run: () => Promise<string>) => Promise<string> = (_step, run) => run(),
+): Promise<StepsResult> {
 	if (steps.length > MAX_STEPS) {
 		return {
 			done: [],
@@ -147,7 +164,7 @@ export async function runSteps(steps: Step[], actions: StepActions): Promise<Ste
 	const done: string[] = [];
 	for (const [index, step] of steps.entries()) {
 		try {
-			done.push(await runStep(step, actions));
+			done.push(await around(step, () => runStep(step, actions)));
 		} catch (error) {
 			return {
 				done,

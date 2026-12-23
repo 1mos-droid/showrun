@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import type { AgentStepAction } from "../../src/shared/agentSteps";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
 import type { AgentDesktop } from "./electronDesktop";
 import { globalToImage, imageToGlobal, type Monitor } from "./hyprlandDesktop";
@@ -14,10 +15,12 @@ import {
 	scaleBox,
 	type TesseractRunner,
 } from "./screenText";
+import type { StepDraft, StepRecorder } from "./stepLog";
 import {
 	describeStepsResult,
 	MAX_STEPS,
 	runSteps,
+	type Step,
 	type StepActions,
 	stepSchema,
 } from "./stepRunner";
@@ -53,6 +56,7 @@ type Desktop = Pick<
 	| "typeText"
 	| "pressKeys"
 	| "focusWindow"
+	| "windows"
 >;
 
 export type LiteToolContext = {
@@ -62,9 +66,39 @@ export type LiteToolContext = {
 	/** Remembers which monitor later coordinates refer to. */
 	rememberMonitor(monitor: Monitor): void;
 	enqueue<T>(action: () => Promise<T>): Promise<T>;
+	steps: StepRecorder;
 	ocr?: TesseractRunner;
 	prepare?: typeof prepareOcrImage;
 	sleep?: (ms: number) => Promise<void>;
+};
+
+/** Optional on every action: the agent's words for what it is doing. */
+export const noteArg = {
+	note: z
+		.string()
+		.max(200)
+		.optional()
+		.describe("What this does, in a few words, for the video's captions"),
+};
+export const secretArg = z
+	.boolean()
+	.optional()
+	.describe("True for passwords and other private text, which is then kept out of the step log");
+
+/** How each batched step appears in the step log. start_step logs itself. */
+const LOGGED_AS: Record<Step["do"], AgentStepAction | null> = {
+	click: "click",
+	double_click: "click",
+	right_click: "click",
+	click_text: "click",
+	move: "move",
+	drag: "drag",
+	scroll: "scroll",
+	type: "type",
+	keys: "keys",
+	wait: "wait",
+	focus_window: "focus_window",
+	start_step: null,
 };
 
 const textResult = (value: string) => ({ content: [{ type: "text" as const, text: value }] });
@@ -153,29 +187,100 @@ export function registerLiteTools(server: McpServer, context: LiteToolContext) {
 		},
 	);
 
-	const actionsFor = (name?: string): StepActions => {
+	const { steps } = context;
+	/** Runs steps in one queue slot, logging each one that is part of a take. */
+	const run = (list: Step[], name?: string) => {
+		let draft: StepDraft = {};
+		let acting = (): void => undefined;
+		return runSteps(
+			list,
+			actionsFor(
+				name,
+				() => draft,
+				() => acting(),
+			),
+			(step, work) => {
+				const action = LOGGED_AS[step.do];
+				if (!action) return work();
+				return steps.record(action, step.note, (next, started) => {
+					draft = next;
+					acting = started;
+					if (step.secret) next.secret = true;
+					return work();
+				});
+			},
+		);
+	};
+
+	const actionsFor = (
+		name: string | undefined,
+		draft: () => StepDraft,
+		acting: () => void,
+	): StepActions => {
 		const at = async (point: ScreenPoint) =>
 			imageToGlobal(await context.monitorFor(name), point);
 		return {
-			move: async (point) => context.desktop.moveTo(await at(point)),
+			move: async (point) => {
+				const to = await at(point);
+				draft().at = to;
+				await context.desktop.moveTo(to);
+			},
 			click: async (point, button, count) => {
-				if (point) await context.desktop.moveTo(await at(point));
+				Object.assign(draft(), { button, count });
+				if (point) {
+					const to = await at(point);
+					draft().at = to;
+					await context.desktop.moveTo(to);
+				} else if (steps.isLogging()) draft().at = await context.desktop.cursor();
 				await context.desktop.click(button, count);
 			},
-			drag: async (from, to) => context.desktop.drag(await at(from), await at(to)),
+			drag: async (from, to) => {
+				const [start, end] = [await at(from), await at(to)];
+				Object.assign(draft(), { at: start, to: end });
+				await context.desktop.drag(start, end);
+			},
 			scroll: async (point, dx, dy) => {
-				if (point) await context.desktop.moveTo(await at(point));
+				Object.assign(draft(), { dx, dy });
+				if (point) {
+					const to = await at(point);
+					draft().at = to;
+					await context.desktop.moveTo(to);
+				}
 				await context.desktop.scroll(dx, dy);
 			},
-			type: (value) => context.desktop.typeText(value),
-			keys: (chord) => context.desktop.pressKeys(chord),
+			type: (value) => {
+				draft().text = value;
+				return context.desktop.typeText(value);
+			},
+			keys: (chord) => {
+				draft().keys = chord;
+				return context.desktop.pressKeys(chord);
+			},
 			wait: sleep,
 			locateText: async (value, nth) => {
 				const monitor = await context.monitorFor(name);
 				context.rememberMonitor(monitor);
-				return locateText(context, monitor, value, nth);
+				const found = await locateText(context, monitor, value, nth);
+				draft().label = found.label;
+				acting();
+				return found;
 			},
-			focusWindow: (address) => context.desktop.focusWindow(address),
+			focusWindow: async (address) => {
+				if (steps.isLogging()) {
+					// Addresses change between runs; the title and app are what a
+					// later take can look for.
+					const match = (await context.desktop.windows()).find(
+						(window) => window.address.toLowerCase() === address.toLowerCase(),
+					);
+					if (match)
+						draft().window = {
+							title: match.title,
+							...(match.appClass ? { app: match.appClass } : {}),
+						};
+				}
+				await context.desktop.focusWindow(address);
+			},
+			chapter: (title) => steps.chapter(title),
 		};
 	};
 
@@ -194,15 +299,13 @@ export function registerLiteTools(server: McpServer, context: LiteToolContext) {
 					.default(1)
 					.describe("Which match when the label appears more than once, 1 = first"),
 				...monitorArg,
+				...noteArg,
 			},
 		},
-		async ({ text, nth, monitor }) => {
+		async ({ text, nth, monitor, note }) => {
 			try {
 				return await context.enqueue(async () => {
-					const result = await runSteps(
-						[{ do: "click_text", text, nth }],
-						actionsFor(monitor),
-					);
+					const result = await run([{ do: "click_text", text, nth, note }], monitor);
 					if (result.failed) throw new Error(result.failed.message);
 					return textResult(result.done[0]);
 				});
@@ -215,7 +318,7 @@ export function registerLiteTools(server: McpServer, context: LiteToolContext) {
 	server.registerTool(
 		"run_steps",
 		{
-			description: `Run up to ${MAX_STEPS} actions in one call, in order, stopping at the first failure. Saves requests on plans with limits. Actions: click, double_click, right_click (x, y), click_text (text), move (x, y), drag (x, y, to_x, to_y), scroll (dy, optional x, y), type (text), keys (keys), wait (ms), focus_window (window). Example: [{"do":"click_text","text":"Search"},{"do":"type","text":"hello"},{"do":"keys","keys":"enter"},{"do":"wait","ms":1000}]`,
+			description: `Run up to ${MAX_STEPS} actions in one call, in order, stopping at the first failure. Saves requests on plans with limits. Actions: click, double_click, right_click (x, y), click_text (text), move (x, y), drag (x, y, to_x, to_y), scroll (dy, optional x, y), type (text), keys (keys), wait (ms), focus_window (window), start_step (text: a chapter title, while recording). Example: [{"do":"click_text","text":"Search"},{"do":"type","text":"hello"},{"do":"keys","keys":"enter"},{"do":"wait","ms":1000}]`,
 			inputSchema: {
 				steps: z.array(stepSchema).min(1).max(MAX_STEPS),
 				then: z
@@ -225,10 +328,10 @@ export function registerLiteTools(server: McpServer, context: LiteToolContext) {
 				...monitorArg,
 			},
 		},
-		async ({ steps, then, monitor: name }) => {
+		async ({ steps: list, then, monitor: name }) => {
 			try {
 				return await context.enqueue(async () => {
-					const result = await runSteps(steps, actionsFor(name));
+					const result = await run(list, name);
 					const summary = describeStepsResult(result);
 					if (then === "nothing") {
 						return result.failed
