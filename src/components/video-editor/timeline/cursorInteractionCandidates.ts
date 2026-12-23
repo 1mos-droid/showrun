@@ -142,6 +142,18 @@ export function detectInteractionCandidates(
 	return [...explicitInteractionCandidates, ...dwellCandidates, ...doubleClickCandidates];
 }
 
+/** Index of the first sample later than a time, for samples in order of time. */
+export function firstSampleAfter(samples: CursorTelemetryPoint[], timeMs: number) {
+	let low = 0;
+	let high = samples.length;
+	while (low < high) {
+		const middle = (low + high) >>> 1;
+		if (samples[middle].timeMs <= timeMs) low = middle + 1;
+		else high = middle;
+	}
+	return low;
+}
+
 /**
  * Analyzes cursor movement after a click to classify the interaction pattern.
  *
@@ -175,13 +187,13 @@ function classifyPostClickBehavior(
 		}
 	}
 
-	// Analyze trajectory in the 400ms-2000ms window after click
-	const moveSamples = samples.filter(
-		(s) =>
-			s.timeMs > clickTime + 100 &&
-			s.timeMs <= clickTime + 2000 &&
-			(s.interactionType === "move" || !s.interactionType),
-	);
+	// Analyze trajectory in the 100ms-2000ms window after click
+	const moveSamples = samples
+		.slice(
+			firstSampleAfter(samples, clickTime + 100),
+			firstSampleAfter(samples, clickTime + 2000),
+		)
+		.filter((s) => s.interactionType === "move" || !s.interactionType);
 
 	if (moveSamples.length < 3) {
 		// Very few move samples after click = cursor stayed still = text field click
