@@ -11,6 +11,8 @@ Showrun records polished demo videos of your desktop. You can drive it yourself,
 
 Showrun is an independent fork of [Recordly](https://github.com/webadderallorg/Recordly), which itself began as a fork of [OpenScreen](https://github.com/siddharthvaddem/openscreen). It is not affiliated with or endorsed by Recordly.
 
+Showrun is free to use, also at work.
+
 ## Features
 
 - **Agent control.** A local MCP server lets agents such as Claude Code take screenshots, move the cursor, click, drag, scroll, type, press shortcuts and start or stop recordings. Agent clicks are captured like real ones, so they get click effects and auto-zoom.
@@ -57,7 +59,7 @@ Typed text is part of the log. For passwords and other private text, agents pass
 
 ### Free plans and local models
 
-Free plans count requests, and local models are slower and less precise at clicking from screenshots. Showrun has a lighter connection for them at `/mcp/lite` (the `liteUrl` in `agent-control.json`). It offers eight tools instead of sixteen:
+Free plans count requests, and local models are slower and less precise at clicking from screenshots. Showrun has a lighter connection for them at `/mcp/lite` (the `liteUrl` in `agent-control.json`). It offers fewer tools, chosen to save requests:
 
 - `read_screen` lists the text on screen with the point to click each line. It sends no image, so models without image input can drive the desktop too. It needs Tesseract (`sudo pacman -S tesseract tesseract-data-eng`).
 - `click_text` clicks a button or menu item by its label, such as "Save", so the model never has to work out coordinates.
@@ -94,4 +96,4 @@ Brand assets live in `branding/`; `branding/scripts/render-icons.sh` and `brandi
 
 ## License
 
-Showrun is licensed under the [GNU AGPLv3](./LICENSE.md). Third-party components keep their own licenses; see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+Showrun is licensed under the [GNU AGPLv3](./LICENSE.md), and so are contributions to it; see [CONTRIBUTING.md](./CONTRIBUTING.md). Third-party components keep their own licenses; see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
