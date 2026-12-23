@@ -12,7 +12,7 @@ import type { CursorTelemetryPoint } from "../../ipc/types";
 import { getTelemetryPathForVideo } from "../../ipc/utils";
 import { runTesseract } from "../screenText";
 import { readStepsFile, writeStepsFile } from "./stepsFile";
-import { pressTimes, stepsFromCursor } from "./stepsFromCursor";
+import { addPressTimes, stepsFromCursor } from "./stepsFromCursor";
 import { findStepTargets, lacksTarget, type StepTarget } from "./stepTargets";
 import { readPictures } from "./videoPictures";
 
@@ -34,10 +34,15 @@ export async function readTakeCursor(videoPath: string): Promise<CursorTelemetry
  */
 export async function loadTakeSteps(videoPath: string): Promise<AgentStepsFile | null> {
 	const file = await readStepsFile(videoPath);
-	if (file) return file;
-	const steps = stepsFromCursor(await readTakeCursor(videoPath));
+	if (file && !file.steps.some(lacksPress)) return file;
+	const cursor = await readTakeCursor(videoPath);
+	if (file) return { ...file, steps: addPressTimes(file.steps, cursor) };
+	const steps = stepsFromCursor(cursor);
 	return steps.length ? { version: AGENT_STEPS_VERSION, steps } : null;
 }
+
+const lacksPress = ({ action, pressMs }: AgentStep) =>
+	pressMs === undefined && (action === "click" || action === "drag");
 
 /** The last change to each take, so that two at once don't undo each other. */
 const changes = new Map<string, Promise<unknown>>();
@@ -97,11 +102,10 @@ export function readTakeTargets(
 async function findTargets(videoPath: string, onProgress: Progress) {
 	const file = await loadTakeSteps(videoPath);
 	if (!file || file.labelsRead || !file.steps.some(lacksTarget)) return file;
-	const [ffmpeg, cursor] = await Promise.all([getFfmpegBinaryPath(), readTakeCursor(videoPath)]);
+	const ffmpeg = await getFfmpegBinaryPath();
 	const targets = await findStepTargets(file.steps, {
 		pictures: (timesMs) => readPictures(ffmpeg, videoPath, timesMs),
 		ocr: runTesseract,
-		pressesMs: pressTimes(cursor),
 		recordedWidth: file.target?.size?.width,
 		onProgress,
 	});

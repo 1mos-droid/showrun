@@ -12,7 +12,7 @@ import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
 import type { CursorTelemetryPoint } from "../ipc/types";
 import type { TextBox } from "./screenText";
 import { writeStepsFile } from "./steps/stepsFile";
-import { placeSteps, stepsFromCursor } from "./steps/stepsFromCursor";
+import { addPressTimes, placeSteps, stepsFromCursor } from "./steps/stepsFromCursor";
 
 // Keeps a log of what an agent does while a recording runs. It is what lets
 // Showrun shoot a demo again, cut the pauses while the agent thinks, and write
@@ -106,9 +106,18 @@ export function createStepLog(options: {
 	const add = (step: AgentStep) => {
 		if (steps.length < MAX_LOGGED_STEPS) steps.push(step);
 	};
+	/** Asks the recorder. Steps must never get in the way of a recording. */
+	const ask = <T>(question?: () => T): T | undefined => {
+		try {
+			return question?.();
+		} catch (error) {
+			console.warn("Could not look up what is being recorded:", error);
+			return undefined;
+		}
+	};
 	const now = () => Math.max(0, Math.round(options.elapsedMs()));
 	/** A window keeps the size that it had first; a step may change it later. */
-	const noteSize = (area: TextBox | null) => {
+	const noteSize = (area: TextBox | null | undefined) => {
 		if (target && area && !target.size) target = { ...target, size: sizeOf(area) };
 	};
 
@@ -170,8 +179,8 @@ export function createStepLog(options: {
 	const end = () => {
 		if (!logging) return;
 		// Some shares are only known once they have started.
-		target ??= options.source?.();
-		noteSize(options.area());
+		target ??= ask(options.source);
+		noteSize(ask(options.area));
 		logging = false;
 		finished = { file: recorder.current(), unplaced };
 	};
@@ -184,7 +193,7 @@ export function createStepLog(options: {
 			steps = [];
 			unplaced = new Set();
 			// The recorder knows better than the agent what was picked in the end.
-			target = options.source?.() ?? nextTarget;
+			target = ask(options.source) ?? nextTarget;
 			nextTarget = undefined;
 			logging = true;
 		},
@@ -192,12 +201,11 @@ export function createStepLog(options: {
 		end,
 		/**
 		 * Saves the finished take's steps next to its video, once. The pointer's
-		 * file has to be there already. Native
-		 * recorders finish the video before the recording is marked as stopped,
-		 * and say so with `nativeStop`: their video is the running take's, so a
-		 * take that ended earlier without being saved, as when it was
-		 * cancelled, never lands beside it. Otherwise the video is the take that
-		 * ended last, even when the next one has started.
+		 * file has to be there already. Native recorders finish the video before
+		 * the recording is marked as stopped, and say so with `nativeStop`: their
+		 * video is the running take's, so a take that ended earlier without being
+		 * saved, as when it was cancelled, never lands beside it. Otherwise the
+		 * video is the take that ended last, even when the next one has started.
 		 */
 		async save(videoPath: string, { nativeStop }: { nativeStop?: boolean } = {}) {
 			if (nativeStop ? logging : !finished) end();
@@ -205,12 +213,10 @@ export function createStepLog(options: {
 			finished = undefined;
 			if (!saved) return;
 			const { file } = saved;
-			const byHand = file.steps.length === 0;
-			const cursor =
-				byHand || saved.unplaced.size ? ((await options.cursor?.(videoPath)) ?? []) : [];
-			const steps = byHand
-				? stepsFromCursor(cursor)
-				: placeSteps(file.steps, saved.unplaced, cursor);
+			const cursor = (await options.cursor?.(videoPath)) ?? [];
+			const steps = file.steps.length
+				? addPressTimes(placeSteps(file.steps, saved.unplaced, cursor), cursor)
+				: stepsFromCursor(cursor);
 			if (steps.length) await writeStepsFile(videoPath, { ...file, steps });
 		},
 	};

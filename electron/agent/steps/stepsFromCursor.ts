@@ -57,9 +57,24 @@ function pressesIn(samples: readonly CursorTelemetryPoint[]): Press[] {
 	return presses;
 }
 
-/** When a mouse button went down. */
-export const pressTimes = (samples: readonly CursorTelemetryPoint[]) =>
-	pressesIn(samples).map(({ from }) => from.timeMs);
+/** The pointer is saved on its own clock, which can run a little behind the steps. */
+const CLOCK_SLACK_MS = 100;
+
+/** Tells clicks and drags when the button went down, where the recording knows. */
+export function addPressTimes(
+	steps: readonly AgentStep[],
+	samples: readonly CursorTelemetryPoint[],
+): AgentStep[] {
+	const presses = pressesIn(samples).map(({ from }) => from.timeMs);
+	return steps.map((step) => {
+		if ((step.action !== "click" && step.action !== "drag") || step.pressMs !== undefined)
+			return step;
+		const press = presses.find((ms) => ms >= step.startMs && ms <= step.endMs + CLOCK_SLACK_MS);
+		return press === undefined
+			? step
+			: { ...step, pressMs: Math.round(Math.min(press, step.endMs)) };
+	});
+}
 
 /** When the pointer set off for a press, looking back from it. */
 function setOff(
@@ -144,6 +159,7 @@ export function stepsFromCursor(samples: readonly CursorTelemetryPoint[]): Agent
 				action: dragged ? "drag" : "click",
 				startMs: Math.round(setOff(moves, from, previous?.endMs ?? 0)),
 				endMs: Math.round(to.timeMs),
+				pressMs: Math.round(from.timeMs),
 				at: { cx: from.cx, cy: from.cy },
 				...(dragged
 					? { to: { cx: to.cx, cy: to.cy } }

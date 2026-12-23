@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentStep } from "../../../src/shared/agentSteps";
 import type { CursorTelemetryPoint } from "../../ipc/types";
-import { placeSteps, pressTimes, stepsFromCursor } from "./stepsFromCursor";
+import { addPressTimes, placeSteps, stepsFromCursor } from "./stepsFromCursor";
 
 type Kind = CursorTelemetryPoint["interactionType"];
 
@@ -53,6 +53,7 @@ describe("steps from the clicks of a recording", () => {
 				action: "click",
 				startMs: 1000,
 				endMs: 1650,
+				pressMs: 1450,
 				at: { cx: 0.5, cy: 0.5 },
 				button: "left",
 				count: 2,
@@ -63,6 +64,7 @@ describe("steps from the clicks of a recording", () => {
 				// The pointer was there already.
 				startMs: 2880,
 				endMs: 3080,
+				pressMs: 3000,
 				at: { cx: 0.501, cy: 0.5 },
 				button: "right",
 				count: 1,
@@ -72,6 +74,7 @@ describe("steps from the clicks of a recording", () => {
 				action: "drag",
 				startMs: 3500,
 				endMs: 4650,
+				pressMs: 4100,
 				at: { cx: 0.2, cy: 0.3 },
 				to: { cx: 0.7, cy: 0.3 },
 			},
@@ -80,12 +83,36 @@ describe("steps from the clicks of a recording", () => {
 				action: "click",
 				startMs: 5880,
 				endMs: 6000,
+				pressMs: 6000,
 				at: { cx: 0.9, cy: 0.9 },
 				button: "middle",
 				count: 1,
 			},
 		]);
-		expect(pressTimes(samples)).toEqual([1450, 1600, 3000, 4100, 6000]);
+	});
+
+	it("tells an agent's steps when they pressed", () => {
+		const step = (action: AgentStep["action"], startMs: number, endMs: number) => ({
+			id: `${startMs}`,
+			action,
+			startMs,
+			endMs,
+		});
+		const steps = [
+			step("click", 1100, 1400),
+			step("type", 1400, 1700),
+			step("click", 2000, 2500),
+			step("drag", 3400, 4700),
+			{ ...step("click", 5900, 6100), pressMs: 5950 },
+		];
+		expect(addPressTimes(steps, samples).map(({ pressMs }) => pressMs)).toEqual([
+			// Its clock ran a little ahead of the pointer's.
+			1400,
+			undefined,
+			undefined,
+			4100,
+			5950,
+		]);
 	});
 
 	it("doesn't wait forever for the pointer, nor start before the step before it", () => {

@@ -87,8 +87,6 @@ export type StepTargetOptions = {
 	/** The pictures of the take at these moments, in order. */
 	pictures(timesMs: number[]): AsyncIterable<GrayPicture>;
 	ocr: TesseractRunner;
-	/** When a mouse button went down, where that is known. */
-	pressesMs?: readonly number[];
 	/** How wide the recorded area was on the desktop, in points. */
 	recordedWidth?: number;
 	/** After each step. */
@@ -98,7 +96,7 @@ export type StepTargetOptions = {
 /** What each step that lacks a target was on, by the step's id. */
 export async function findStepTargets(
 	steps: readonly AgentStep[],
-	{ pictures, ocr, pressesMs = [], recordedWidth, onProgress }: StepTargetOptions,
+	{ pictures, ocr, recordedWidth, onProgress }: StepTargetOptions,
 ): Promise<Map<string, StepTarget>> {
 	const targets = new Map<string, StepTarget>();
 	type Job = { step: AgentStep; at: AgentStepPoint; strips: Strip[]; missing: number };
@@ -109,9 +107,9 @@ export async function findStepTargets(
 		moments.push({ ms: step.startMs, job });
 		// A menu can open while the pointer is on its way, so the moment of the
 		// click counts. The start of the step is there in case that is unclear.
-		const press = pressesMs.find((ms) => ms >= step.startMs && ms <= step.endMs + 100);
-		if (press !== undefined && press - BEFORE_PRESS_MS > step.startMs) {
-			moments.push({ ms: press - BEFORE_PRESS_MS, job });
+		const beforePress = (step.pressMs ?? step.startMs) - BEFORE_PRESS_MS;
+		if (beforePress > step.startMs) {
+			moments.push({ ms: beforePress, job });
 			job.missing++;
 		}
 	}

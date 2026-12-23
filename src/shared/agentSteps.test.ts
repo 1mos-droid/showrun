@@ -84,6 +84,7 @@ describe("readAgentSteps", () => {
 				action: fc.constantFrom(...AGENT_STEP_ACTIONS, "nonsense"),
 				startMs: fc.oneof(fc.integer(), fc.double(), fc.constant("soon")),
 				endMs: fc.integer(),
+				pressMs: fc.oneof(fc.integer(), fc.string()),
 				note: fc.string(),
 				label: fc.oneof(fc.string(), fc.integer()),
 				at: fc.record({ cx: fc.double(), cy: fc.double() }),
@@ -104,7 +105,8 @@ describe("readAgentSteps", () => {
 				const file = readAgentSteps({ version: 2, steps, next }) as AgentStepsFile;
 				expect(readAgentSteps(JSON.parse(JSON.stringify(file)))).toEqual(file);
 				expect(new Set(file.steps.map(({ id }) => id)).size).toBe(file.steps.length);
-				for (const { startMs, endMs } of file.steps) expect(endMs >= startMs).toBe(true);
+				for (const { startMs, endMs, pressMs = startMs } of file.steps)
+					expect(startMs <= pressMs && pressMs <= endMs).toBe(true);
 			}),
 		);
 	});
@@ -115,7 +117,7 @@ describe("planNextTake", () => {
 
 	it("does the same again, without the old times", () => {
 		const { startMs: _, endMs: __, ...planned } = click;
-		expect(planNextTake({ version: 2, steps: [click, wait] })).toEqual([
+		expect(planNextTake({ version: 2, steps: [{ ...click, pressMs: 1300 }, wait] })).toEqual([
 			planned,
 			{ id: "w", action: "wait", durationMs: 750 },
 		]);

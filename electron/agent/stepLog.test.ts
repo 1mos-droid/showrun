@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { agentStepsPath } from "../../src/shared/agentSteps";
 import { createStepLog, describeSteps } from "./stepLog";
 
@@ -153,6 +153,24 @@ describe("step log", () => {
 		const { steps } = JSON.parse(await fs.readFile(agentStepsPath(file), "utf8"));
 		expect(steps[0].at).toEqual({ cx: 0.3, cy: 0.7 });
 		expect(steps[1].at).toBeUndefined();
+	});
+
+	it("never gets in the way of a recording", async () => {
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+		const fail = () => {
+			throw new Error("The screen is gone.");
+		};
+		const log = createStepLog({ elapsedMs: () => 0, area: fail, source: fail });
+		log.setTarget({ kind: "screen", name: "DP-1" });
+		log.begin();
+		log.chapter("Start");
+		log.end();
+		expect(log.current()).toMatchObject({
+			target: { name: "DP-1" },
+			steps: [{ note: "Start" }],
+		});
+		expect(warn).toHaveBeenCalled();
+		warn.mockRestore();
 	});
 
 	it("remembers the size a window had first", async () => {

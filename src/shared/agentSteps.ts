@@ -35,6 +35,8 @@ export type AgentStep = {
 	action: AgentStepAction;
 	startMs: number;
 	endMs: number;
+	/** When the mouse button went down, for a click or a drag. */
+	pressMs?: number;
 	/** What the step does, in the agent's words. A chapter's title. */
 	note?: string;
 	/** Missing when the point was outside what was recorded. */
@@ -62,7 +64,9 @@ export type AgentStep = {
 };
 
 /** A step of the next take. It has no times yet, except how long a wait lasts. */
-export type PlannedStep = Omit<AgentStep, "startMs" | "endMs"> & { durationMs?: number };
+export type PlannedStep = Omit<AgentStep, "startMs" | "endMs" | "pressMs"> & {
+	durationMs?: number;
+};
 
 /** What was recorded. */
 export type AgentStepsTarget = (
@@ -102,7 +106,7 @@ export function newStepId() {
 export function planNextTake(file: AgentStepsFile): PlannedStep[] {
 	return (
 		file.next ??
-		file.steps.map(({ startMs, endMs, ...step }) =>
+		file.steps.map(({ startMs, endMs, pressMs: _, ...step }) =>
 			step.action === "wait" ? { ...step, durationMs: endMs - startMs } : step,
 		)
 	);
@@ -245,13 +249,11 @@ export function readAgentSteps(value: unknown): AgentStepsFile | null {
 		const planned = readPlannedStep(entry, () => `${index + 1}-${startMs}`);
 		if (!planned) continue;
 		const { durationMs: _, ...step } = planned;
-		steps.push(
-			unique({
-				...step,
-				startMs,
-				endMs: Math.max(startMs, isNumber(entry.endMs) ? entry.endMs : startMs),
-			}),
-		);
+		const endMs = Math.max(startMs, isNumber(entry.endMs) ? entry.endMs : startMs);
+		const press = isNumber(entry.pressMs)
+			? { pressMs: Math.min(endMs, Math.max(startMs, entry.pressMs)) }
+			: {};
+		steps.push(unique({ ...step, startMs, endMs, ...press }));
 	}
 	steps.sort((a, b) => a.startMs - b.startMs);
 	const target = readTarget(value.target);
