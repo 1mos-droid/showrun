@@ -70,6 +70,12 @@ afterEach(() => {
 	}
 });
 
+const TEXT_READER = [
+	"tesseract.js-core/tesseract-core-simd-lstm.js",
+	"tesseract.js-core/tesseract-core-simd-lstm.wasm",
+	"@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz",
+];
+
 function smokeFixture(platform = "darwin") {
 	const directory = fs.mkdtempSync(path.join(os.tmpdir(), "recordly-packaged-smoke-"));
 	smokeDirectories.push(directory);
@@ -79,7 +85,7 @@ function smokeFixture(platform = "darwin") {
 	);
 	return {
 		directory,
-		addArtifact(arch, packages, libraries) {
+		addArtifact(arch, packages, libraries, textReader = TEXT_READER) {
 			const app = path.join(
 				directory,
 				`artifact-${arch}`,
@@ -112,6 +118,7 @@ function smokeFixture(platform = "darwin") {
 				),
 			);
 			if (platform === "darwin") put(path.join(resources, "ffprobe"));
+			for (const file of textReader) put(path.join(unpacked, "node_modules", file));
 			for (const name of packages) {
 				const module = path.join(unpacked, "node_modules", name);
 				put(path.join(module, "sherpa-onnx.node"));
@@ -236,6 +243,17 @@ describe("packaged caption runtime validation", () => {
 			["libonnxruntime.dylib", "libsherpa-onnx-c-api.dylib"],
 		);
 		await expect(fixture.run()).rejects.toThrow(/Parakeet.*missing/);
+	});
+
+	it("rejects a package without the English data for reading labels", async () => {
+		const fixture = smokeFixture("linux");
+		fixture.addArtifact(
+			"arm64",
+			["sherpa-onnx-linux-arm64"],
+			["libonnxruntime.so.1.23.2", "libsherpa-onnx-c-api.so"],
+			TEXT_READER.slice(0, 2),
+		);
+		await expect(fixture.run()).rejects.toThrow(/text reader English data is missing/);
 	});
 
 	it("rejects a package when its FFmpeg cannot optimize a GIF", async () => {

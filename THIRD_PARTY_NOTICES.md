@@ -111,6 +111,18 @@ The runtime license and ONNX Runtime license/third-party notices are supplemente
 from pinned upstream sources in [build/legal](build/legal/README.txt) and shipped
 with the desktop notices. Installed package notices are collected at packaging time.
 
+## Reading text on screen
+
+Agents find buttons by their label with [Tesseract](https://github.com/tesseract-ocr/tesseract), licensed under
+Apache-2.0. Showrun bundles its WebAssembly build
+[tesseract.js-core](https://github.com/naptha/tesseract.js-core) (Apache-2.0) and the English data from
+[tessdata_best](https://github.com/tesseract-ocr/tessdata_best) (Apache-2.0) with whole-number weights, from the
+`@tesseract.js-data/eng` package.
+
+The build contains Leptonica, libjpeg, giflib, libpng, libtiff, libwebp, zlib and openlibm. Their licenses are in
+[build/legal/packages](build/legal/packages) and ship with the desktop notices. This software is based in part on the
+work of the Independent JPEG Group.
+
 ## Liquid Glass React
 
 The wallpaper picker adapts the rounded-rectangle displacement and SVG refraction approach from

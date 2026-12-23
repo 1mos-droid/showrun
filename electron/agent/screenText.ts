@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { createTextReader } from "./textReader";
 
 // Reads the text on screen with Tesseract, so an agent can click a button by
 // its label instead of guessing pixel coordinates, and so models without
@@ -63,7 +64,46 @@ export function parseTesseractTsv(tsv: string): ScreenLine[] {
 		.sort((a, b) => a.y - b.y || a.x - b.x);
 }
 
-const normalize = (value: string) =>
+/** Words further apart than this many times the line's height are separate labels. */
+const LABEL_GAP = 1;
+
+/**
+ * Splits lines into labels as people see them. A row of buttons, or a table
+ * row, is read as one line although it holds several.
+ */
+export function splitLabels(lines: readonly ScreenLine[]): ScreenLine[] {
+	return lines.flatMap((line) => {
+		const groups: Array<ScreenLine["words"]> = [];
+		let end = Number.NEGATIVE_INFINITY;
+		for (const word of [...line.words].sort((a, b) => a.x - b.x)) {
+			if (word.x - end > LABEL_GAP * line.height) groups.push([]);
+			groups[groups.length - 1].push(word);
+			end = Math.max(end, word.x + word.width);
+		}
+		if (groups.length < 2) return [line];
+		return groups.map((words) => ({
+			...boxAround(words),
+			text: words.map((word) => word.text).join(" "),
+			confidence: line.confidence,
+			words,
+		}));
+	});
+}
+
+/** The smallest box around several. */
+function boxAround(boxes: readonly TextBox[]): TextBox {
+	const x = Math.min(...boxes.map((box) => box.x));
+	const y = Math.min(...boxes.map((box) => box.y));
+	return {
+		x,
+		y,
+		width: Math.max(...boxes.map((box) => box.x + box.width)) - x,
+		height: Math.max(...boxes.map((box) => box.y + box.height)) - y,
+	};
+}
+
+/** Text without what looks different but means the same: case, accents, punctuation. */
+export const normalizeText = (value: string) =>
 	value
 		.toLowerCase()
 		.normalize("NFKD")
@@ -72,6 +112,9 @@ const normalize = (value: string) =>
 		.replace(/['\u2019]/g, "")
 		.replace(/[^\p{L}\p{N}]+/gu, " ")
 		.trim();
+
+/** Spaces don't count when labels are compared: "Sign in" is easily read as "Signin". */
+const compact = (value: string) => normalizeText(value).replace(/ /g, "");
 
 export type TextMatch = TextBox & {
 	text: string;
@@ -90,31 +133,21 @@ const rank = (match: TextMatch) => (match.whole ? 0 : match.exact ? 1 : 2);
  * that merely contains it. Within each, top to bottom, left to right.
  */
 export function findText(lines: ScreenLine[], query: string): TextMatch[] {
-	const wanted = normalize(query);
+	const wanted = compact(query);
 	if (!wanted) return [];
 	const matches: TextMatch[] = [];
 	for (const line of lines) {
-		const words = line.words.map((word) => normalize(word.text));
+		const words = line.words.map((word) => compact(word.text));
 		let found = false;
 		for (let start = 0; start < words.length; start++) {
 			let end = start;
 			let run = "";
 			// Grow a run of whole words until it reaches the query's length.
-			while (end < words.length && run.length < wanted.length) {
-				run = [run, words[end]].filter(Boolean).join(" ");
-				end++;
-			}
+			while (end < words.length && run.length < wanted.length) run += words[end++];
 			if (run !== wanted || !words[start]) continue;
 			const picked = line.words.slice(start, end);
-			const x = Math.min(...picked.map((word) => word.x));
-			const y = Math.min(...picked.map((word) => word.y));
-			const right = Math.max(...picked.map((word) => word.x + word.width));
-			const bottom = Math.max(...picked.map((word) => word.y + word.height));
 			matches.push({
-				x,
-				y,
-				width: right - x,
-				height: bottom - y,
+				...boxAround(picked),
 				text: picked.map((word) => word.text).join(" "),
 				exact: true,
 				whole: picked.length === words.filter(Boolean).length,
@@ -122,7 +155,7 @@ export function findText(lines: ScreenLine[], query: string): TextMatch[] {
 			});
 			found = true;
 		}
-		if (!found && normalize(line.text).includes(wanted)) {
+		if (!found && normalizeText(line.text).includes(normalizeText(query))) {
 			matches.push({
 				x: line.x,
 				y: line.y,
@@ -162,12 +195,9 @@ export function describeLines(lines: ScreenLine[], limit = 150): string {
 	return shown.join("\n");
 }
 
+/** Reads a PNG or PGM picture and returns Tesseract's TSV. */
 export type TesseractRunner = (image: Buffer) => Promise<string>;
 
-/**
- * Runs `tesseract stdin stdout tsv`. Sparse-text mode suits app windows,
- * where labels sit apart rather than in paragraphs.
- */
 /**
  * Where the usual installers put Tesseract. Apps opened from the Finder or the
  * Start menu don't get the shell's PATH, so a Homebrew or Windows install is
@@ -207,11 +237,15 @@ export function tesseractInstallHint(platform: NodeJS.Platform = process.platfor
 	return "Install it with your package manager, for example: sudo apt install tesseract-ocr, sudo dnf install tesseract or sudo pacman -S tesseract tesseract-data-eng";
 }
 
-export const runTesseract: TesseractRunner = (image) =>
-	new Promise((resolve, reject) => {
+/**
+ * Runs `tesseract stdin stdout tsv`. Sparse-text mode suits app windows,
+ * where labels sit apart rather than in paragraphs.
+ */
+const runInstalled = (image: Buffer, language: string) =>
+	new Promise<string>((resolve, reject) => {
 		const child = execFile(
 			tesseractCommand(),
-			["stdin", "stdout", "--psm", "11", "-l", process.env.SHOWRUN_OCR_LANG || "eng", "tsv"],
+			["stdin", "stdout", "--psm", "11", "-l", language, "tsv"],
 			{
 				encoding: "utf8",
 				maxBuffer: 16 * 1024 * 1024,
@@ -222,15 +256,32 @@ export const runTesseract: TesseractRunner = (image) =>
 			},
 			(error, stdout, stderr) => {
 				if (!error) return resolve(stdout);
-				if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-					return reject(
-						new Error(
-							`Reading text on screen needs Tesseract. ${tesseractInstallHint()}.`,
-						),
-					);
-				}
-				reject(new Error(`tesseract failed${stderr ? `: ${stderr.trim()}` : ""}`));
+				reject(
+					(error as NodeJS.ErrnoException).code === "ENOENT"
+						? new Error(`it is not installed. ${tesseractInstallHint()}.`)
+						: new Error(stderr.trim() || error.message),
+				);
 			},
 		);
+		// It may end before it has taken the whole picture; its error says why.
+		child.stdin?.on("error", () => undefined);
 		child.stdin?.end(image);
 	});
+
+const builtIn = createTextReader();
+
+/**
+ * Reads English with nothing to install: an installed Tesseract is a bit
+ * faster, and without a working one the copy that comes with Showrun reads.
+ * Other languages need an installed one, with their data.
+ */
+export const runTesseract: TesseractRunner = async (image) => {
+	const language = process.env.SHOWRUN_OCR_LANG?.trim() || "eng";
+	try {
+		return await runInstalled(image, language);
+	} catch (error) {
+		if (language === "eng") return builtIn.read(image);
+		const reason = error instanceof Error ? error.message : String(error);
+		throw new Error(`Tesseract could not read text in "${language}": ${reason}`);
+	}
+};

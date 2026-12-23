@@ -15,6 +15,8 @@
     "node_modules/ffprobe-static/**",
     "node_modules/uiohook-napi/**",
     "node_modules/sherpa-onnx-*/**",
+    "node_modules/tesseract.js-core/**",
+    "node_modules/@tesseract.js-data/**",
     "electron/native/bin/**",
     "electron/native/nvidia-cuda-compositor/*.{mjs,cjs}"
   ],
@@ -51,6 +53,11 @@
     "!**/recordly-model.json",
     "!node_modules/ffmpeg-static/ffmpeg.sources/**",
     "!node_modules/ffmpeg-static/ffmpeg.exe.sources/**",
+    // Reading labels takes one build of the engine and the smaller English data.
+    "!node_modules/tesseract.js-core/*.wasm.js",
+    "!node_modules/tesseract.js-core/tesseract-core-relaxedsimd*",
+    "!node_modules/tesseract.js-core/tesseract-core{,-lstm,-simd}.{js,wasm}",
+    "!node_modules/@tesseract.js-data/eng/4.0.0/**",
     "!windows-ffmpeg/**",
     "!node_modules/ffmpeg-static/ffmpeg.ffprobe",
     "!electron/native/bin/**/whisper-bench*",

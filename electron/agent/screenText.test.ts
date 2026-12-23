@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	boxCenter,
 	describeLines,
@@ -66,6 +66,21 @@ describe("finding a label", () => {
 		expect(findText(lines, "edit")[0]).toMatchObject({ x: 47 });
 	});
 
+	it("finds a label whose space was not read, and the other way round", () => {
+		const row = (...words: string[]) => [
+			{
+				...{ x: 0, y: 0, width: 90, height: 10, confidence: 90, text: words.join(" ") },
+				words: words.map((text, i) => ({ x: i * 40, y: 0, width: 30, height: 10, text })),
+			},
+		];
+		expect(findText(row("Signin", "now"), "Sign in")[0]).toMatchObject({
+			...{ text: "Signin", exact: true, width: 30 },
+		});
+		expect(findText(row("Sign", "in"), "Signin")[0]).toMatchObject({ whole: true, width: 70 });
+		// But not a word that only appears across two others.
+		expect(findText(row("not", "in"), "tin")).toEqual([]);
+	});
+
 	it("falls back to a line that contains the text, and finds nothing when absent", () => {
 		expect(findText(lines, "untitl")[0]).toMatchObject({ exact: false });
 		expect(findText(lines, "Quit")).toEqual([]);
@@ -83,6 +98,25 @@ describe.skipIf(!hasTesseract)("with Tesseract installed", () => {
 		const found = findText(parseTesseractTsv(await runTesseract(image)), "Save");
 		expect(found[0]).toMatchObject({ whole: true });
 		expect(boxCenter(found[0]).x).toBeGreaterThan(380);
+	});
+});
+
+describe("without a working Tesseract", () => {
+	const image = fs.readFileSync(path.join(fixtures, "save-dialog.png"));
+	afterEach(() => vi.unstubAllEnvs());
+
+	it("reads English with the copy that comes with Showrun", async () => {
+		vi.stubEnv("PATH", "");
+		const found = findText(parseTesseractTsv(await runTesseract(image)), "Save");
+		expect(found[0]).toMatchObject({ whole: true });
+	});
+
+	it("says what another language needs", async () => {
+		vi.stubEnv("PATH", "");
+		vi.stubEnv("SHOWRUN_OCR_LANG", "deu");
+		await expect(runTesseract(image)).rejects.toThrow(
+			'Tesseract could not read text in "deu": it is not installed. Install it',
+		);
 	});
 });
 

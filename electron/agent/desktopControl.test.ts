@@ -67,7 +67,7 @@ describe("desktop control switch", () => {
 		expect(on).toMatchObject({
 			enabled: true,
 			running: true,
-			missing: ["ydotool", "tesseract"],
+			missing: ["ydotool"],
 		});
 		expect(on.local?.liteUrl).toBe("http://127.0.0.1:47615/mcp/lite");
 		expect(
@@ -115,7 +115,7 @@ describe("desktop control switch", () => {
 		const state = await control.apply(true);
 		expect(state).toMatchObject({ supported: true, running: true, desktop: "wayland" });
 		expect(state.unsupported).toBeUndefined();
-		expect(state.missing).toEqual(["tesseract"]);
+		expect(state.missing).toEqual([]);
 		expect(start).toHaveBeenCalledOnce();
 	});
 
@@ -140,11 +140,11 @@ describe("desktop control switch", () => {
 		const { control, start } = make();
 		const state = await control.apply(true);
 		expect(state).toMatchObject({ supported: true, running: true, desktop: "x11" });
-		expect(state.missing).toEqual(["xdotool", "tesseract"]);
+		expect(state.missing).toEqual(["xdotool"]);
 		expect(start).toHaveBeenCalledOnce();
 	});
 
-	it("works on Windows and macOS with nothing to install but text reading", () => {
+	it("works on Windows and macOS with nothing to install", () => {
 		expect(isDesktopControlSupported({}, "win32")).toBe(true);
 		expect(isDesktopControlSupported({}, "darwin")).toBe(true);
 		expect(isDesktopControlSupported({}, "freebsd")).toBe(false);

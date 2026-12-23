@@ -10,14 +10,6 @@ const INSTALL_HINT: Record<string, string> = {
 	wtype: "wtype",
 };
 
-/** Where Tesseract, which reads text on screen, comes from on each desktop. */
-function tesseractHint(desktop: DesktopControlStatus["desktop"]) {
-	if (desktop === "windows")
-		return "Tesseract OCR (its Windows installer, with its folder on PATH) for clicking by label";
-	if (desktop === "macos") return "tesseract (brew install tesseract) for clicking by label";
-	return "tesseract and its English data for clicking by label";
-}
-
 /**
  * The switch that lets connected agents see the screen, use the mouse and
  * keyboard, and record any window.
@@ -73,7 +65,6 @@ export function DesktopControlCard() {
 		);
 	}
 
-	const missing = state.missing.filter((program) => program !== "tesseract");
 	return (
 		<section className="flex flex-col gap-2 rounded-xl border border-separator p-3 text-sm">
 			<div className="flex items-start gap-3">
@@ -112,15 +103,11 @@ export function DesktopControlCard() {
 					Turned on by SHOWRUN_AGENT_CONTROL when Showrun started.
 				</p>
 			)}
-			{state.enabled && missing.length > 0 && (
+			{state.enabled && state.missing.length > 0 && (
 				<p className="text-xs text-warning">
-					Install {missing.map((program) => INSTALL_HINT[program] ?? program).join(", ")}{" "}
+					Install{" "}
+					{state.missing.map((program) => INSTALL_HINT[program] ?? program).join(", ")}{" "}
 					for clicks, typing and screenshots to work.
-				</p>
-			)}
-			{state.enabled && state.missing.includes("tesseract") && (
-				<p className="text-xs text-muted-foreground">
-					Install {tesseractHint(state.desktop)}.
 				</p>
 			)}
 			{state.running && state.local && (

@@ -10,7 +10,6 @@ import {
 } from "./agentControlServer";
 import { DESKTOP_PROGRAMS, type DesktopKind, desktopKind } from "./desktopKind";
 import type { AgentDesktop } from "./electronDesktop";
-import { tesseractCommand } from "./screenText";
 
 // Desktop control as a switch in Connect agents instead of a start-up
 // variable. Turning it on starts the local server; agents connected through
@@ -116,10 +115,7 @@ export function createDesktopControl(options: {
 		const supported = isDesktopControlSupported(env, platform);
 		const exe = platform === "win32" ? ".exe" : "";
 		const missing = DESKTOP_PROGRAMS[desktop].filter(
-			(program) =>
-				!findProgram(program + exe, env) &&
-				// Tesseract is often installed where an app's PATH doesn't reach.
-				!(program === "tesseract" && tesseractCommand(platform, env) !== "tesseract"),
+			(program) => !findProgram(program + exe, env),
 		);
 		let local: DesktopControlStatus["local"];
 		if (stop) {

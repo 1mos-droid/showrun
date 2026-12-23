@@ -1,0 +1,8 @@
+{
+	"package": "@tesseract.js-data/eng",
+	"version": "1.0.0",
+	"npmGitHead": "b86746569320a6103cea84cc2b8d9ee74f0f45d3",
+	"trainedData": "4.0.0_best_int/eng.traineddata.gz, whole-number weights made from tessdata_best",
+	"licenseUrl": "https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/main/LICENSE",
+	"sha256": "a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9"
+}

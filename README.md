@@ -34,7 +34,7 @@ Agent control works on Windows, macOS and Linux (X11, Hyprland, GNOME, KDE and o
 | Linux on Hyprland | Hyprland, `ydotool` (with `ydotoold` running), `wtype`, `grim` | Those four |
 | GNOME, KDE and other Wayland desktops | The system's RemoteDesktop and Screenshot portals, through Showrun's portal helper | Nothing. The desktop asks once to allow remote control. |
 
-`tesseract` is optional everywhere. With it, agents can read text on screen and click a button by its label.
+Agents can also read the text on screen and click a button by its label. English works without installing anything. For another language, install Tesseract with that language's data and set `SHOWRUN_OCR_LANG`, for example to `deu` for German.
 
 1. Turn on **Desktop control** in Connect agents. Agents you connect there get the desktop tools straight away. You can also start Showrun with `SHOWRUN_AGENT_CONTROL=1`, which keeps it on.
 2. Showrun writes its address and access token to `agent-control.json` in its user data folder (`~/.config/Showrun-dev/` in development). That file contains a ready-made `claude mcp add …` command for Claude Code.
@@ -61,7 +61,7 @@ Typed text is part of the log. For passwords and other private text, agents pass
 
 Free plans count requests, and local models are slower and less precise at clicking from screenshots. Showrun has a lighter connection for them at `/mcp/lite` (the `liteUrl` in `agent-control.json`). It offers fewer tools, chosen to save requests:
 
-- `read_screen` lists the text on screen with the point to click each line. It sends no image, so models without image input can drive the desktop too. It needs Tesseract (`sudo pacman -S tesseract tesseract-data-eng`).
+- `read_screen` lists the text on screen with the point to click each line. It sends no image, so models without image input can drive the desktop too.
 - `click_text` clicks a button or menu item by its label, such as "Save", so the model never has to work out coordinates.
 - `run_steps` runs up to 30 actions (clicks, typing, keys, waits, scrolling, focusing a window) in one request, and can send back the screen as text or a picture at the end.
 - `screenshot` takes `size: "small"` or `"medium"` for compact JPEGs, which cost a fraction of a full-size PNG.
