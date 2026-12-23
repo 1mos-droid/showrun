@@ -361,13 +361,11 @@ export function getNormalizedCursorPoint() {
 }
 
 /**
- * Where a desktop point, in Electron's DIP coordinates, falls in what is
- * being recorded (a window, an area or a display), or null outside it. It
- * maps like getNormalizedCursorPoint but for any point, and does not clamp.
+ * What is being recorded (a window, an area or a display) as a rectangle on
+ * the desktop, in Electron's DIP coordinates. It is found the way
+ * getNormalizedCursorPoint finds it, so both agree on where a point falls.
  */
-export function recordedAreaPoint(point: { x: number; y: number }) {
-	const inside = (cx: number, cy: number) =>
-		cx >= 0 && cy >= 0 && cx <= 1 && cy <= 1 ? { cx, cy } : null;
+export function recordedAreaBounds() {
 	const screen = getScreen();
 	const isWindowSource = selectedSource?.id?.startsWith("window:") === true;
 	if (isWindowSource && process.platform === "win32" && windowsNativeCaptureActive) {
@@ -377,11 +375,13 @@ export function recordedAreaPoint(point: { x: number; y: number }) {
 			(hasCaptureSize ? captureSize.physicalOrigin : undefined) ??
 			selectedWindowBounds?.physicalOrigin;
 		if (physicalOrigin && hasCaptureSize) {
-			const pixel = screen.dipToScreenPoint(point);
-			return inside(
-				(pixel.x - physicalOrigin.x) / captureSize.width,
-				(pixel.y - physicalOrigin.y) / captureSize.height,
-			);
+			// Windows' own window recorder works in physical pixels.
+			const { x, y } = screen.screenToDipPoint(physicalOrigin);
+			const end = screen.screenToDipPoint({
+				x: physicalOrigin.x + captureSize.width,
+				y: physicalOrigin.y + captureSize.height,
+			});
+			return { x, y, width: Math.max(1, end.x - x), height: Math.max(1, end.y - y) };
 		}
 	}
 	const area = isWindowSource ? selectedWindowBounds : getSourceArea(selectedSource);
@@ -393,18 +393,22 @@ export function recordedAreaPoint(point: { x: number; y: number }) {
 				? 1
 				: screen.getDisplayNearestPoint({ x: area.x / primarySf, y: area.y / primarySf })
 						.scaleFactor || 1;
-		return inside(
-			(point.x - area.x / sf) / Math.max(1, area.width / sf),
-			(point.y - area.y / sf) / Math.max(1, area.height / sf),
-		);
+		return {
+			x: area.x / sf,
+			y: area.y / sf,
+			width: Math.max(1, area.width / sf),
+			height: Math.max(1, area.height / sf),
+		};
 	}
-	if (isWindowSource) return null;
-	const bounds = capturedDisplay()?.bounds;
-	if (!bounds) return null;
-	return inside(
-		(point.x - bounds.x) / Math.max(1, bounds.width),
-		(point.y - bounds.y) / Math.max(1, bounds.height),
-	);
+	const bounds = isWindowSource ? null : capturedDisplay()?.bounds;
+	return bounds
+		? {
+				x: bounds.x,
+				y: bounds.y,
+				width: Math.max(1, bounds.width),
+				height: Math.max(1, bounds.height),
+			}
+		: null;
 }
 
 export function getHookCursorScreenPoint(

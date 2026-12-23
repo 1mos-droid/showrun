@@ -3,12 +3,15 @@ import {
 	AGENT_STEPS_VERSION,
 	type AgentStep,
 	type AgentStepAction,
+	type AgentStepBox,
 	type AgentStepPoint,
 	type AgentStepsFile,
 	type AgentStepsTarget,
 	agentStepsPath,
+	newStepId,
 } from "../../src/shared/agentSteps";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
+import type { TextBox } from "./screenText";
 
 // Keeps a log of what an agent does while a recording runs. It is what lets
 // Showrun shoot a demo again, cut the pauses while the agent thinks, and write
@@ -17,10 +20,17 @@ import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
 /** Enough for a very long demo; a runaway agent cannot fill memory. */
 export const MAX_LOGGED_STEPS = 5000;
 
-/** What a tool adds to its step while it runs. Points are on the desktop. */
-export type StepDraft = Omit<AgentStep, "action" | "startMs" | "endMs" | "at" | "to"> & {
+/** What a tool adds to its step while it runs. Points and the box are on the desktop. */
+export type StepDraft = Omit<
+	AgentStep,
+	"id" | "action" | "startMs" | "endMs" | "at" | "to" | "box"
+> & {
+	/** The step this one plays again; any other step gets an id of its own. */
+	id?: string;
 	at?: ScreenPoint;
 	to?: ScreenPoint;
+	/** Around the label. */
+	box?: TextBox;
 };
 
 export type StepRecorder = {
@@ -35,7 +45,7 @@ export type StepRecorder = {
 		work: (draft: StepDraft, acting: () => void) => Promise<T>,
 	): Promise<T>;
 	/** Starts a chapter now; false when nothing is being recorded. */
-	chapter(title: string): boolean;
+	chapter(title: string, id?: string): boolean;
 	/** What the next recording captures. */
 	setTarget(target: AgentStepsTarget | undefined): void;
 	isLogging(): boolean;
@@ -43,11 +53,37 @@ export type StepRecorder = {
 	current(): AgentStepsFile;
 };
 
+/** A desktop point as a fraction of the recorded area, or null outside it. */
+function pointIn(area: TextBox | null, point: ScreenPoint): AgentStepPoint | null {
+	if (!area) return null;
+	const cx = (point.x - area.x) / area.width;
+	const cy = (point.y - area.y) / area.height;
+	return cx >= 0 && cy >= 0 && cx <= 1 && cy <= 1 ? { cx, cy } : null;
+}
+
+function boxIn(area: TextBox | null, box: TextBox): AgentStepBox | null {
+	if (!area) return null;
+	const start = pointIn(area, box);
+	const end = pointIn(area, { x: box.x + box.width, y: box.y + box.height });
+	if (!start || !end) return null;
+	return {
+		x: start.cx,
+		y: start.cy,
+		width: box.width / area.width,
+		height: box.height / area.height,
+	};
+}
+
+const sizeOf = (area: TextBox) => ({
+	width: Math.round(area.width),
+	height: Math.round(area.height),
+});
+
 export function createStepLog(options: {
 	/** Milliseconds into the video, pauses left out. */
 	elapsedMs: () => number;
-	/** A desktop point as a fraction of the recorded area, or null outside it. */
-	locate: (point: ScreenPoint) => AgentStepPoint | null;
+	/** The part of the desktop being recorded; null while it isn't known. */
+	area: () => TextBox | null;
 }) {
 	let logging = false;
 	let steps: AgentStep[] = [];
@@ -69,17 +105,23 @@ export function createStepLog(options: {
 			if (!logging) return work(draft, () => undefined);
 			const current = take;
 			let startMs = now();
+			// Taken before the action, which may move or close the window.
+			let area = options.area();
 			// An action that fails throws here and is not logged: a replay should
 			// not repeat it, and its time counts as a pause.
 			const result = await work(draft, () => {
 				startMs = now();
+				area = options.area();
 			});
 			// The take can end during an action; the clock has stopped by then.
 			if (!logging || take !== current) return result;
-			const { at, to, text, secret, ...rest } = draft;
-			const atPoint = at && options.locate(at);
-			const toPoint = to && options.locate(to);
+			const { id, at, to, box, text, secret, ...rest } = draft;
+			const atPoint = at && pointIn(area, at);
+			const toPoint = to && pointIn(area, to);
+			const labelBox = box && boxIn(area, box);
+			if (target && area) target = { ...target, size: sizeOf(area) };
 			add({
+				id: id ?? newStepId(),
 				action,
 				startMs,
 				endMs: Math.max(startMs, now()),
@@ -87,14 +129,15 @@ export function createStepLog(options: {
 				...rest,
 				...(atPoint ? { at: atPoint } : {}),
 				...(toPoint ? { to: toPoint } : {}),
+				...(labelBox ? { box: labelBox } : {}),
 				...(secret ? { secret: true } : text !== undefined ? { text } : {}),
 			});
 			return result;
 		},
-		chapter(title) {
+		chapter(title, id = newStepId()) {
 			if (!logging) return false;
 			const at = now();
-			add({ action: "chapter", startMs: at, endMs: at, note: title.trim() });
+			add({ id, action: "chapter", startMs: at, endMs: at, note: title.trim() });
 			return true;
 		},
 		setTarget(next) {
@@ -166,18 +209,17 @@ export function describeSteps(file: AgentStepsFile): string {
 			keys: () => `press ${step.keys}`,
 			wait: () => `wait ${step.endMs - step.startMs} ms`,
 			focus_window: () => `focus "${step.window?.title ?? "a window"}"`,
+			select: () => `choose "${step.value ?? ""}"${percent(step.at)}`,
+			navigate: () => `open ${step.value ?? "a page"}`,
 		}[step.action]();
 		return `${time}s ${what}${step.action !== "chapter" && step.note ? ` (${step.note})` : ""}`;
 	});
 	const { target } = file;
-	return [
-		...(target
-			? [
-					target.kind === "screen"
-						? `Recorded screen ${target.name}. Positions are fractions of it.`
-						: `Recorded window "${target.title}". Positions are fractions of it.`,
-				]
-			: []),
-		...lines,
-	].join("\n");
+	if (!target) return lines.join("\n");
+	const recorded = {
+		screen: () => `screen ${target.kind === "screen" ? target.name : ""}`,
+		window: () => `window "${target.kind === "window" ? target.title : ""}"`,
+		web: () => `web page ${target.kind === "web" ? target.url : ""}`,
+	}[target.kind]();
+	return [`Recorded ${recorded}. Positions are fractions of it.`, ...lines].join("\n");
 }

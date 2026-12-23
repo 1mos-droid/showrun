@@ -69,7 +69,7 @@ import {
 	pauseCursorCaptureAtBoundary,
 	persistPendingCursorTelemetry,
 	pushCursorSample,
-	recordedAreaPoint,
+	recordedAreaBounds,
 	releaseWaylandButton,
 	resetCursorCaptureClock,
 	resumeCursorCapture,
@@ -578,7 +578,7 @@ it("binds a picker share to the recording like a monitor", () => {
 	}
 });
 
-describe("where an agent's point falls in the recording", () => {
+describe("the part of the desktop being recorded", () => {
 	const platform = process.platform;
 	beforeEach(() => {
 		Object.defineProperty(process, "platform", { value: "linux" });
@@ -595,32 +595,46 @@ describe("where an agent's point falls in the recording", () => {
 		setSelectedWindowBounds(null);
 	});
 
-	it("places a point in a recorded window, and nowhere outside it", () => {
+	it("follows a recorded window", () => {
 		setSelectedSource({ id: "window:7:0", name: "Notes" });
+		expect(recordedAreaBounds()).toBeNull();
 		setSelectedWindowBounds({ x: 100, y: 50, width: 400, height: 300 });
-		expect(recordedAreaPoint({ x: 300, y: 200 })).toEqual({ cx: 0.5, cy: 0.5 });
-		expect(recordedAreaPoint({ x: 50, y: 50 })).toBeNull();
+		expect(recordedAreaBounds()).toEqual({ x: 100, y: 50, width: 400, height: 300 });
 	});
 
-	it("leaves a window recording's points out until its bounds are known", () => {
-		setSelectedSource({ id: "window:7:0", name: "Notes" });
-		expect(recordedAreaPoint({ x: 300, y: 200 })).toBeNull();
-	});
-
-	it("places a point in a recorded area, not the whole display", () => {
+	it("is a recorded area, not the whole display", () => {
 		setSelectedSource({
 			id: "area:1",
 			name: "Area",
 			display_id: "2",
 			area: { x: 2020, y: 100, width: 200, height: 100 },
 		});
-		expect(recordedAreaPoint({ x: 2120, y: 125 })).toEqual({ cx: 0.5, cy: 0.25 });
-		expect(recordedAreaPoint({ x: 1930, y: 10 })).toBeNull();
+		expect(recordedAreaBounds()).toEqual({ x: 2020, y: 100, width: 200, height: 100 });
 	});
 
-	it("places a point on a recorded display", () => {
+	it("is the recorded display", () => {
 		setSelectedSource({ id: "screen:2:0", name: "Right", display_id: "2" });
-		expect(recordedAreaPoint({ x: 2420, y: 250 })).toEqual({ cx: 0.5, cy: 0.5 });
-		expect(recordedAreaPoint({ x: 100, y: 100 })).toBeNull();
+		expect(recordedAreaBounds()).toEqual({ x: 1920, y: 0, width: 1000, height: 500 });
+	});
+
+	it("turns the pixels of Windows' own window recorder into desktop points", () => {
+		Object.defineProperty(process, "platform", { value: "win32" });
+		vi.mocked(getScreen).mockReturnValue({
+			screenToDipPoint: ({ x, y }: { x: number; y: number }) => ({ x: x / 1.5, y: y / 1.5 }),
+		} as unknown as ReturnType<typeof getScreen>);
+		setSelectedSource({ id: "window:7:0", name: "Notes" });
+		setWindowsNativeCaptureActive(true);
+		setWindowsWindowCaptureSize({
+			sourceId: "window:7:0",
+			width: 600,
+			height: 450,
+			physicalOrigin: { x: 150, y: 75 },
+		});
+		try {
+			expect(recordedAreaBounds()).toEqual({ x: 100, y: 50, width: 400, height: 300 });
+		} finally {
+			setWindowsNativeCaptureActive(false);
+			setWindowsWindowCaptureSize(null);
+		}
 	});
 });

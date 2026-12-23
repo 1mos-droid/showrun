@@ -211,7 +211,7 @@ function createMcpServer(
 	// Pointer coordinates are in the pixels of the latest screenshot's size.
 	const monitorFor = async (name?: string) =>
 		withScreenshotEdge(await desktop.monitor(name ?? state.monitor), state.screenshotEdge);
-	const steps = recording.steps ?? createStepLog({ elapsedMs: () => 0, locate: () => null });
+	const steps = recording.steps ?? createStepLog({ elapsedMs: () => 0, area: () => null });
 	const act = (work: () => Promise<string>) =>
 		enqueue(work).then(text, failure) as Promise<ReturnType<typeof text>>;
 	/** An action that belongs in the take's step log. */

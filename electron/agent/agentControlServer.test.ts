@@ -224,7 +224,7 @@ describe("agent control server", () => {
 	it("logs a take's steps, one by one and in batches", async () => {
 		const steps = createStepLog({
 			elapsedMs: () => 1500,
-			locate: ({ x, y }) => ({ cx: x / 1366, cy: y / 768 }),
+			area: () => ({ x: 0, y: 0, width: 1366, height: 768 }),
 		});
 		const { token } = await start({
 			steps,

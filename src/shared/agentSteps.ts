@@ -1,25 +1,37 @@
 /**
- * What an agent did during a take, saved next to the video as
- * `<video>.steps.json`. Times are on the video's own clock, so pauses in the
- * recording are already left out.
+ * What happened during a take, saved next to the video as `<video>.steps.json`:
+ * by an agent as it worked, or read afterwards from the clicks of a take you
+ * recorded yourself. Times are on the video's own clock, so pauses in the
+ * recording are already left out. It is what lets a demo be shot again.
  */
-export const AGENT_STEPS_VERSION = 1;
+export const AGENT_STEPS_VERSION = 2;
 
-export type AgentStepAction =
-	| "chapter"
-	| "move"
-	| "click"
-	| "drag"
-	| "scroll"
-	| "type"
-	| "keys"
-	| "wait"
-	| "focus_window";
+export const AGENT_STEP_ACTIONS = [
+	"chapter",
+	"move",
+	"click",
+	"drag",
+	"scroll",
+	"type",
+	"keys",
+	"wait",
+	"focus_window",
+	// Web demos only.
+	"select",
+	"navigate",
+] as const;
+
+export type AgentStepAction = (typeof AGENT_STEP_ACTIONS)[number];
 
 /** A place in the recording as fractions of its width and height. */
 export type AgentStepPoint = { cx: number; cy: number };
 
+/** A rectangle in the recording, from its top left, as fractions of its width and height. */
+export type AgentStepBox = { x: number; y: number; width: number; height: number };
+
 export type AgentStep = {
+	/** Stays the same when a demo is shot again, so that edits can follow their step. */
+	id: string;
 	action: AgentStepAction;
 	startMs: number;
 	endMs: number;
@@ -30,6 +42,8 @@ export type AgentStep = {
 	to?: AgentStepPoint;
 	/** The visible label that was clicked. */
 	label?: string;
+	/** Around that label. */
+	box?: AgentStepBox;
 	button?: "left" | "right" | "middle";
 	count?: number;
 	dx?: number;
@@ -39,19 +53,196 @@ export type AgentStep = {
 	secret?: boolean;
 	keys?: string;
 	window?: { title: string; app?: string };
+	/** Web demos: the page's elements, and the chosen option or opened path. */
+	selector?: string;
+	toSelector?: string;
+	value?: string;
 };
 
-/** What the agent chose to record. */
-export type AgentStepsTarget =
+/** A step of the next take. It has no times yet, except how long a wait lasts. */
+export type PlannedStep = Omit<AgentStep, "startMs" | "endMs"> & { durationMs?: number };
+
+/** What was recorded. */
+export type AgentStepsTarget = (
 	| { kind: "screen"; name: string }
-	| { kind: "window"; title: string; app?: string };
+	| { kind: "window"; title: string; app?: string }
+	| { kind: "web"; url: string }
+) & {
+	/** Its size on the desktop, to notice a window that has another size now. */
+	size?: { width: number; height: number };
+};
 
 export type AgentStepsFile = {
 	version: typeof AGENT_STEPS_VERSION;
 	target?: AgentStepsTarget;
+	/** What happened. Edits lean on these times, so they never change. */
 	steps: AgentStep[];
+	/** What the next take does, once someone has changed it. */
+	next?: PlannedStep[];
+	/** Labels missing from the log were looked up in the video. */
+	labelsRead?: true;
 };
 
 export function agentStepsPath(videoPath: string) {
 	return `${videoPath}.steps.json`;
+}
+
+export function newStepId() {
+	return Math.random().toString(36).slice(2, 10).padEnd(8, "0");
+}
+
+/** What the next take does: the changed plan, or else the same again. */
+export function planNextTake(file: AgentStepsFile): PlannedStep[] {
+	return (
+		file.next ??
+		file.steps.map(({ startMs, endMs, ...step }) =>
+			step.action === "wait" ? { ...step, durationMs: endMs - startMs } : step,
+		)
+	);
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+const isNumber = (value: unknown): value is number =>
+	typeof value === "number" && Number.isFinite(value);
+const isText = (value: unknown): value is string => typeof value === "string";
+const fraction = (value: number) => Math.min(1, Math.max(0, value));
+
+function readPoint(value: unknown): AgentStepPoint | undefined {
+	return isRecord(value) && isNumber(value.cx) && isNumber(value.cy)
+		? { cx: fraction(value.cx), cy: fraction(value.cy) }
+		: undefined;
+}
+
+function readBox(value: unknown): AgentStepBox | undefined {
+	if (!isRecord(value)) return undefined;
+	const { x, y, width, height } = value;
+	if (![x, y, width, height].every(isNumber)) return undefined;
+	const left = fraction(x as number);
+	const top = fraction(y as number);
+	const box = {
+		x: left,
+		y: top,
+		width: fraction((x as number) + (width as number)) - left,
+		height: fraction((y as number) + (height as number)) - top,
+	};
+	return box.width > 0 && box.height > 0 ? box : undefined;
+}
+
+function readWindow(value: unknown): AgentStep["window"] {
+	if (!isRecord(value) || !isText(value.title)) return undefined;
+	return { title: value.title, ...(isText(value.app) ? { app: value.app } : {}) };
+}
+
+/** Everything a step says except when it happened, leaving out what makes no sense. */
+function readPlannedStep(value: unknown, fallbackId: () => string): PlannedStep | null {
+	if (!isRecord(value)) return null;
+	const action = AGENT_STEP_ACTIONS.find((known) => known === value.action);
+	if (!action) return null;
+	const step: PlannedStep = {
+		id: isText(value.id) && value.id ? value.id : fallbackId(),
+		action,
+	};
+	for (const key of [
+		"note",
+		"label",
+		"text",
+		"keys",
+		"selector",
+		"toSelector",
+		"value",
+	] as const) {
+		const text = value[key];
+		if (isText(text)) step[key] = text;
+	}
+	for (const key of ["count", "dx", "dy", "durationMs"] as const) {
+		const number = value[key];
+		if (isNumber(number)) step[key] = number;
+	}
+	const button = (["left", "right", "middle"] as const).find((known) => known === value.button);
+	if (button) step.button = button;
+	if (value.secret === true) {
+		step.secret = true;
+		delete step.text;
+	}
+	const at = readPoint(value.at);
+	const to = readPoint(value.to);
+	const box = readBox(value.box);
+	const window = readWindow(value.window);
+	if (at) step.at = at;
+	if (to) step.to = to;
+	if (box) step.box = box;
+	if (window) step.window = window;
+	return step;
+}
+
+function readTarget(value: unknown): AgentStepsTarget | undefined {
+	if (!isRecord(value)) return undefined;
+	const size =
+		isRecord(value.size) &&
+		isNumber(value.size.width) &&
+		isNumber(value.size.height) &&
+		value.size.width > 0 &&
+		value.size.height > 0
+			? { size: { width: value.size.width, height: value.size.height } }
+			: {};
+	if (value.kind === "screen" && isText(value.name))
+		return { kind: "screen", name: value.name, ...size };
+	if (value.kind === "window" && isText(value.title))
+		return {
+			kind: "window",
+			title: value.title,
+			...(isText(value.app) ? { app: value.app } : {}),
+			...size,
+		};
+	if (value.kind === "web" && isText(value.url)) return { kind: "web", url: value.url, ...size };
+	return undefined;
+}
+
+/**
+ * Checks a steps file and brings an older one up to date. Null when it isn't
+ * one, or comes from a newer Showrun; a step that makes no sense is left out.
+ */
+export function readAgentSteps(value: unknown): AgentStepsFile | null {
+	if (!isRecord(value) || !Array.isArray(value.steps)) return null;
+	if (value.version !== 1 && value.version !== AGENT_STEPS_VERSION) return null;
+	const used = new Set<string>();
+	/** Two steps never share an id, whatever the file says. */
+	const unique = <T extends { id: string }>(step: T): T => {
+		while (used.has(step.id)) step.id = `${step.id}+`;
+		used.add(step.id);
+		return step;
+	};
+	const steps: AgentStep[] = [];
+	for (const [index, entry] of value.steps.entries()) {
+		if (!isRecord(entry) || !isNumber(entry.startMs)) continue;
+		const startMs = Math.max(0, entry.startMs);
+		// Version 1 had no ids. These come out the same every time it is read.
+		const planned = readPlannedStep(entry, () => `${index + 1}-${startMs}`);
+		if (!planned) continue;
+		const { durationMs: _, ...step } = planned;
+		steps.push(
+			unique({
+				...step,
+				startMs,
+				endMs: Math.max(startMs, isNumber(entry.endMs) ? entry.endMs : startMs),
+			}),
+		);
+	}
+	steps.sort((a, b) => a.startMs - b.startMs);
+	const target = readTarget(value.target);
+	used.clear();
+	const next = Array.isArray(value.next)
+		? value.next.flatMap((entry) => {
+				const step = readPlannedStep(entry, newStepId);
+				return step ? [unique(step)] : [];
+			})
+		: undefined;
+	return {
+		version: AGENT_STEPS_VERSION,
+		...(target ? { target } : {}),
+		steps,
+		...(next ? { next } : {}),
+		...(value.labelsRead === true ? { labelsRead: true } : {}),
+	};
 }

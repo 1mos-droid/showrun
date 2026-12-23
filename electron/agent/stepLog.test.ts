@@ -12,18 +12,12 @@ afterEach(async () => {
 
 function setup() {
 	let time = 0;
-	const log = createStepLog({
-		elapsedMs: () => time,
-		// The recording covers 100×100 at the desktop's (200, 100).
-		locate: ({ x, y }) =>
-			x >= 200 && x < 300 && y >= 100 && y < 200
-				? { cx: (x - 200) / 100, cy: (y - 100) / 100 }
-				: null,
-	});
+	const area = { x: 200, y: 100, width: 100, height: 100 };
+	const log = createStepLog({ elapsedMs: () => time, area: () => ({ ...area }) });
 	const at = (ms: number) => {
 		time = ms;
 	};
-	return { log, at };
+	return { log, at, area };
 }
 
 async function video() {
@@ -41,29 +35,58 @@ describe("step log", () => {
 		expect(log.chapter(" Write a note ")).toBe(true);
 		await log.record("click", "Open the editor", async (draft) => {
 			Object.assign(draft, { at: { x: 250, y: 125 }, button: "left", count: 1 });
+			Object.assign(draft, { label: "Edit", box: { x: 240, y: 120, width: 20, height: 10 } });
 			at(1800);
 		});
 		await log.record("click", undefined, async (draft) => {
 			draft.at = { x: 5, y: 5 };
 		});
-		expect(log.current()).toEqual({
-			version: 1,
-			target: { kind: "window", title: "Notes" },
-			steps: [
-				{ action: "chapter", startMs: 1000, endMs: 1000, note: "Write a note" },
-				{
-					action: "click",
-					startMs: 1000,
-					endMs: 1800,
-					note: "Open the editor",
-					button: "left",
-					count: 1,
-					at: { cx: 0.5, cy: 0.25 },
-				},
-				// Outside the recording, so it has no place in it.
-				{ action: "click", startMs: 1800, endMs: 1800 },
-			],
+		const { steps, ...file } = log.current();
+		expect(file).toEqual({
+			version: 2,
+			target: { kind: "window", title: "Notes", size: { width: 100, height: 100 } },
 		});
+		expect(new Set(steps.map(({ id }) => id)).size).toBe(3);
+		expect(steps.map(({ id: _, ...step }) => step)).toEqual([
+			{ action: "chapter", startMs: 1000, endMs: 1000, note: "Write a note" },
+			{
+				action: "click",
+				startMs: 1000,
+				endMs: 1800,
+				note: "Open the editor",
+				button: "left",
+				count: 1,
+				label: "Edit",
+				at: { cx: 0.5, cy: 0.25 },
+				box: { x: 0.4, y: 0.2, width: 0.2, height: 0.1 },
+			},
+			// Outside the recording, so it has no place in it.
+			{ action: "click", startMs: 1800, endMs: 1800 },
+		]);
+	});
+
+	it("places a step where it began, even when it moves the window", async () => {
+		const { log, area } = setup();
+		log.begin();
+		await log.record("drag", undefined, async (draft) => {
+			Object.assign(draft, { at: { x: 250, y: 101 }, to: { x: 270, y: 131 } });
+			area.x += 20;
+			area.y += 30;
+		});
+		expect(log.current().steps[0]).toMatchObject({
+			at: { cx: 0.5, cy: 0.01 },
+			to: { cx: 0.7, cy: 0.31 },
+		});
+	});
+
+	it("keeps the id of a step that is played again", async () => {
+		const { log } = setup();
+		log.begin();
+		log.chapter("Start", "first");
+		await log.record("click", undefined, async (draft) => {
+			draft.id = "second";
+		});
+		expect(log.current().steps.map(({ id }) => id)).toEqual(["first", "second"]);
 	});
 
 	it("leaves the search for a target out of the step", async () => {

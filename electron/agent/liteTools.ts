@@ -14,6 +14,7 @@ import {
 	type ScreenLine,
 	scaleBox,
 	type TesseractRunner,
+	type TextBox,
 } from "./screenText";
 import type { StepDraft, StepRecorder } from "./stepLog";
 import {
@@ -137,7 +138,7 @@ export async function locateText(
 	monitor: Monitor,
 	text: string,
 	nth: number,
-): Promise<ScreenPoint & { label: string }> {
+): Promise<ScreenPoint & { label: string; box: TextBox }> {
 	const lines = await readMonitorText(context, monitor);
 	const matches = findText(lines, text);
 	const match = matches[nth - 1];
@@ -152,7 +153,8 @@ export async function locateText(
 				: `Could not find "${text}" on ${monitor.name}.${seen ? ` Visible text includes: ${seen}` : " No text was found."}`,
 		);
 	}
-	return { ...boxCenter(match), label: match.text };
+	const { x, y, width, height } = match;
+	return { ...boxCenter(match), label: match.text, box: { x, y, width, height } };
 }
 
 export function registerLiteTools(server: McpServer, context: LiteToolContext) {
@@ -261,7 +263,11 @@ export function registerLiteTools(server: McpServer, context: LiteToolContext) {
 				const monitor = await context.monitorFor(name);
 				context.rememberMonitor(monitor);
 				const found = await locateText(context, monitor, value, nth);
+				const { x, y, width, height } = found.box;
+				const start = imageToGlobal(monitor, { x, y });
+				const end = imageToGlobal(monitor, { x: x + width, y: y + height });
 				draft().label = found.label;
+				draft().box = { ...start, width: end.x - start.x, height: end.y - start.y };
 				acting();
 				return found;
 			},

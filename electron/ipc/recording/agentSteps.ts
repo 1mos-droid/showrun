@@ -1,28 +1,21 @@
 import { createStepLog } from "../../agent/stepLog";
-import { isPointInRect, normalizePointInRect } from "../cursor/hyprlandShare";
-import type { ScreenPoint } from "../cursor/linuxWaylandPointer";
-import { getCursorCaptureElapsedMs, recordedAreaPoint } from "../cursor/telemetry";
+import { getCursorCaptureElapsedMs, recordedAreaBounds } from "../cursor/telemetry";
 import { isCursorCaptureActive, portalShare, portalShareRect } from "../state";
 
+// The portal recorder on GNOME and KDE tracks the cursor itself, so there the
+// steps keep their own clock: the time since capture began, without its pauses.
 let startedAtMs = 0;
-
-function locate(point: ScreenPoint) {
-	// A share being followed is the recording, even while it is off screen.
-	if (portalShare)
-		return portalShareRect && isPointInRect(point, portalShareRect)
-			? normalizePointInRect(point, portalShareRect)
-			: null;
-	// Windows, areas and displays map like the cursor data does.
-	return recordedAreaPoint(point);
-}
+let pausedMs = 0;
+let pausedAtMs: number | null = null;
 
 /** The running take's agent steps, timed like its cursor data. */
 export const agentSteps = createStepLog({
-	// The portal recorder on GNOME and KDE tracks the cursor itself, so there
-	// the clock is the time since capture began.
 	elapsedMs: () =>
-		isCursorCaptureActive ? getCursorCaptureElapsedMs() : Date.now() - startedAtMs,
-	locate,
+		isCursorCaptureActive
+			? getCursorCaptureElapsedMs()
+			: (pausedAtMs ?? Date.now()) - startedAtMs - pausedMs,
+	// A share being followed is the recording, even while it is off screen.
+	area: () => (portalShare ? portalShareRect : recordedAreaBounds()),
 });
 
 /**
@@ -40,5 +33,18 @@ export async function saveAgentSteps(videoPath: string, options: { nativeStop?: 
 
 export function beginAgentSteps(recordingStartedAtMs?: number) {
 	startedAtMs = recordingStartedAtMs ?? Date.now();
+	pausedMs = 0;
+	pausedAtMs = null;
 	agentSteps.begin();
+}
+
+/** The portal recorder paused: its video stands still until it goes on. */
+export function pauseAgentSteps() {
+	pausedAtMs ??= Date.now();
+}
+
+export function resumeAgentSteps() {
+	if (pausedAtMs === null) return;
+	pausedMs += Date.now() - pausedAtMs;
+	pausedAtMs = null;
 }
