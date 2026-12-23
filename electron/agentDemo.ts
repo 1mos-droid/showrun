@@ -3,6 +3,8 @@ import { unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { BrowserWindow, type Session, session, type WebContents } from "electron";
+import { agentStepsPath, type PlannedStep } from "../src/shared/agentSteps";
+import { writeStepsFile } from "./agent/steps/stepsFile";
 import { startDemoEncoder } from "./agentDemoEncoder";
 import { restrictDemo } from "./agentDemoNetwork";
 import {
@@ -14,6 +16,7 @@ import {
 	validate,
 	width,
 } from "./agentDemoScript";
+import { stepsOfDemo } from "./agentDemoSteps";
 import { getFfmpegBinaryPath } from "./ipc/ffmpeg/binary";
 
 const isolated = new WeakSet<Session>();
@@ -87,7 +90,13 @@ function browserDriver(wc: WebContents, script: Script, signal: AbortSignal): Br
 	};
 }
 
-export async function recordDemo(script: Script, media: string, signal: AbortSignal) {
+/** Records a web demo. `plan` is given when the script plays an earlier take's steps again. */
+export async function recordDemo(
+	script: Script,
+	media: string,
+	signal: AbortSignal,
+	plan?: readonly PlannedStep[],
+) {
 	if (recording) return { error: "A browser demo is already running." };
 	recording = true;
 	const file = "demo-" + randomUUID() + ".mp4";
@@ -168,7 +177,7 @@ export async function recordDemo(script: Script, media: string, signal: AbortSig
 		controller.signal.throwIfAborted();
 		encoder = startDemoEncoder(binary, video, first, controller);
 		wc.on("paint", (_event, _rect, image) => encoder?.paint(image));
-		const { samples, actions } = await play(
+		const played = await play(
 			script,
 			browserDriver(wc, script, controller.signal),
 			encoder.clock,
@@ -176,14 +185,15 @@ export async function recordDemo(script: Script, media: string, signal: AbortSig
 		);
 		const durationMs = await encoder.finish();
 		controller.signal.throwIfAborted();
-		await writeFile(cursor, JSON.stringify(samples), {
+		await writeFile(cursor, JSON.stringify(played.samples), {
 			flag: "wx",
 			mode: 0o600,
 			signal: controller.signal,
 		});
+		await writeStepsFile(video, stepsOfDemo(script, played, plan));
 		controller.signal.throwIfAborted();
 		saved = true;
-		return { file, durationMs, actions };
+		return { file, durationMs, actions: played.actions };
 	} catch (e) {
 		const cause = controller.signal.aborted ? controller.signal.reason : e;
 		return {
@@ -202,7 +212,8 @@ export async function recordDemo(script: Script, media: string, signal: AbortSig
 			if (scoped.protocol.isProtocolHandled("https")) scoped.protocol.unhandle("https");
 			await Promise.allSettled([scoped.clearData(), scoped.closeAllConnections()]);
 		}
-		if (!saved && encoder) await Promise.allSettled([unlink(video), unlink(cursor)]);
+		if (!saved && encoder)
+			await Promise.allSettled([video, cursor, agentStepsPath(video)].map(unlink));
 		recording = false;
 	}
 }

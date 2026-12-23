@@ -219,6 +219,8 @@ test("MCP edits only a new copy of the inspected saved revision", async (t) => {
 		{ timeMs: 1500, cx: 0.8, cy: 0.5, click: true },
 	];
 	const track = { ...overlay, title: "Pointer", targets: points };
+	const steps = JSON.stringify({ version: 2, steps: [] });
+	await writeFile(join(dir, "source.mp4.steps.json"), steps);
 	assert.ok(
 		(await call("set_pointer_track", { ...track, targets: points.toReversed() })).isError,
 	);
@@ -234,6 +236,7 @@ test("MCP edits only a new copy of the inspected saved revision", async (t) => {
 	assert.equal(samples.at(-2).timeMs, 1500);
 	assert.equal(samples.at(-2).interactionType, "click");
 	assert.equal(samples.at(-1).interactionType, "mouseup");
+	assert.equal(await readFile(video + ".steps.json", "utf8"), steps);
 	const drag = { timeMs: 900, cx: 0.2, cy: 0.5, dragTo: { cx: 0.8, cy: 0.5, durationMs: 1000 } };
 	const dragRequest = {
 		...track,

@@ -73,7 +73,9 @@ test(
 		});
 		const env = { ...process.env };
 		delete env.ELECTRON_RUN_AS_NODE;
-		execFileSync(electron, ["--user-data-dir=" + join(dir, "profile"), outfile], {
+		// Electron's own sandbox refuses to start as root, as in a container.
+		const root = process.getuid?.() === 0 ? ["--no-sandbox"] : [];
+		execFileSync(electron, [...root, "--user-data-dir=" + join(dir, "profile"), outfile], {
 			env,
 			stdio: "pipe",
 			timeout: 40000,
@@ -86,6 +88,18 @@ test(
 		assert.equal(isolated, true);
 		const path = join(dir, output.file);
 		const samples = JSON.parse(await readFile(path + ".cursor.json", "utf8"));
+		// The steps are saved too, with the page's elements, to record it again.
+		const { target, steps } = JSON.parse(await readFile(path + ".steps.json", "utf8"));
+		assert.equal(target.url, "recordly:demo");
+		assert.deepEqual(
+			steps.map(({ action, selector }) => [action, selector]),
+			[
+				["type", "#search"],
+				["select", "#sort"],
+				["click", "#options"],
+				["drag", "#slider"],
+			],
+		);
 		const drag = output.actions.find((a) => a.action === "drag");
 		assert.ok(drag.releaseMs - drag.pressMs >= 820 && drag.releaseMs < output.durationMs);
 		const held = samples.filter((s) => s.timeMs >= drag.pressMs && s.timeMs <= drag.releaseMs);
