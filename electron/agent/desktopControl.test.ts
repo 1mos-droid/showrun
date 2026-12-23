@@ -154,9 +154,16 @@ describe("desktop control switch", () => {
 });
 
 it("finds programs on PATH", () => {
-	expect(findProgram("sh", { PATH: "/usr/bin:/bin" })).toBe(true);
-	expect(findProgram("no-such-program-here", { PATH: "/usr/bin" })).toBe(false);
-	expect(findProgram("sh", {})).toBe(false);
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "programs-"));
+	try {
+		fs.writeFileSync(path.join(dir, "helper"), "", { mode: 0o755 });
+		const PATH = [path.join(dir, "missing"), dir].join(path.delimiter);
+		expect(findProgram("helper", { PATH })).toBe(true);
+		expect(findProgram("no-such-program-here", { PATH })).toBe(false);
+		expect(findProgram("helper", {})).toBe(false);
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
 });
 
 it("writes LM Studio's mcp.json entry", () => {

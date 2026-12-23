@@ -85,9 +85,10 @@ it("refuses a sync replacement during the active project check", async () => {
 				confirm: true,
 				revision: createHash("sha256").update("{}").digest("hex"),
 			}),
-		).rejects.toThrow(/replaced/);
+			// Windows itself refuses to replace a file that is open.
+		).rejects.toThrow(process.platform === "win32" ? /EPERM/ : /replaced/);
 		expect(mock.trashItem).not.toHaveBeenCalled();
-		expect(await readFile(file, "utf8")).toBe("[]");
+		expect(await readFile(file, "utf8")).toBe(process.platform === "win32" ? "{}" : "[]");
 	} finally {
 		mock.beforeResolve.mockReset();
 		await rm(dir, { recursive: true, force: true });

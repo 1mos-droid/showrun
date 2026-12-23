@@ -50,8 +50,14 @@ describe("request checks", () => {
 	});
 });
 
+const windows = process.platform === "win32";
+/** Its picker is a shell script that xdg-desktop-portal-hyprland runs. */
+const itHyprlandPicker = it.skipIf(windows);
+
 describe("agent control server", () => {
 	let dir: string;
+	/** Where the stand-in for Hyprland listens. Windows only allows pipes under its own prefix. */
+	let runtimeDir: string;
 	let hyprland: net.Server;
 	let dispatched: string[];
 	let luaConfig: boolean;
@@ -64,8 +70,9 @@ describe("agent control server", () => {
 		dir = fs.mkdtempSync(path.join(os.tmpdir(), "agent-control-"));
 		dispatched = [];
 		luaConfig = true;
-		const socketDir = path.join(dir, "hypr", "test");
-		fs.mkdirSync(socketDir, { recursive: true });
+		runtimeDir = windows ? `\\\\.\\pipe\\${path.basename(dir)}` : dir;
+		const socketDir = path.join(runtimeDir, "hypr", "test");
+		if (!windows) fs.mkdirSync(socketDir, { recursive: true });
 		// A stand-in for Hyprland's request socket.
 		hyprland = net.createServer((socket) => {
 			socket.once("data", (data) => {
@@ -129,7 +136,7 @@ describe("agent control server", () => {
 			env: {
 				SHOWRUN_AGENT_CONTROL: String(port),
 				HYPRLAND_INSTANCE_SIGNATURE: "test",
-				XDG_RUNTIME_DIR: dir,
+				XDG_RUNTIME_DIR: runtimeDir,
 				XDG_CONFIG_HOME: path.join(dir, "config"),
 			},
 			recording,
@@ -168,7 +175,7 @@ describe("agent control server", () => {
 			env: {
 				RECORDLY_AGENT_CONTROL: String(port),
 				HYPRLAND_INSTANCE_SIGNATURE: "test",
-				XDG_RUNTIME_DIR: dir,
+				XDG_RUNTIME_DIR: runtimeDir,
 			},
 			recording: {
 				isRecording: () => false,
@@ -187,7 +194,8 @@ describe("agent control server", () => {
 
 	it("lists tools and glides the cursor in layout coordinates", async () => {
 		const { token } = await start();
-		expect(fs.statSync(path.join(dir, "agent-control.json")).mode & 0o777).toBe(0o600);
+		if (!windows)
+			expect(fs.statSync(path.join(dir, "agent-control.json")).mode & 0o777).toBe(0o600);
 		const list = await (
 			await call(token, { jsonrpc: "2.0", id: 1, method: "tools/list" })
 		).json();
@@ -443,7 +451,7 @@ describe("agent control server", () => {
 		expect(starts).toBe(0);
 	});
 
-	it("hands the chosen screen to Hyprland's picker and records", async () => {
+	itHyprlandPicker("hands the chosen screen to Hyprland's picker and records", async () => {
 		const pending = path.join(dir, "showrun", "agent-share-selection");
 		let handedOver = "";
 		const { token } = await start(
@@ -461,7 +469,7 @@ describe("agent control server", () => {
 		expect(handedOver).toContain("target=screen:eDP-1");
 	});
 
-	it("records a chosen window by its Hyprland address", async () => {
+	itHyprlandPicker("records a chosen window by its Hyprland address", async () => {
 		const pending = path.join(dir, "showrun", "agent-share-selection");
 		let handedOver = "";
 		const { token } = await start(
@@ -477,7 +485,7 @@ describe("agent control server", () => {
 		expect(handedOver).toContain(`target=window-address:${0x5a1b2c3d}`);
 	});
 
-	it("still records, and says so, when the picker is not set up", async () => {
+	itHyprlandPicker("still records, and says so, when the picker is not set up", async () => {
 		const { token } = await start(startingRecorder());
 		const result = await callTool(token, "start_recording", { screen: "eDP-1" });
 		expect(result.isError).toBeFalsy();

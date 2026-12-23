@@ -9,7 +9,8 @@ fi
 
 # macOS asks on behalf of the program that started everything, not of the one that needs it.
 starter=$(sudo launchctl procinfo $$ | sed -n 's/^[[:space:]]*responsible path = //p' || true)
-electron=$(node -p 'require("electron")')
+# The first call may download Electron and say so before it prints the path.
+electron=$(node -p 'require("electron")' | tail -1)
 echo "macOS $(sw_vers -productVersion), $(csrutil status) Started by: ${starter:-unknown}"
 
 for database in "/Library/Application Support/com.apple.TCC/TCC.db" "$HOME/Library/Application Support/com.apple.TCC/TCC.db"; do

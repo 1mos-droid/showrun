@@ -199,7 +199,9 @@ async function drive() {
 	});
 	await check("middle-clicks", async () => {
 		const since = Date.now();
-		await desktop.moveTo(middle(boxOf("row-3")));
+		// Not in the list: on Windows a middle click there starts Chromium's autoscroll,
+		// which takes the next wheel turn and click for itself.
+		await desktop.moveTo(middle(boxOf("status")));
 		await desktop.click("middle", 1);
 		await heard(
 			"a middle click",
