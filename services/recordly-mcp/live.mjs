@@ -42,10 +42,10 @@ export function registerLive({
 							["insert_video", "retake"].includes(command.edit?.op)
 						? 900000
 						: 30000,
-				() => fail("Editor timed out. Inspect Recordly before retrying."),
+				() => fail("Editor timed out. Inspect Showrun before retrying."),
 			);
 			client.on("error", () =>
-				fail("Open Recordly and connect your client in Settings → General."),
+				fail("Open Showrun and connect your client in Settings → General."),
 			);
 			client.on("connect", () =>
 				client.write(
@@ -91,7 +91,7 @@ export function registerLive({
 	const ms = z.int().nonnegative();
 	tool(
 		"open_project",
-		"Open a saved project from this library in the running app without controlling the mouse. Set background=true to create a hidden editor when closed. A different visible project is never replaced in background mode. Resolve any unsaved edits in Recordly first. Inspect the editor after it opens.",
+		"Open a saved project from this library in the running app without controlling the mouse. Set background=true to create a hidden editor when closed. A different visible project is never replaced in background mode. Resolve any unsaved edits in Showrun first. Inspect the editor after it opens.",
 		{
 			name: name.refine((n) => !n.startsWith(".")),
 			background: z.boolean().default(false),
@@ -117,7 +117,7 @@ export function registerLive({
 	);
 	tool(
 		"control_editor",
-		"Operate Recordly without focusing the window. Actions change the active project, preview, panels or open a saved project from the same library. Use drag for continuous slider, overlay or timeline motion. Use returned pressUnixMs minus captureStartUnixMs as timeMs, then copy the measured durationMs and path into dragTo. Enable click effects only on explicit request. The export panel never publishes. Inspect again after each operation.",
+		"Operate Showrun without focusing the window. Actions change the active project, preview, panels or open a saved project from the same library. Use drag for continuous slider, overlay or timeline motion. Use returned pressUnixMs minus captureStartUnixMs as timeMs, then copy the measured durationMs and path into dragTo. Enable click effects only on explicit request. The export panel never publishes. Inspect again after each operation.",
 		{
 			revision,
 			edit: z.discriminatedUnion("action", [
@@ -170,7 +170,17 @@ export function registerLive({
 							"pixel-hand",
 						])
 						.optional(),
-					effect: z.enum(["none", "ripple", "spotlight", "echo", "burst", "water-ripple", "ink"]).optional(),
+					effect: z
+						.enum([
+							"none",
+							"ripple",
+							"spotlight",
+							"echo",
+							"burst",
+							"water-ripple",
+							"ink",
+						])
+						.optional(),
 				}),
 			]),
 		},

@@ -234,7 +234,7 @@ export function registerTimeline({ tool, send, media, ProjectError, revision }) 
 	);
 	register(
 		"edit_zoom",
-		"Add, update or delete one zoom. Use timeline milliseconds and normalized viewport focus. For interaction-driven zooms prefer Recordly auto_zoom so click timing and the delayed zoom-out are preserved. Do not move the start earlier or enable click effects.",
+		"Add, update or delete one zoom. Use timeline milliseconds and normalized viewport focus. For interaction-driven zooms prefer Showrun auto_zoom so click timing and the delayed zoom-out are preserved. Do not move the start earlier or enable click effects.",
 		timelineOperations.edit_zoom,
 	);
 	register(

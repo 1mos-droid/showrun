@@ -158,6 +158,17 @@ test("MCP edits only a new copy of the inspected saved revision", async (t) => {
 		copyData.editor.autoCaptions[0].alternates,
 		p.editor.autoCaptions[0].alternates,
 	);
+	// Projects whose blurs follow something on screen are version 4.
+	p.version = "4";
+	await writeFile(join(dir, "Tracked.showrun"), JSON.stringify(p));
+	const tracked = await data("inspect_project", { name: "Tracked.showrun" });
+	const trackedCopy = await data("save_edited_copy", {
+		name: "Tracked.showrun",
+		revision: tracked.revision,
+		title: "Tracked copy",
+		changes: { padding: 4 },
+	});
+	assert.equal(JSON.parse(await readFile(join(dir, trackedCopy.name), "utf8")).version, "4");
 	await writeFile(join(dir, "source.mp4"), "test source");
 	await writeFile(
 		join(dir, "logo.png"),

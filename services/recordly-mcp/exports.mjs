@@ -21,7 +21,7 @@ export function registerExports({
 	async function query(kind, id) {
 		const response = await send({ kind, jobId: id });
 		if (response.jobId !== id)
-			throw new ProjectError("The editor returned a different export job. Check Recordly.");
+			throw new ProjectError("The editor returned a different export job. Check Showrun.");
 		return response;
 	}
 	async function result(job) {
@@ -32,9 +32,7 @@ export function registerExports({
 	async function start({ wait, ...options }) {
 		let job = await send({ kind: "export", ...options });
 		if (!jobId.safeParse(job.jobId).success)
-			throw new ProjectError(
-				"Editor did not return a job ID. Update Recordly and reconnect.",
-			);
+			throw new ProjectError("Editor did not return a job ID. Update Showrun and reconnect.");
 		if (!wait) return result(job);
 		const deadline = Date.now() + 14 * 60 * 1000;
 		while (job.state === "running") {
@@ -54,7 +52,7 @@ export function registerExports({
 		}
 		if (job.state !== "completed")
 			throw new ProjectError(
-				job.message ?? "Export cancelled or interrupted. Check Recordly.",
+				job.message ?? "Export cancelled or interrupted. Check Showrun.",
 			);
 		return result(job);
 	}
@@ -130,7 +128,7 @@ export function registerExports({
 			const parent = dirname(source);
 			const temp = await mkdtemp(join(parent, ".recordly-audio-"));
 			const rendered = join(temp, "audio." + format);
-			const path = join(parent, "Recordly-" + randomUUID() + "." + format);
+			const path = join(parent, "Showrun-" + randomUUID() + "." + format);
 			try {
 				await run(
 					process.env.RECORDLY_FFMPEG || "ffmpeg",

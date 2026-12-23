@@ -14,7 +14,7 @@ async function main([directory, command = "doctor", ...args]) {
 	}
 	const grants = JSON.parse(await readFile(join(directory, "clients.json"), "utf8"));
 	const connection = grants.cli?.connection;
-	if (!connection) throw Error("Connect CLI in Recordly Settings first.");
+	if (!connection) throw Error("Connect CLI in Showrun Settings first.");
 	const server = join(import.meta.dirname, "server.mjs");
 	const [configuredServer, ...serverArgs] = connection.args;
 	if (
@@ -22,7 +22,7 @@ async function main([directory, command = "doctor", ...args]) {
 		!isAbsolute(configuredServer) ||
 		(await realpath(configuredServer).catch(() => null)) !== server
 	)
-		throw Error("Reconnect CLI after moving or updating Recordly.");
+		throw Error("Reconnect CLI after moving or updating Showrun.");
 	// Launch the verified runtime directly even if a config symlink changes later.
 	const runtime = [server, ...serverArgs];
 	const hash = grants.cli.hash;
@@ -81,7 +81,7 @@ async function main([directory, command = "doctor", ...args]) {
 main(process.argv.slice(2)).catch((error) => {
 	console.error(
 		error.code === "ENOENT"
-			? "No CLI configuration. Connect CLI in Recordly Settings."
+			? "No CLI configuration. Connect CLI in Showrun Settings."
 			: error.message,
 	);
 	process.exitCode = 1;

@@ -73,7 +73,7 @@ export function registerWorkflow({ tool, send, revision, getConversation, setCon
 	});
 	workflow(
 		"request_share",
-		"Open the cloud publishing screen for explicit approval in Recordly. Never uploads automatically.",
+		"Open the cloud publishing screen for explicit approval in Showrun. Never uploads automatically.",
 	);
 	workflow(
 		"share_status",

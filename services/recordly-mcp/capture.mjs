@@ -272,7 +272,7 @@ export function registerCapture({
 	);
 	tool(
 		"start_recording",
-		"Only on explicit user request. Record one identified window. By default it is silent and camera-free. Enable microphone, systemAudio (may include other app audio), or webcam ONLY when explicitly requested. background=true skips global mouse tracking. Log control positions relative to the captured window. Subtract captureStartUnixMs from event Unix milliseconds for both down and up. Do not time from the tool response. After stopping, use set_pointer_track with normalized coordinates and actual press times. Recordly renders the cursor. For tutorials verify window button alignment, demonstrate the requested feature and check its result on screen. Keep recordingId and stop on this connection. Disconnecting ends capture.",
+		"Only on explicit user request. Record one identified window. By default it is silent and camera-free. Enable microphone, systemAudio (may include other app audio), or webcam ONLY when explicitly requested. background=true skips global mouse tracking. Log control positions relative to the captured window. Subtract captureStartUnixMs from event Unix milliseconds for both down and up. Do not time from the tool response. After stopping, use set_pointer_track with normalized coordinates and actual press times. Showrun renders the cursor. For tutorials verify window button alignment, demonstrate the requested feature and check its result on screen. Keep recordingId and stop on this connection. Disconnecting ends capture.",
 		{
 			id: z.int().positive(),
 			pid: z.int().positive(),
