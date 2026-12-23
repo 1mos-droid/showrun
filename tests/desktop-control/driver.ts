@@ -1,19 +1,27 @@
 // Drives Taskbook through the same desktop control agents use, and writes down
 // what worked. Every check runs, whatever happened before it: a run on another
 // system is expensive, so one run should tell as much as it can.
+import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { app, nativeImage, screen } from "electron";
+import { app, nativeImage, screen, systemPreferences } from "electron";
 import type { AgentDesktop } from "../../electron/agent/electronDesktop";
 import { createAgentDesktop } from "../../electron/agent/platformDesktop";
+import {
+	ensureMacInputBinary,
+	ensureNativeWindowListBinary,
+} from "../../electron/ipc/paths/binaries";
 
 type Box = { x: number; y: number; width: number; height: number };
 type Entry = { t: number; type: string; [key: string]: unknown };
 
-const { log: logFile, out } = JSON.parse(process.env.DRIVER ?? "{}") as {
-	log: string;
-	out: string;
-};
+const {
+	log: logFile,
+	out,
+	root,
+} = JSON.parse(process.env.DRIVER ?? "{}") as { log: string; out: string; root: string };
+// The app finds its native helpers next to its own code.
+app.getAppPath = () => root;
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const command = process.platform === "darwin" ? "cmd" : "ctrl";
 
@@ -99,6 +107,23 @@ async function drive() {
 	);
 	let monitor = await desktop.monitor();
 
+	if (process.platform === "darwin") {
+		// Compiled on this machine the first time, unless a build came with them.
+		await check("builds the macOS helpers", async () => {
+			await ensureMacInputBinary();
+			const windowList = await ensureNativeWindowListBinary();
+			const listed = spawnSync(windowList, { encoding: "utf8", timeout: 30_000 });
+			expect(listed.status === 0, `listing windows failed: ${listed.stderr}`);
+		});
+		await check("has the permissions macOS asks for", async () => {
+			const control = systemPreferences.isTrustedAccessibilityClient(false);
+			const recording = systemPreferences.getMediaAccessStatus("screen");
+			expect(
+				control && recording === "granted",
+				`Accessibility: ${control}, Screen Recording: ${recording}`,
+			);
+		});
+	}
 	await check("finds the screen", async () => {
 		const monitors = await desktop.monitors();
 		monitor = await desktop.monitor();

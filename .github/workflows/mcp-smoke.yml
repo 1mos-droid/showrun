@@ -1,7 +1,20 @@
-name: Recordly MCP smoke tests
+name: Desktop control and agent tests
 
+# Moves a real pointer and types on a real desktop, which CI for pull requests doesn't need
+# every time. Private repositories pay twice for Windows minutes and ten times for macOS
+# ones, so pick only the system you want to know about.
 on:
   workflow_dispatch:
+    inputs:
+      system:
+        description: Which computer to use
+        type: choice
+        options: [ubuntu, windows, macos, all]
+        default: ubuntu
+      agent_server:
+        description: Also test the agent server and the offline web demo
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -11,23 +24,54 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+        system: ${{ fromJSON(inputs.system == 'all' && '["ubuntu", "windows", "macos"]' || format('["{0}"]', inputs.system)) }}
+    runs-on: ${{ matrix.system }}-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
       - run: npm ci --ignore-scripts
       - run: npm rebuild electron ffmpeg-static
-      - run: npm run build:mcp
+      - name: Install a pointer tool and a window manager
+        if: matrix.system == 'ubuntu'
+        run: sudo apt-get update && sudo apt-get install -y xvfb xdotool openbox
+      - name: Answer macOS's permission questions
+        if: matrix.system == 'macos'
+        continue-on-error: true
+        run: tests/desktop-control/allow-on-github-mac.sh
+      - name: Drive a real app
+        shell: bash
+        env:
+          SHOWRUN_DESKTOP_CONTROL_TEST: "1"
+          SHOWRUN_DESKTOP_CONTROL_OUT: desktop-control-results
+        run: |
+          run=(node --test tests/desktop-control/desktopControl.native.test.mjs)
+          if [[ "$RUNNER_OS" == "Linux" ]]; then run=(tests/desktop-control/on-hidden-screen.sh "${run[@]}"); fi
+          "${run[@]}"
+      - name: Show what macOS refused
+        if: ${{ failure() && matrix.system == 'macos' }}
+        run: log show --last 6m --style compact --predicate 'subsystem == "com.apple.TCC" AND eventMessage CONTAINS "AUTHREQ"' | grep -E "kTCCService(Accessibility|PostEvent|ScreenCapture|AppleEvents)|RESULT" | tail -40
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: desktop-control-${{ matrix.system }}
+          path: desktop-control-results
+          retention-days: 14
+      - name: Check the desktop control code
+        if: ${{ !cancelled() }}
+        run: npx vitest --run electron/agent --maxWorkers=2
       - name: Check managed stdio, permissions, CLI and native controls
+        if: ${{ !cancelled() && inputs.agent_server }}
         run: >-
+          npm run build:mcp &&
           node --test services/recordly-mcp/managed.test.mjs
           services/recordly-mcp/authorization.test.mjs services/recordly-mcp/cli.test.mjs
           services/recordly-mcp/captureNative.test.mjs services/recordly-mcp/demo.test.mjs
       - name: Check recording, review and timeline logic
+        if: ${{ !cancelled() && inputs.agent_server }}
         run: >-
           npm test -- electron/agentCapture.test.ts electron/agentCheckpoints.test.ts
           electron/agentConnections.test.ts electron/agentTrash.test.ts
@@ -36,12 +80,11 @@ jobs:
           src/components/video-editor/hooks/agentPreview.test.ts
           --maxWorkers=2
       - name: Record offline demo through Electron
+        if: ${{ !cancelled() && inputs.agent_server }}
         shell: bash
         env:
-          RECORDLY_NATIVE_DEMO_TEST: '1'
+          RECORDLY_NATIVE_DEMO_TEST: "1"
         run: |
-          if [[ "$RUNNER_OS" == "Linux" ]]; then
-            xvfb-run -a node --test services/recordly-mcp/demo.native.test.mjs services/recordly-mcp/region.native.test.mjs
-          else
-            node --test services/recordly-mcp/demo.native.test.mjs services/recordly-mcp/region.native.test.mjs
-          fi
+          run=(node --test services/recordly-mcp/demo.native.test.mjs services/recordly-mcp/region.native.test.mjs)
+          if [[ "$RUNNER_OS" == "Linux" ]]; then run=(xvfb-run -a "${run[@]}"); fi
+          "${run[@]}"

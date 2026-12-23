@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { cp, mkdir, rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { build } from "esbuild";
@@ -36,23 +36,6 @@ export async function bundle(entry, outfile) {
 	return outfile;
 }
 
-/** On a Mac both programs would be called Electron, so Taskbook gets an app of its own. */
-async function taskbookProgram(dir) {
-	if (process.platform !== "darwin") return electron;
-	const bundled = path.resolve(electron, "../../..");
-	const copy = path.join(dir, "Taskbook.app");
-	await cp(bundled, copy, { recursive: true, verbatimSymlinks: true });
-	const plist = path.join(copy, "Contents/Info.plist");
-	for (const [key, value] of [
-		["CFBundleName", "Taskbook"],
-		["CFBundleDisplayName", "Taskbook"],
-		["CFBundleIdentifier", "test.showrun.taskbook"],
-	])
-		await run("plutil", ["-replace", key, "-string", value, plist]);
-	await run("codesign", ["--force", "--deep", "--sign", "-", copy]);
-	return path.join(copy, "Contents/MacOS/Electron");
-}
-
 export function run(command, args, options = {}) {
 	return new Promise((resolve, reject) => {
 		const { timeout = 60_000, ...rest } = options;
@@ -75,8 +58,7 @@ export async function startTaskbook(dir, settings = {}) {
 	await mkdir(dir, { recursive: true });
 	const log = path.join(dir, "taskbook.jsonl");
 	await rm(log, { force: true });
-	const program = await taskbookProgram(dir);
-	const child = spawn(program, [path.join(here, "app/main.cjs"), ...flags], {
+	const child = spawn(electron, [path.join(here, "app/main.cjs"), ...flags], {
 		stdio: ["ignore", "inherit", "inherit"],
 		env: electronEnv({
 			TASKBOOK: JSON.stringify({
