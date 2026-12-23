@@ -62,6 +62,24 @@ export function xdotoolScrollArgs(dx: number, dy: number): string[] {
 	return args;
 }
 
+/** Accented capitals of Western European languages. */
+const ACCENTED_CAPITAL = /([\u00c0-\u00d6\u00d8-\u00de])/;
+
+/**
+ * The xdotool runs that type a text. X hands apps an accented capital in lower case
+ * unless Shift is down, so those are pressed with Shift, between the runs of text.
+ */
+export function xdotoolTypeSteps(text: string): string[][] {
+	return text
+		.split(ACCENTED_CAPITAL)
+		.filter(Boolean)
+		.map((part) =>
+			ACCENTED_CAPITAL.test(part)
+				? ["key", "--", `shift+U${part.charCodeAt(0).toString(16).padStart(4, "0")}`]
+				: ["type", "--delay", String(TYPE_DELAY_MS), "--", part],
+		);
+}
+
 /** "window:<xid>:0" from the source list. */
 export function x11WindowId(address: string): string {
 	const match = address.match(/^window:(\d+):/);
@@ -75,6 +93,15 @@ export function parseMouseLocation(output: string): ScreenPoint {
 	const y = output.match(/^Y=(-?\d+)/m);
 	if (!x || !y) throw new Error("xdotool did not report the pointer");
 	return { x: Number(x[1]), y: Number(y[1]) };
+}
+
+/**
+ * xdotool reads the text to type in the session's locale. Without a UTF-8 one, as in
+ * a container or on a build server, it refuses accents, other scripts and emoji.
+ */
+export function xdotoolEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+	const locale = env.LC_ALL || env.LC_CTYPE || env.LANG || "";
+	return /utf-?8/i.test(locale) ? env : { ...env, LC_ALL: "C.UTF-8" };
 }
 
 export function createX11Input(options: {
@@ -92,6 +119,7 @@ export function createX11Input(options: {
 				const typed = args[0] === "type" ? (args[args.length - 1] ?? "").length : 0;
 				const { stdout } = await run("xdotool", args, {
 					timeout: TIMEOUT_MS + typed * TYPE_DELAY_MS * 3,
+					env: xdotoolEnv(),
 				});
 				return stdout;
 			} catch (error) {
@@ -125,7 +153,9 @@ export function createX11Input(options: {
 			const args = xdotoolScrollArgs(dx, dy);
 			if (args.length) await xdotool(args);
 		},
-		type: (text) => xdotool(["type", "--delay", String(TYPE_DELAY_MS), "--", text]),
+		type: async (text) => {
+			for (const args of xdotoolTypeSteps(text)) await xdotool(args);
+		},
 		keys: (chord) => xdotool(["key", "--", xdotoolKey(chord)]),
 		cursor: async () => {
 			const point = parseMouseLocation(

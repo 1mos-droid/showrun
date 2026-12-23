@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<title>Taskbook</title>
+		<style>
+			:root {
+				--ground: #ffffff;
+				--side: #f4f5f7;
+				--line: #dfe2e8;
+				--text: #1b1e25;
+				--quiet: #626977;
+				--accent: #1f6f54;
+				--on-accent: #ffffff;
+			}
+			:root[data-theme="dark"] {
+				--ground: #16181d;
+				--side: #1d2026;
+				--line: #31353e;
+				--text: #eceef2;
+				--quiet: #a0a7b5;
+				--accent: #6fd3ad;
+				--on-accent: #10231b;
+			}
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+				height: 100vh;
+				display: grid;
+				grid-template-columns: 200px 1fr;
+				overflow: hidden;
+				background: var(--ground);
+				color: var(--text);
+				font: 16px / 1.4 "DejaVu Sans", "Segoe UI", system-ui, sans-serif;
+				user-select: none;
+			}
+			aside {
+				background: var(--side);
+				border-right: 1px solid var(--line);
+				padding: 20px 14px;
+				display: flex;
+				flex-direction: column;
+				gap: 6px;
+			}
+			aside strong {
+				font-size: 19px;
+				padding: 0 10px 14px;
+			}
+			aside span {
+				padding: 8px 10px;
+				color: var(--quiet);
+			}
+			aside span:first-of-type {
+				color: var(--text);
+				background: var(--line);
+				border-radius: 7px;
+			}
+			main {
+				display: grid;
+				grid-template-rows: auto 1fr auto;
+				min-width: 0;
+				min-height: 0;
+			}
+			header,
+			footer {
+				display: flex;
+				align-items: center;
+				gap: 12px;
+				padding: 16px 22px;
+			}
+			h1 {
+				font-size: 22px;
+				margin: 0 auto 0 0;
+			}
+			button {
+				font: inherit;
+				padding: 9px 16px;
+				border-radius: 8px;
+				border: 1px solid var(--line);
+				background: var(--ground);
+				color: var(--text);
+			}
+			button.main {
+				background: var(--accent);
+				border-color: var(--accent);
+				color: var(--on-accent);
+				font-weight: 600;
+			}
+			button:active {
+				transform: translateY(1px);
+			}
+			input[type="text"] {
+				font: inherit;
+				width: 190px;
+				padding: 9px 12px;
+				border-radius: 8px;
+				border: 1px solid var(--line);
+				background: var(--ground);
+				color: var(--text);
+				outline-color: var(--accent);
+			}
+			ul {
+				margin: 0;
+				padding: 0 22px;
+				list-style: none;
+				overflow: auto;
+				border-top: 1px solid var(--line);
+				border-bottom: 1px solid var(--line);
+			}
+			li {
+				display: flex;
+				justify-content: space-between;
+				padding: 14px 4px;
+				border-bottom: 1px solid var(--line);
+				white-space: nowrap;
+			}
+			li small {
+				color: var(--quiet);
+				font-size: 14px;
+			}
+			footer {
+				color: var(--quiet);
+			}
+			input[type="range"] {
+				width: 240px;
+				margin: 0;
+				accent-color: var(--accent);
+			}
+			dialog {
+				width: 420px;
+				border: 1px solid var(--line);
+				border-radius: 14px;
+				padding: 24px;
+				background: var(--ground);
+				color: var(--text);
+			}
+			dialog::backdrop {
+				background: rgb(0 0 0 / 35%);
+			}
+			dialog h2 {
+				margin: 0 0 14px;
+				font-size: 20px;
+			}
+			dialog input[type="text"] {
+				width: 100%;
+			}
+			dialog div {
+				display: flex;
+				justify-content: flex-end;
+				gap: 10px;
+				margin-top: 20px;
+			}
+			#menu {
+				position: fixed;
+				display: none;
+				background: var(--ground);
+				border: 1px solid var(--line);
+				border-radius: 9px;
+				padding: 8px 16px;
+			}
+		</style>
+	</head>
+	<body>
+		<aside>
+			<strong>Taskbook</strong>
+			<span>Projects</span>
+			<span>Calendar</span>
+			<span>Archive</span>
+			<div id="side-slot"></div>
+		</aside>
+		<main>
+			<header>
+				<h1>Projects</h1>
+				<input type="text" id="search" placeholder="Search" aria-label="Search" />
+				<button type="button" id="import">Import</button>
+				<button type="button" id="add" class="main">New project</button>
+			</header>
+			<ul id="list"></ul>
+			<footer>
+				<label for="size">Row size</label>
+				<input type="range" id="size" min="0" max="100" value="0" />
+				<span id="status"></span>
+			</footer>
+		</main>
+		<dialog id="dialog">
+			<h2>Name your project</h2>
+			<input type="text" id="name" aria-label="Project name" />
+			<div>
+				<button type="button" id="cancel">Cancel</button>
+				<button type="button" id="create" class="main">Create</button>
+			</div>
+		</dialog>
+		<div id="menu">Rename</div>
+		<script src="page.js"></script>
+	</body>
+</html>

@@ -5,9 +5,11 @@ import {
 	createX11Input,
 	parseMouseLocation,
 	x11WindowId,
+	xdotoolEnv,
 	xdotoolGlideArgs,
 	xdotoolKey,
 	xdotoolScrollArgs,
+	xdotoolTypeSteps,
 } from "./x11Input";
 
 describe("xdotool commands", () => {
@@ -45,6 +47,25 @@ describe("xdotool commands", () => {
 			"6",
 		]);
 		expect(xdotoolScrollArgs(0, 0)).toEqual([]);
+	});
+
+	it("holds Shift for accented capitals, which X would otherwise type in lower case", () => {
+		expect(xdotoolTypeSteps("Hello")).toEqual([["type", "--delay", "12", "--", "Hello"]]);
+		expect(xdotoolTypeSteps("Café Über É")).toEqual([
+			["type", "--delay", "12", "--", "Café "],
+			["key", "--", "shift+U00dc"],
+			["type", "--delay", "12", "--", "ber "],
+			["key", "--", "shift+U00c9"],
+		]);
+		expect(xdotoolTypeSteps("3 × 4 ПРИВЕТ")).toHaveLength(1);
+		expect(xdotoolTypeSteps("")).toEqual([]);
+	});
+
+	it("types in UTF-8 even where the session has no such language set", () => {
+		expect(xdotoolEnv({ DISPLAY: ":5" })).toEqual({ DISPLAY: ":5", LC_ALL: "C.UTF-8" });
+		expect(xdotoolEnv({ LC_ALL: "C", LANG: "de_DE.UTF-8" }).LC_ALL).toBe("C.UTF-8");
+		const german = { LANG: "de_DE.utf8" };
+		expect(xdotoolEnv(german)).toBe(german);
 	});
 
 	it("reads the window id from a source id", () => {
