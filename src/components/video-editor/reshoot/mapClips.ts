@@ -46,7 +46,12 @@ function piecesOf(
 	owners: ReadonlyMap<MapPart, ClipRegion | undefined>,
 ): Piece[] {
 	const source = sourceSpan(clip);
-	const shown = (ms: number) => shownAt(clip, clamp(ms, source.startMs, source.endMs));
+	// From its start to its end, although both are rounded.
+	const shown = (ms: number) =>
+		rescale(clamp(ms, source.startMs, source.endMs), source, {
+			startMs: clip.startMs,
+			endMs: clip.endMs,
+		});
 	return parts.flatMap((part): Piece[] => {
 		if (part.extra) {
 			if (owners.get(part) !== clip) return [];
