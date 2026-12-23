@@ -23,15 +23,12 @@ import { StreamingGifEncoder } from "./streamingGifEncoder";
 
 import type { ExportResult } from "./types";
 
-const GIF_WORKER_URL = new URL("gif.js/dist/gif.worker.js", import.meta.url).toString();
-
 const PROGRESS_SAMPLE_WINDOW_MS = 1_000;
 
 function createGifEncoder(config: GifExporterConfig): StreamingGifEncoder {
 	return new StreamingGifEncoder({
 		width: config.width,
 		height: config.height,
-		workerScript: GIF_WORKER_URL,
 		repeat: getGifRepeat(config.loop),
 	});
 }
@@ -217,7 +214,6 @@ export class GifExporter {
 				width: this.config.width,
 				height: this.config.height,
 				repeat: getGifRepeat(this.config.loop),
-				workerScript: GIF_WORKER_URL,
 				onFrameEncoded: (completed) => {
 					if (!draining && !this.cancelled) this.reportProgress(completed, totalFrames);
 				},

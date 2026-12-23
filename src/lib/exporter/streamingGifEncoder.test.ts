@@ -6,23 +6,19 @@ class FakeWorker {
 	onmessage?: (event: { data: unknown }) => void;
 	onerror?: () => void;
 	onmessageerror?: () => void;
-	job?: { index: number; data: Uint8Array; last: boolean };
+	job?: { index: number; data: Uint8Array };
 	terminate = vi.fn();
 	constructor() {
 		workers.push(this);
 	}
 	postMessage(job: FakeWorker["job"], transfers: Transferable[]) {
 		expect(transfers).toEqual([job!.data.buffer]);
-		expect(job!.last).toBe(false);
 		this.job = job;
 	}
 	complete() {
 		const index = this.job!.index;
 		this.job = undefined;
-		// Include padding to ensure assembly discards unused page bytes.
-		this.onmessage!({
-			data: { index, data: [new Uint8Array([65 + index, 0, 0, 0])], cursor: 1, pageSize: 4 },
-		});
+		this.onmessage!({ data: { index, bytes: new Uint8Array([65 + index]) } });
 	}
 }
 
@@ -49,8 +45,7 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.useRealTimers();
 });
-const create = () =>
-	new StreamingGifEncoder({ width: 2, height: 2, repeat: 0, workerScript: "gif.worker.js" });
+const create = () => new StreamingGifEncoder({ width: 2, height: 2, repeat: 0 });
 const source = {} as HTMLCanvasElement;
 
 describe("bounded streaming GIF encoder", () => {
@@ -75,7 +70,7 @@ describe("bounded streaming GIF encoder", () => {
 		expect(canvas.width).toBe(0);
 	});
 
-	it("assembles out-of-order results in frame order with exactly one trailer and no padding", async () => {
+	it("assembles out-of-order results in frame order with exactly one trailer", async () => {
 		const encoder = create();
 		await encoder.addFrame(source, 40);
 		await encoder.addFrame(source, 40);
@@ -102,6 +97,19 @@ describe("bounded streaming GIF encoder", () => {
 		await encoder.addFrame(source, 40);
 		const rejected = expect(encoder.finish()).rejects.toThrow("worker failed");
 		workers[0].onerror!();
+		await rejected;
+		expect(workers.every((worker) => worker.terminate.mock.calls.length === 1)).toBe(true);
+	});
+
+	it.each([
+		{ index: 3, bytes: new Uint8Array([65]) },
+		{ index: 0, bytes: new Uint8Array() },
+		{ index: 0 },
+	])("rejects an unexpected worker result", async (data) => {
+		const encoder = create();
+		await encoder.addFrame(source, 40);
+		const rejected = expect(encoder.finish()).rejects.toThrow("Invalid encoded GIF frame");
+		workers.find((worker) => worker.job)!.onmessage!({ data });
 		await rejected;
 		expect(workers.every((worker) => worker.terminate.mock.calls.length === 1)).toBe(true);
 	});

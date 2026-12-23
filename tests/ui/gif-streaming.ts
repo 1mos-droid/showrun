@@ -58,7 +58,7 @@ async function compare() {
 	const canvas = document.createElement("canvas");
 	canvas.width = canvas.height = 48;
 	const context = canvas.getContext("2d")!;
-	const streaming = new StreamingGifEncoder({ width: 48, height: 48, repeat: 0, workerScript });
+	const streaming = new StreamingGifEncoder({ width: 48, height: 48, repeat: 0 });
 	const legacy = new GIF({
 		workers: 4,
 		width: 48,

@@ -1,5 +1,8 @@
-/** gif.js's frame workers are independent; feed them incrementally instead of
- * retaining every raw RGBA frame in gif.js until render() is called. */
+import type { EncodedGifFrame } from "./gifFrame.worker";
+import type { GifFrame } from "./gifFrameEncoder";
+
+/** Frames are encoded independently; feed them to workers incrementally instead of
+ * retaining every raw RGBA frame, as gif.js does until render() is called. */
 const RAW_FRAME_BUDGET = 128 * 1024 * 1024;
 const FRAME_TIMEOUT_MS = 60_000;
 
@@ -16,12 +19,6 @@ export function gifWorkerCount(width: number, height: number, cores: number): nu
 
 type Slot = { worker: Worker; index: number | null; timer?: ReturnType<typeof setTimeout> };
 type Waiter = { resolve: (slot: Slot) => void; reject: (error: Error) => void };
-type EncodedFrame = {
-	index: number;
-	data: Uint8Array<ArrayBuffer>[];
-	cursor: number;
-	pageSize: number;
-};
 
 export class StreamingGifEncoder {
 	private slots: Slot[] = [];
@@ -42,7 +39,6 @@ export class StreamingGifEncoder {
 			width: number;
 			height: number;
 			repeat: number;
-			workerScript: string;
 			onFrameEncoded?: (completed: number) => void;
 		},
 	) {
@@ -65,11 +61,13 @@ export class StreamingGifEncoder {
 		try {
 			const count = gifWorkerCount(width, height, navigator.hardwareConcurrency);
 			for (let i = 0; i < count; i++) {
-				const worker = new Worker(options.workerScript);
+				const worker = new Worker(new URL("./gifFrame.worker.ts", import.meta.url), {
+					type: "module",
+				});
 				const slot: Slot = { worker, index: null };
 				this.slots.push(slot);
 				this.available.push(slot);
-				worker.onmessage = (event: MessageEvent<EncodedFrame>) =>
+				worker.onmessage = (event: MessageEvent<EncodedGifFrame>) =>
 					this.receive(slot, event.data);
 				worker.onerror = () => this.abort(new Error("GIF encoding worker failed"));
 				worker.onmessageerror = () =>
@@ -109,23 +107,9 @@ export class StreamingGifEncoder {
 				() => this.abort(new Error("GIF frame encoding timed out")),
 				FRAME_TIMEOUT_MS,
 			);
-			slot.worker.postMessage(
-				{
-					index,
-					last: false,
-					width: this.options.width,
-					height: this.options.height,
-					delay,
-					transparent: null,
-					repeat: this.options.repeat,
-					quality: 10,
-					dither: "FloydSteinberg",
-					globalPalette: false,
-					canTransfer: true,
-					data,
-				},
-				[data.buffer],
-			);
+			const { width, height, repeat } = this.options;
+			const frame: GifFrame = { index, width, height, delay, repeat, data };
+			slot.worker.postMessage(frame, [data.buffer]);
 		} catch (error) {
 			this.abort(error instanceof Error ? error : new Error(String(error)));
 			throw this.failure;
@@ -161,27 +145,12 @@ export class StreamingGifEncoder {
 		this.dispose();
 	}
 
-	private receive(slot: Slot, frame: EncodedFrame): void {
+	private receive(slot: Slot, { index, bytes }: EncodedGifFrame): void {
 		if (this.disposed) return;
 		try {
-			if (
-				slot.index === null ||
-				frame.index !== slot.index ||
-				!Array.isArray(frame.data) ||
-				frame.data.length === 0 ||
-				!Number.isInteger(frame.cursor) ||
-				frame.cursor < 0 ||
-				!Number.isInteger(frame.pageSize) ||
-				frame.pageSize < 1 ||
-				frame.cursor > frame.pageSize
-			)
+			if (slot.index === null || index !== slot.index || !bytes?.byteLength)
 				throw new Error("Invalid encoded GIF frame");
-			const chunks = frame.data.map((page, index) => {
-				if (!(page instanceof Uint8Array) || page.byteLength !== frame.pageSize)
-					throw new Error("Invalid encoded GIF frame data");
-				return index === frame.data.length - 1 ? page.subarray(0, frame.cursor) : page;
-			});
-			this.parts[frame.index] = new Blob(chunks);
+			this.parts[index] = new Blob([bytes]);
 			clearTimeout(slot.timer);
 			slot.index = null;
 			this.completed++;
