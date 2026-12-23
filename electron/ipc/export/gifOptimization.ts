@@ -147,8 +147,9 @@ export function buildGifOptimizationArgs(
 		"-y",
 		"-threads",
 		"1",
+		// Only resizing uses more than one, and it takes most of its pass.
 		"-filter_complex_threads",
-		"1",
+		String(Math.min(4, os.availableParallelism())),
 		"-f",
 		"gif",
 		"-min_delay",
