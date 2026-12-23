@@ -34,6 +34,7 @@ type Session = Pick<
 	ModernExportSession,
 	| "backpressureProfile"
 	| "browser"
+	| "capture"
 	| "config"
 	| "effectiveDurationSec"
 	| "flow"
@@ -316,6 +317,7 @@ export async function prepareExportAttempt(
 		preferredRenderBackend: control.retryWithWebgl
 			? "webgl"
 			: (session.config.preferredRenderBackend ?? getDefaultLightningRenderBackend()),
+		cpuFrameStaging: session.capture.cpuReadback,
 		wallpaper: session.config.wallpaper,
 		zoomRegions: session.config.zoomRegions,
 		showShadow: session.config.showShadow,

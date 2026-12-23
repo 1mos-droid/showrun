@@ -209,6 +209,23 @@ describe("ModernFrameRenderer webcam frame cache", () => {
 		);
 	});
 
+	it.each([
+		{ cpuFrameStaging: undefined, willReadFrequently: false },
+		{ cpuFrameStaging: true, willReadFrequently: true },
+	])("keeps staged frames on the GPU unless capture needs the CPU: $cpuFrameStaging", ({
+		cpuFrameStaging,
+		willReadFrequently,
+	}) => {
+		const renderer = createRenderer();
+		renderer.scene.rendererBackend = "webgl";
+		renderer.config.cpuFrameStaging = cpuFrameStaging;
+		const frame = { displayWidth: 320, displayHeight: 180, timestamp: 0 } as VideoFrame;
+
+		const canvas = renderer.textures.stageVideoFrameForTexture(frame, "scene", 320, 180);
+
+		expect(canvas.getContext).toHaveBeenCalledWith("2d", { willReadFrequently });
+	});
+
 	it("uses staging canvas instead of recursing when WebGPU frame retention fails", () => {
 		const renderer = createRenderer();
 		const originalVideoFrame = globalThis.VideoFrame;
