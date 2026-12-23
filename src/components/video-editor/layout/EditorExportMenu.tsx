@@ -13,6 +13,7 @@ import { useShortcuts } from "@/contexts/ShortcutsContext";
 import { captureProjectThumbnailCanvas } from "@/lib/projectThumbnailCanvas";
 import { matchesShortcut, OPEN_EXPORT_MENU_SHORTCUT } from "@/lib/shortcuts";
 import { uiSpring } from "@/lib/uiSpring";
+import { SHARE_LINKS_AVAILABLE } from "@/shared/onlineServices";
 import { PAID_PLANS } from "@/shared/paidPlans";
 import { CloudShareButton } from "../cloud/CloudShareButton";
 import { getProjectShare, isProjectShareStale } from "../cloud/projectShareLinks";
@@ -64,6 +65,7 @@ export function EditorExportMenu(props: Props) {
 	const openPricing = PAID_PLANS ? billing?.openPricing : undefined;
 	const shareLinkLabel = uiText("ui.createShareLink");
 	const saveToDeviceLabel = uiText("ui.saveToDevice", "Save to device");
+	const menuLabel = uiText(SHARE_LINKS_AVAILABLE ? "ui.publish" : "common.actions.export");
 	const { publishDestination: destination, setPublishDestination: setDestination } =
 		props.exportSettings;
 	const [shareBusy, setShareBusy] = useState(false);
@@ -316,13 +318,11 @@ export function EditorExportMenu(props: Props) {
 						className="inline-flex h-9 min-w-[104px] items-center justify-center gap-2 px-4.5"
 					>
 						<RecordlyMark />
-						<span className="text-sm font-semibold tracking-tight">
-							{uiText("ui.publish")}
-						</span>
+						<span className="text-sm font-semibold tracking-tight">{menuLabel}</span>
 					</Button>
 				</PopoverTrigger>
 				<PopoverContent
-					aria-label={uiText("ui.publish")}
+					aria-label={menuLabel}
 					align="end"
 					sideOffset={10}
 					className="publish-menu w-[360px] max-h-[inherit] overflow-hidden p-0"
@@ -341,65 +341,67 @@ export function EditorExportMenu(props: Props) {
 						>
 							{(!isExporting || destination === "link") && (
 								<div className="p-5 space-y-3">
-									<h2 className="text-sm font-semibold">
-										{uiText("ui.publish")}
-									</h2>
-									<TagGroup
-										aria-label={uiText("ui.publishDestination")}
-										selectionMode="single"
-										disallowEmptySelection
-										selectedKeys={[destination]}
-										onSelectionChange={(keys) => {
-											if (
-												keys !== "all" &&
-												keys.size > 0 &&
-												!isExporting &&
-												!shareBusy
-											)
-												setDestination(keys.has("link") ? "link" : "local");
-										}}
-									>
-										<SlidingTagList className="flex gap-2">
-											<Tag
-												id="link"
-												textValue={shareLinkLabel}
-												isDisabled={isExporting || shareBusy}
-												className="h-24 flex-1 flex-col justify-center gap-2 rounded-xl border border-foreground/10"
-											>
-												{({ isHovered, isDisabled }) => (
-													<>
-														<PublishLinkIcon
-															hovered={
-																isHovered &&
-																!isDisabled &&
-																!reducedMotion
-															}
-														/>
-														{shareLinkLabel}
-													</>
-												)}
-											</Tag>
-											<Tag
-												id="local"
-												textValue={saveToDeviceLabel}
-												isDisabled={isExporting || shareBusy}
-												className="h-24 flex-1 flex-col justify-center gap-2 rounded-xl border border-foreground/10"
-											>
-												{({ isHovered, isDisabled }) => (
-													<>
-														<PublishSaveIcon
-															hovered={
-																isHovered &&
-																!isDisabled &&
-																!reducedMotion
-															}
-														/>
-														{saveToDeviceLabel}
-													</>
-												)}
-											</Tag>
-										</SlidingTagList>
-									</TagGroup>
+									<h2 className="text-sm font-semibold">{menuLabel}</h2>
+									{SHARE_LINKS_AVAILABLE && (
+										<TagGroup
+											aria-label={uiText("ui.publishDestination")}
+											selectionMode="single"
+											disallowEmptySelection
+											selectedKeys={[destination]}
+											onSelectionChange={(keys) => {
+												if (
+													keys !== "all" &&
+													keys.size > 0 &&
+													!isExporting &&
+													!shareBusy
+												)
+													setDestination(
+														keys.has("link") ? "link" : "local",
+													);
+											}}
+										>
+											<SlidingTagList className="flex gap-2">
+												<Tag
+													id="link"
+													textValue={shareLinkLabel}
+													isDisabled={isExporting || shareBusy}
+													className="h-24 flex-1 flex-col justify-center gap-2 rounded-xl border border-foreground/10"
+												>
+													{({ isHovered, isDisabled }) => (
+														<>
+															<PublishLinkIcon
+																hovered={
+																	isHovered &&
+																	!isDisabled &&
+																	!reducedMotion
+																}
+															/>
+															{shareLinkLabel}
+														</>
+													)}
+												</Tag>
+												<Tag
+													id="local"
+													textValue={saveToDeviceLabel}
+													isDisabled={isExporting || shareBusy}
+													className="h-24 flex-1 flex-col justify-center gap-2 rounded-xl border border-foreground/10"
+												>
+													{({ isHovered, isDisabled }) => (
+														<>
+															<PublishSaveIcon
+																hovered={
+																	isHovered &&
+																	!isDisabled &&
+																	!reducedMotion
+																}
+															/>
+															{saveToDeviceLabel}
+														</>
+													)}
+												</Tag>
+											</SlidingTagList>
+										</TagGroup>
+									)}
 								</div>
 							)}
 							<div>

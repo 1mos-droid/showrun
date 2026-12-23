@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useI18n } from "@/contexts/I18nContext";
 import { supportsHudCaptureProtection } from "@/lib/hudCaptureProtection";
+import { ACCOUNTS_AVAILABLE } from "@/shared/onlineServices";
 import { SettingsRow } from "../SettingsRow";
 import { SettingsCategory, type SettingsSection, SettingsSections } from "../SettingsSections";
 import { AgentSettings } from "./AgentSettings";
@@ -144,7 +145,7 @@ export function DashboardSettings({
 					"motion",
 					"shortcuts",
 					...(window.electronAPI?.agentSettings ? ["agents" as const] : []),
-					"account",
+					...(ACCOUNTS_AVAILABLE ? ["account" as const] : []),
 					...(import.meta.env.DEV ? ["developer" as const] : []),
 				]}
 			>

@@ -3,19 +3,16 @@ import { useScopedT } from "@/contexts/I18nContext";
 
 export function LegalLinks({ consent = false }: { consent?: boolean }) {
 	const t = useScopedT("billing");
-	let origin = "https://recordly.dev";
-	try {
-		const endpoint = new URL(CLOUD_SHARE_ENDPOINT);
-		if (
-			["https:", "http:"].includes(endpoint.protocol) &&
-			!endpoint.username &&
-			!endpoint.password &&
-			endpoint.origin !== "https://videos.recordly.dev"
-		)
-			origin = endpoint.origin;
-	} catch {
-		// Account consent remains available when cloud sharing is not configured.
-	}
+	// The service that runs the accounts publishes its own terms. Without one there are none.
+	const service = URL.parse(CLOUD_SHARE_ENDPOINT);
+	if (
+		!service ||
+		!["https:", "http:"].includes(service.protocol) ||
+		service.username ||
+		service.password
+	)
+		return null;
+	const { origin } = service;
 	if (consent) {
 		const parts = t(
 			"consent",

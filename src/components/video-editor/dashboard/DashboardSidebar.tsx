@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { FeedbackDialog } from "@/components/feedback/FeedbackDialog";
+import { openFeedbackIssues } from "@/components/feedback/FeedbackLinks";
 import { Button } from "@/components/ui/button";
 import { ChatWarning, Cloud, GearSix, House, Plus } from "@/components/ui/icons";
 import { RecordlyMark } from "@/components/ui/RecordlyMark";
 import { SlidingHighlight } from "@/components/ui/sliding-highlight";
 import { useI18n as useUiLocale } from "@/contexts/I18nContext";
+import { ACCOUNTS_AVAILABLE, SHARE_LINKS_AVAILABLE } from "@/shared/onlineServices";
 import { FolderRow } from "./FolderRow";
 import { SidebarCards } from "./SidebarCards";
 
@@ -61,18 +63,20 @@ export function DashboardSidebar({
 						<House weight="fill" className="size-[18px]" />
 						{uiText("ui.home")}
 					</Button>
-					<Button
-						variant="ghost"
-						className={navClass(section === "shared")}
-						aria-current={section === "shared" ? "page" : undefined}
-						onClick={() => setSection("shared")}
-					>
-						<Cloud
-							weight={section === "shared" ? "fill" : "regular"}
-							className="size-[18px]"
-						/>
-						{uiText("ui.sharedLinks")}
-					</Button>
+					{SHARE_LINKS_AVAILABLE && (
+						<Button
+							variant="ghost"
+							className={navClass(section === "shared")}
+							aria-current={section === "shared" ? "page" : undefined}
+							onClick={() => setSection("shared")}
+						>
+							<Cloud
+								weight={section === "shared" ? "fill" : "regular"}
+								className="size-[18px]"
+							/>
+							{uiText("ui.sharedLinks")}
+						</Button>
+					)}
 				</nav>
 				<div className="sliding-highlight-group mb-2 mt-9 flex items-center justify-between pl-3">
 					<SlidingHighlight />
@@ -154,7 +158,13 @@ export function DashboardSidebar({
 					<Button
 						variant="ghost"
 						className={navClass(false)}
-						onClick={() => setFeedbackOpen(true)}
+						onClick={() => {
+							if (ACCOUNTS_AVAILABLE) setFeedbackOpen(true);
+							else
+								void openFeedbackIssues(
+									uiText("editor.feedback.openFailed", "Failed to open link."),
+								);
+						}}
 					>
 						<ChatWarning weight="fill" className="size-[18px]" aria-hidden="true" />
 						{uiText("common.feedback.trigger", "Feedback")}

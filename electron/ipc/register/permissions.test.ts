@@ -97,10 +97,8 @@ it("uses the native macOS prompt for the selected missing permission", async () 
 	expect(mocks.open).not.toHaveBeenCalled();
 });
 
-it.each([
-	"mailto:support@recordly.dev",
-	"mailto:youngchen3442@gmail.com",
-])("opens the fixed contact address %s in the default mail client", async (url) => {
+it("opens web addresses in the browser", async () => {
+	const url = "https://github.com/1mos-droid/showrun/issues";
 	expect(await mocks.handlers.get("open-external-url")!(undefined, url)).toEqual({
 		success: true,
 	});
@@ -109,10 +107,6 @@ it.each([
 
 it.each([
 	"mailto:other@example.com",
-	"mailto:support@recordly.dev?bcc=other@example.com",
-	"mailto:support@recordly.dev.evil.test",
-	"mailto:youngchen3442@gmail.com?bcc=other@example.com",
-	"mailto:youngchen3442@gmail.com.evil.test",
 	"file:///tmp/example",
 	"custom:example",
 ])("blocks unsupported external URL %s", async (url) => {

@@ -7,12 +7,14 @@ export type CloudShareTicket = {
 	finalizeUrl?: string;
 };
 
-const TRUSTED_SHARE_ORIGINS = new Set([
-	"https://videos.recordly.dev",
-	"https://recordly-share-staging.youngchen3442.workers.dev",
-	"http://localhost:8787",
-	"http://127.0.0.1:8787",
-]);
+const LOCAL_SHARE_ORIGINS = new Set(["http://localhost:8787", "http://127.0.0.1:8787"]);
+
+/** Recordings only go to the server this build was made for, or to a local one in development. */
+function isTrustedShareOrigin(origin: string): boolean {
+	if (LOCAL_SHARE_ORIGINS.has(origin)) return true;
+	const configured = URL.parse(import.meta.env.VITE_CLOUD_SHARE_ENDPOINT);
+	return configured?.protocol === "https:" && configured.origin === origin;
+}
 
 function parseUrl(value: unknown, label: string): URL {
 	if (typeof value !== "string") throw new Error(`${label} is missing.`);
@@ -26,11 +28,7 @@ export function normalizeCloudEndpoint(value: unknown): string {
 		throw new Error("Enter a cloud share endpoint.");
 	}
 	const url = parseUrl(value.trim(), "Cloud share endpoint");
-	const primarySite =
-		url.origin === "https://recordly.dev" &&
-		URL.parse(import.meta.env.VITE_CLOUD_SHARE_ENDPOINT)?.href ===
-			"https://recordly.dev/api/upload";
-	if (!primarySite && !TRUSTED_SHARE_ORIGINS.has(url.origin)) {
+	if (!isTrustedShareOrigin(url.origin)) {
 		throw new Error("Cloud sharing is only allowed through the Showrun service.");
 	}
 	if (url.pathname !== "/api/upload" || url.search) {

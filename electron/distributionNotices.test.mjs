@@ -280,7 +280,12 @@ describe("desktop distribution notices", () => {
 		await expect(prepareDistributionNotices(options)).rejects.toThrow(
 			"The official desktop licence is empty.",
 		);
+		// The checked-in text is Recordly's licence for its own app, not one Showrun can offer.
 		await cp(path.join(root, licencePath), path.join(projectDir, licencePath));
+		await expect(prepareDistributionNotices(options)).rejects.toThrow(
+			"Showrun may not ship under them.",
+		);
+		await put(projectDir, licencePath, "Desktop terms fixture\n");
 		const { outputDir, manifest } = await prepareDistributionNotices(options);
 		expect(manifest.releaseProfile).toBe("official");
 		expect(await readFile(path.join(outputDir, "LICENSE.md"))).toEqual(

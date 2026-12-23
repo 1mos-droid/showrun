@@ -125,6 +125,10 @@ jobs:
               echo "Official releases require profile support and the desktop licence in the tagged source."
               exit 1
             fi
+            if grep -qw Recordly build/recordly-official-license.txt; then
+              echo "The checked-in desktop licence holds Recordly's own terms. Showrun releases use the AGPL profile."
+              exit 1
+            fi
             RELEASE_PROFILE=official
           fi
 

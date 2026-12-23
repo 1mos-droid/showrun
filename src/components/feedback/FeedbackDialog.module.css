@@ -132,13 +132,6 @@
 	line-height: 1.5;
 }
 
-.discord {
-	min-height: 36px;
-	margin-top: 8px;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-xl);
-}
-
 @media (max-height: 680px) {
 	.dialog {
 		gap: 16px;

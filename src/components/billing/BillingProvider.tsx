@@ -16,10 +16,7 @@ import {
 	invalidateCloudBillingReads,
 	readCloudBilling,
 } from "@/components/video-editor/cloud/cloudBillingReads";
-import {
-	CLOUD_SHARE_ENDPOINT,
-	PUBLIC_BILLING_ENDPOINT,
-} from "@/components/video-editor/cloud/endpoint";
+import { CLOUD_SHARE_ENDPOINT } from "@/components/video-editor/cloud/endpoint";
 import { subscribeShareCapacityChanges } from "@/components/video-editor/cloud/shareCapacity";
 import { translate } from "@/contexts/I18nContext";
 import { hasElectronAppSettings, loadAppSetting, saveAppSetting } from "@/lib/appSettings";
@@ -41,8 +38,6 @@ import { useDesktopLicense } from "./useDesktopLicense";
 type Status = ReturnType<typeof parseCloudBillingStatus>;
 type Catalog = ReturnType<typeof parseCloudBillingCatalog>;
 type AccountOwner = { userId: string | undefined };
-const usePublicPreviewCatalog =
-	import.meta.env.DEV && !import.meta.env.VITE_CLOUD_SHARE_ENDPOINT?.trim();
 
 type LegacyUsage = { recordings: number; storageBytes: number };
 
@@ -58,7 +53,7 @@ interface BillingContextValue {
 	isMac: boolean;
 	status: Status | null;
 	catalog: Catalog | null;
-	previewCatalog: Catalog | null;
+
 	catalogLoading: boolean;
 	fallbackUsage: LegacyUsage | null;
 	usagePreview: CachedCloudUsage | null;
@@ -149,7 +144,6 @@ export function BillingSessionProvider({
 	const [isMac, setIsMac] = useState(false);
 	const [statusOwner, setStatusOwner] = useState<AccountOwner | null>(null);
 	const [catalog, setCatalog] = useState<Catalog | null>(null);
-	const [previewCatalog, setPreviewCatalog] = useState<Catalog | null>(null);
 	const [catalogLoading, setCatalogLoading] = useState(false);
 	const [fallbackUsage, setFallbackUsage] = useState<LegacyUsage | null>(null);
 	const [loading, setLoading] = useState(true);
@@ -268,23 +262,11 @@ export function BillingSessionProvider({
 				);
 				if (!isCurrent()) return;
 				setCatalog(result);
-				setPreviewCatalog(null);
 				setCatalogError(null);
 			} catch (failure) {
 				if (!isCurrent()) return;
 				setCatalog(null);
 				setCatalogError(errorMessage(failure));
-				if (usePublicPreviewCatalog) {
-					// Development can display the public offer but not use it to authorize checkout.
-					try {
-						const preview = parseCloudBillingCatalog(
-							await readCloudBilling(PUBLIC_BILLING_ENDPOINT, "catalog"),
-						);
-						if (isCurrent()) setPreviewCatalog(preview);
-					} catch {
-						if (isCurrent()) setPreviewCatalog(null);
-					}
-				}
 			} finally {
 				if (isCurrent()) {
 					catalogRequest.current = null;
@@ -789,7 +771,7 @@ export function BillingSessionProvider({
 				recordPricingView,
 				status: verifiedStatus,
 				catalog,
-				previewCatalog,
+
 				catalogLoading,
 				fallbackUsage: verifiedFallbackUsage,
 				usagePreview,

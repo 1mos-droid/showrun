@@ -13,6 +13,7 @@ import {
 import type { VirtualGridItemProps } from "@/components/ui/virtual-grid";
 import { useI18n as useUiLocale } from "@/contexts/I18nContext";
 import { uiEntrance } from "@/lib/uiSpring";
+import { SHARE_LINKS_AVAILABLE } from "@/shared/onlineServices";
 import { CloudShareButton } from "../cloud/CloudShareButton";
 import {
 	isProjectShareStale,
@@ -445,7 +446,7 @@ export function ProjectCard({
 									>
 										{uiText("ui.rename")}
 									</Dropdown.Item>
-									{!entry.rawSource && (
+									{SHARE_LINKS_AVAILABLE && !entry.rawSource && (
 										<Dropdown.Item
 											id="share"
 											isDisabled={share === null}

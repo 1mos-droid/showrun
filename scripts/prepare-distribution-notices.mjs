@@ -227,8 +227,14 @@ export async function prepareDistributionNotices({
 		projectDir,
 		releaseProfile === "official" ? "build/recordly-official-license.txt" : "LICENSE.md",
 	);
-	if (releaseProfile === "official" && !(await readFile(licenseSource, "utf8")).trim())
-		throw new Error("The official desktop licence is empty.");
+	if (releaseProfile === "official") {
+		const terms = await readFile(licenseSource, "utf8");
+		if (!terms.trim()) throw new Error("The official desktop licence is empty.");
+		if (/\bRecordly\b/.test(terms))
+			throw new Error(
+				"build/recordly-official-license.txt holds Recordly's own commercial terms. Showrun may not ship under them.",
+			);
+	}
 	const os = { darwin: "mac", win32: "win", linux: "linux" }[platform];
 	if (!os) throw new Error(`Unsupported distribution platform: ${platform}`);
 	for (const file of requiredLegalFiles) {

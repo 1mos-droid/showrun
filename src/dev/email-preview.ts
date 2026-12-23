@@ -103,7 +103,7 @@ function render() {
 		DueDate: "4 November 2026",
 		CreditAmount: "US$9.00",
 		CreditDate: "28 October 2026",
-		ActionURL: "https://videos.recordly.dev/billing",
+		ActionURL: "https://share.example.com/billing",
 	};
 	const replaceSamples = (value: string) =>
 		value.replace(/\{\{\s*\.(\w+)\s*\}\}/g, (full, key: string) => replacements[key] ?? full);

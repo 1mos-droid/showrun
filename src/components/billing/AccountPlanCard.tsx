@@ -1,13 +1,13 @@
 import { Button, Card } from "@heroui/react";
 import { useId, useState } from "react";
 import { ErrorReportButton } from "@/components/feedback/ErrorReportButton";
-import { openExternalLink } from "@/components/feedback/FeedbackLinks";
+import { openExternalLink, RECORDLY_ISSUES_URL } from "@/components/feedback/FeedbackLinks";
 import { useI18n } from "@/contexts/I18nContext";
 import { useBilling } from "./BillingProvider";
 import { PlusBadge } from "./PlusBadge";
 import { showUpgradePromotion, UpgradeButton } from "./UpgradeButton";
 
-const supportUrl = "mailto:support@recordly.dev";
+const supportUrl = RECORDLY_ISSUES_URL;
 
 /** Account controls use the same verified plan and portal flow as the Cloud screen. */
 export function AccountPlanCard() {

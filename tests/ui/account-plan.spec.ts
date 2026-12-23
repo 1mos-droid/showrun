@@ -176,7 +176,7 @@ for (const mode of ["complimentary", "paid_no_portal"] as const) {
 		await help.getByRole("link", { name: "contact support", exact: true }).press("Enter");
 		await expect(page.locator("html")).toHaveAttribute(
 			"data-external-url",
-			"mailto:support@recordly.dev",
+			"https://github.com/1mos-droid/showrun/issues",
 		);
 		await expect(page.locator("html")).not.toHaveAttribute("data-billing-action");
 	});

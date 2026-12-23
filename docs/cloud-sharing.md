@@ -4,14 +4,24 @@ Recordly's **Publish** menu can save the current edit as a local file or create 
 
 While rendering for either destination, the loader shuffles its lines, about 80% sensible and 20% playful.
 
-Set `VITE_CLOUD_SHARE_ENDPOINT` in `.env` before building. Development falls
-back to `http://localhost:8787/api/upload` when the setting is unset. Packaged
-builds require an explicit endpoint to enable cloud sharing.
+## Builds without a service
+
+Showrun has no hosted service of its own yet, so its releases are built without one.
+The app then has no sign-in, share links, comments or online wallpapers, the
+**Publish** button says **Export**, and feedback opens the project's GitHub issues.
+Everything else in this guide applies once you run a service.
+
+## Settings
+
+Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and `VITE_CLOUD_SHARE_ENDPOINT`
+in `.env` before building. Development falls back to `http://localhost:8787/api/upload`
+when the endpoint is unset. Packaged builds require an explicit endpoint, and the app
+uploads only to that server or to a local one.
 
 `npm run env:pull` fills in public sign-in settings and copies the repository's
-Cloud endpoint into `.env` when that setting is missing or blank. Recordly's
-GitHub variable points to `https://videos.recordly.dev/api/upload`. Local builds
-using the pulled endpoint publish to the production Recordly cloud service.
+Cloud endpoint into `.env` when that setting is missing or blank and the repository
+has these GitHub variables. Local builds using the pulled endpoint publish to that
+production service.
 
 To publish to a local Worker, set
 `VITE_CLOUD_SHARE_ENDPOINT=http://localhost:8787/api/upload` in `.env`.
@@ -20,22 +30,23 @@ To publish to a local Worker, set
 `.env.local` or a mode-specific file such as `.env.development.local`. Those
 settings take precedence over `.env`.
 
-Production releases use the same Recordly cloud endpoint. The service must be
-deployed and verified before release. Publishing requires the user's Recordly
-access token. No share API secret is exposed in the app. Hosted deployment and
-subscription operations are maintained with the separate private service.
+The release workflow checks that a release sets either all of these settings, together
+with `RECORDLY_WALLPAPER_SEARCH_URL`, or none of them, and that none points to a server
+of Recordly. The service must be deployed and verified before release. Publishing requires
+the user's access token. No share API secret is exposed in the app.
 
-The development app hides standalone **Upgrade** buttons. Feature-specific
-upgrade flows still work, and `/tests/ui/cloud-plans.html` previews the plan
-comparison without sign-in or payments. Cloud checkout requires sign-in and a
-verified price from the configured billing service; the public catalog fallback
-is for display only.
+## Paid plans are off
 
-Under **Account settings → Plan & billing**, **Manage subscription** opens Stripe when the
-billing portal is available. If a Cloud account has no portal, as can happen with
-complimentary access, the same button explains that no portal is available and links
-to Recordly support by email. Plan details update automatically when Recordly regains
-focus.
+Showrun is free, also at work. The checkout, plan and licence screens inherited from
+Recordly stay in the code but are off unless the app is built with `VITE_PAID_PLANS=1`.
+Only then:
+
+- Cloud checkout requires sign-in and a verified price from the configured billing service.
+- `/tests/ui/cloud-plans.html` previews the plan comparison without sign-in or payments.
+- Under **Account settings → Plan & billing**, **Manage subscription** opens Stripe when the
+  billing portal is available. If an account has no portal, as can happen with complimentary
+  access, the same button explains that and links to the project's GitHub issues. Plan
+  details update automatically when the app regains focus.
 
 ## Publishing protocol
 

@@ -11,6 +11,7 @@ import { SettingsCategory, SettingsSections } from "@/components/video-editor/Se
 import { useI18n } from "@/contexts/I18nContext";
 import type { AppLocale } from "@/i18n/config";
 import { SUPPORTED_LOCALES } from "@/i18n/config";
+import { ACCOUNTS_AVAILABLE } from "@/shared/onlineServices";
 
 import { DeveloperMotionSettings, developerMotionSettingsKeys } from "./DeveloperMotionSettings";
 import { MotionPresetCards } from "./MotionPresetCards";
@@ -37,6 +38,8 @@ const APP_LANGUAGE_LABELS: Record<AppLocale, string> = {
 	"zh-TW": "繁體中文",
 	tr: "Türkçe",
 };
+
+const accountCategory = ACCOUNTS_AVAILABLE ? (["account"] as const) : [];
 
 export const appSettingsKeys = [
 	"accountUser",
@@ -86,13 +89,13 @@ export function AppSettings(props: Props) {
 					? [
 							"general",
 							"shortcuts",
-							"account",
+							...accountCategory,
 							"permissions",
 							"motion",
 							...(showUpdateChannel ? ["updates" as const] : []),
 							...(showDevMotionControls ? ["developer" as const] : []),
 						]
-					: ["general", "shortcuts", "account", "permissions", "motion"]
+					: ["general", "shortcuts", ...accountCategory, "permissions", "motion"]
 			}
 		>
 			<SettingsCategory category="account">

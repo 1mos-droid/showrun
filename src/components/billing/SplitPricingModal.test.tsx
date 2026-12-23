@@ -357,24 +357,6 @@ it("keeps verified Cloud checkout available in dev while Desktop is preview-only
 	expect(state.startBilling).toHaveBeenCalledWith("checkout", "monthly");
 });
 
-it("shows the public fallback prices in dev without authorizing Cloud or Desktop checkout", () => {
-	state.billing.officialRelease = false;
-	checkoutReady([price, yearly]);
-	state.billing.catalog = null;
-	state.billing.previewCatalog = {
-		prices: [price, yearly],
-		limits: { plusMaxRecordingBytes: 1e10 },
-		licensePreviewUsdCents: 6900,
-	};
-	const tree = SplitPricingModal({ onSignIn: vi.fn() });
-	expect(findPlans(tree)).toMatchObject({ prices: [price, yearly], onPurchase: undefined });
-	const action = primary(tree);
-	expect(action?.children).toBe("Retry loading pricing");
-	action?.onPress();
-	expect(state.refresh).toHaveBeenCalledOnce();
-	expect(state.startBilling).not.toHaveBeenCalled();
-});
-
 it("keeps Plus pricing identical and only enables the one-time offer for verified treatment accounts", () => {
 	state.billing.catalog = {
 		prices: [price],
