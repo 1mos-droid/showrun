@@ -1,4 +1,3 @@
-import { UrlSource } from "mediabunny";
 import {
 	NoAudioError,
 	type WaveformWorkerRequest,
@@ -14,16 +13,7 @@ interface WorkerContext {
 const workerScope = self as unknown as WorkerContext;
 
 async function createWaveform(request: WaveformWorkerRequest) {
-	if ("url" in request) {
-		const source = new UrlSource(request.url, {
-			// Read-ahead reaches 8 MB. A smaller cache drops it before use, and the
-			// recording is then read several times.
-			maxCacheSize: 32 * 1024 * 1024,
-			parallelism: 1,
-			getRetryDelay: () => null,
-		});
-		return streamWaveform(source, request.peakCount);
-	}
+	if ("url" in request) return streamWaveform(request.url, request.peakCount);
 
 	const { channels, sampleRate, peakCount } = request;
 	const durationSec = (channels[0]?.length ?? 0) / sampleRate;

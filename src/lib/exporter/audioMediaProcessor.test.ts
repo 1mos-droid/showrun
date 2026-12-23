@@ -1,4 +1,5 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { type AudioBlock, openAudioStream } from "@/lib/audioStream";
 import { AudioMediaProcessor } from "./audioMediaProcessor";
 import { DECODE_BACKPRESSURE_LIMIT } from "./audioProcessorShared";
 import { type FinalizationProgressWatchdog, withFinalizationTimeout } from "./finalizationTimeout";
@@ -8,6 +9,13 @@ let stalledStream: ReadableStream | undefined;
 const packetCount = DECODE_BACKPRESSURE_LIMIT + 2;
 const closeFrame = vi.fn();
 const destroyDemuxer = vi.fn();
+
+// Media this reader cannot open takes the older routes.
+vi.mock("@/lib/audioStream", () => ({
+	openAudioStream: vi.fn(async () => {
+		throw new Error("Unsupported format");
+	}),
+}));
 
 vi.mock("web-demuxer", () => ({
 	WebDemuxer: class {
@@ -185,3 +193,124 @@ it("drains the source audio decoder when input capacity changes before output", 
 	expect(closeFrame).toHaveBeenCalledOnce();
 	expect(destroyDemuxer).toHaveBeenCalledOnce();
 }, 1500);
+
+describe("reading a single audio track", () => {
+	const closeStream = vi.fn();
+	const decoded = (processor: TestAudioMediaProcessor) =>
+		processor.decodeSource("https://recordly.example/take.mp4");
+
+	class FakeAudioBuffer {
+		readonly numberOfChannels: number;
+		readonly channels: Float32Array[];
+
+		constructor({ length, numberOfChannels = 1 }: AudioBufferOptions) {
+			this.numberOfChannels = numberOfChannels;
+			this.channels = Array.from(
+				{ length: numberOfChannels },
+				() => new Float32Array(length),
+			);
+		}
+
+		copyToChannel(samples: Float32Array, channel: number, start: number) {
+			const target = this.channels[channel];
+			target.set(samples.subarray(0, Math.max(0, target.length - start)), start);
+		}
+	}
+
+	function setup(
+		blocks: () => AsyncGenerator<AudioBlock>,
+		{ trackCount = 1, durationSec = 1 } = {},
+	) {
+		closeStream.mockClear();
+		destroyDemuxer.mockClear();
+		vi.stubGlobal("window", { location: { href: "https://recordly.example/editor" } });
+		vi.stubGlobal("AudioBuffer", FakeAudioBuffer);
+		vi.mocked(openAudioStream).mockResolvedValueOnce({
+			trackCount,
+			durationSec,
+			sampleRate: 10,
+			blocks,
+			close: closeStream,
+		});
+	}
+
+	const block = (startSec: number, ...channels: number[][]) => ({
+		startSec,
+		sampleRate: 10,
+		channels: channels.map((channel) => new Float32Array(channel)),
+	});
+
+	it("puts every block at its time in the media", async () => {
+		setup(async function* () {
+			// Encoder padding, a pause in the recording, and more than the media lasts.
+			yield block(-0.2, [9, 9, 1, 2], [9, 9, 3, 4], [5, 5, 5, 5]);
+			yield block(0.8, [6, 7, 9], [8, 9, 9], [5, 5, 5]);
+		});
+		const activity = vi.fn();
+		const processor = new TestAudioMediaProcessor(activity);
+
+		const { channels } = (await decoded(processor)) as unknown as FakeAudioBuffer;
+		expect(channels.map((channel) => [...channel])).toEqual([
+			[1, 2, 0, 0, 0, 0, 0, 0, 6, 7],
+			[3, 4, 0, 0, 0, 0, 0, 0, 8, 9],
+		]);
+		expect(activity).toHaveBeenCalledOnce();
+		expect(closeStream).toHaveBeenCalledOnce();
+		expect(destroyDemuxer).not.toHaveBeenCalled();
+	});
+
+	it("does not load media without audio in another way", async () => {
+		setup(async function* () {}, { trackCount: 0, durationSec: 0 });
+		const processor = new TestAudioMediaProcessor();
+
+		expect(await decoded(processor)).toBeNull();
+		expect(processor.bulkDecodeFromUrl).not.toHaveBeenCalled();
+		expect(destroyDemuxer).not.toHaveBeenCalled();
+	});
+
+	it("leaves the choice between several tracks to the fallback", async () => {
+		const blocks = vi.fn();
+		setup(blocks, { trackCount: 2 });
+		vi.stubGlobal("AudioDecoder", undefined);
+
+		await decoded(new TestAudioMediaProcessor());
+		expect(blocks).not.toHaveBeenCalled();
+		expect(destroyDemuxer).toHaveBeenCalledOnce();
+	});
+
+	it("stops when the export is cancelled", async () => {
+		const processor = new TestAudioMediaProcessor();
+		setup(async function* () {
+			yield block(0, [1]);
+			processor.cancel();
+			yield block(0.1, [1]);
+			throw new Error("Read past the cancellation");
+		});
+
+		expect(await decoded(processor)).toBeNull();
+		expect(processor.bulkDecodeFromUrl).not.toHaveBeenCalled();
+		expect(closeStream).toHaveBeenCalledOnce();
+	});
+
+	it("tries another reader when decoding stops making progress", async () => {
+		vi.useFakeTimers();
+		vi.stubGlobal("AudioDecoder", undefined);
+		setup(async function* () {
+			yield block(0, [1]);
+			await new Promise((resolve) => setTimeout(resolve, 25_000));
+			yield block(0.1, [1]);
+			await new Promise(() => {});
+		});
+		const processor = new TestAudioMediaProcessor();
+		const recovered = { length: 48000 } as AudioBuffer;
+		processor.bulkDecodeFromUrl.mockResolvedValue(recovered);
+
+		const result = decoded(processor);
+		await vi.advanceTimersByTimeAsync(50_000);
+		expect(closeStream).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(15_000);
+		expect(closeStream).toHaveBeenCalledOnce();
+		expect(await result).toBe(recovered);
+		expect(vi.getTimerCount()).toBe(0);
+	});
+});

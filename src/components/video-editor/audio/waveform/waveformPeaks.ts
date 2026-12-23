@@ -1,17 +1,5 @@
-import {
-	ADTS,
-	AudioSampleSink,
-	FLAC,
-	Input,
-	MATROSKA,
-	MP3,
-	MP4,
-	OGG,
-	QTFF,
-	type Source,
-	WAVE,
-	WEBM,
-} from "mediabunny";
+import type { Source } from "mediabunny";
+import { openAudioStream } from "@/lib/audioStream";
 import type { AudioPeaksData } from "../../timeline/core/timelineTypes";
 import { normalizeWaveform } from "./normalizeWaveform";
 import { NoAudioError } from "./postWaveform";
@@ -62,35 +50,18 @@ export class PeakCollector {
 
 /** Decodes the audio a few packets at a time, so its memory use does not grow with the recording. */
 export async function streamWaveform(
-	source: Source,
+	media: string | Source,
 	requestedPeaks: number,
 ): Promise<AudioPeaksData> {
-	const input = new Input({
-		formats: [MP4, QTFF, WEBM, MATROSKA, WAVE, MP3, ADTS, OGG, FLAC],
-		source,
-	});
+	const audio = await openAudioStream(media);
 	try {
-		const track = await input.getPrimaryAudioTrack();
-		const durationSec = (await track?.computeDuration()) ?? 0;
-		if (!track || !(durationSec > 0)) throw new NoAudioError("The media has no audio");
-
-		const sampleRate = await track.getSampleRate();
-		const collector = new PeakCollector(durationSec, sampleRate, requestedPeaks);
-		let channel = new Float32Array(0);
-		for await (const sample of new AudioSampleSink(track).samples()) {
-			try {
-				if (channel.length !== sample.numberOfFrames)
-					channel = new Float32Array(sample.numberOfFrames);
-				for (let planeIndex = 0; planeIndex < sample.numberOfChannels; planeIndex++) {
-					sample.copyTo(channel, { planeIndex, format: "f32-planar" });
-					collector.add(channel, sample.sampleRate, sample.timestamp);
-				}
-			} finally {
-				sample.close();
-			}
+		if (!(audio.durationSec > 0)) throw new NoAudioError("The media has no audio");
+		const collector = new PeakCollector(audio.durationSec, audio.sampleRate, requestedPeaks);
+		for await (const { channels, sampleRate, startSec } of audio.blocks()) {
+			for (const channel of channels) collector.add(channel, sampleRate, startSec);
 		}
 		return collector.finish();
 	} finally {
-		input.dispose();
+		audio.close();
 	}
 }

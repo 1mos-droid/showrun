@@ -1,5 +1,12 @@
 import { readFile } from "node:fs/promises";
-import { BufferSource } from "mediabunny";
+import {
+	AudioSample,
+	AudioSampleSource,
+	BufferSource,
+	BufferTarget,
+	Output,
+	WavOutputFormat,
+} from "mediabunny";
 import { describe, expect, it } from "vitest";
 import { NoAudioError } from "./postWaveform";
 import { PeakCollector, streamWaveform } from "./waveformPeaks";
@@ -16,31 +23,18 @@ function withClicks(durationSec: number, clicksSec: number[]) {
 	return samples;
 }
 
-function wav(channels: Float32Array[]) {
-	const frames = channels[0].length;
-	const dataBytes = frames * channels.length * 2;
-	const view = new DataView(new ArrayBuffer(44 + dataBytes));
-	const text = (offset: number, value: string) => {
-		for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i));
-	};
-	text(0, "RIFF");
-	view.setUint32(4, 36 + dataBytes, true);
-	text(8, "WAVEfmt ");
-	view.setUint32(16, 16, true);
-	view.setUint16(20, 1, true);
-	view.setUint16(22, channels.length, true);
-	view.setUint32(24, sampleRate, true);
-	view.setUint32(28, sampleRate * channels.length * 2, true);
-	view.setUint16(32, channels.length * 2, true);
-	view.setUint16(34, 16, true);
-	text(36, "data");
-	view.setUint32(40, dataBytes, true);
-	for (let i = 0; i < frames; i++) {
-		for (let c = 0; c < channels.length; c++) {
-			view.setInt16(44 + (i * channels.length + c) * 2, channels[c][i] * 0x7fff, true);
-		}
-	}
-	return view.buffer as ArrayBuffer;
+async function wav(channels: Float32Array[]) {
+	const target = new BufferTarget();
+	const file = new Output({ format: new WavOutputFormat(), target });
+	const source = new AudioSampleSource({ codec: "pcm-s16" });
+	file.addAudioTrack(source);
+	await file.start();
+	const data = new Float32Array(channels.flatMap((channel) => [...channel]));
+	const format = "f32-planar";
+	const numberOfChannels = channels.length;
+	await source.add(new AudioSample({ data, format, numberOfChannels, sampleRate, timestamp: 0 }));
+	await file.finalize();
+	return new BufferSource(target.buffer!);
 }
 
 function clickTimes({ peaks, durationMs }: { peaks: Float32Array; durationMs: number }) {
@@ -54,7 +48,7 @@ function clickTimes({ peaks, durationMs }: { peaks: Float32Array; durationMs: nu
 describe("streamed waveform", () => {
 	it("places loud moments of either channel at their time", async () => {
 		const channels = [withClicks(10, [1.5]), withClicks(10, [7])];
-		const waveform = await streamWaveform(new BufferSource(wav(channels)), 100);
+		const waveform = await streamWaveform(await wav(channels), 100);
 
 		expect(waveform.durationMs).toBe(10_000);
 		expect(waveform.peaks).toHaveLength(5000);
