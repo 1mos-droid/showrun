@@ -13,6 +13,7 @@ import {
 	runTesseract,
 	type ScreenLine,
 	scaleBox,
+	splitLabels,
 	type TesseractRunner,
 	type TextBox,
 } from "./screenText";
@@ -25,6 +26,7 @@ import {
 	type StepActions,
 	stepSchema,
 } from "./stepRunner";
+import { neighbourOf } from "./steps/labels";
 
 // Tools that keep a demo cheap: reading the screen as text, clicking a label
 // by name and running several actions in one call. They suit free plans that
@@ -124,7 +126,7 @@ export async function readMonitorText(
 ): Promise<ScreenLine[]> {
 	const capture = await context.desktop.screenshot(monitor, { scale: 1, format: "png" });
 	const { image, scale } = await (context.prepare ?? prepareOcrImage)(capture);
-	const lines = parseTesseractTsv(await (context.ocr ?? runTesseract)(image));
+	const lines = splitLabels(parseTesseractTsv(await (context.ocr ?? runTesseract)(image)));
 	// OCR pixels → logical pixels → screenshot pixels.
 	const factor = monitor.imageScale / scale;
 	return lines.map((line) => ({
@@ -138,7 +140,7 @@ export async function locateText(
 	monitor: Monitor,
 	text: string,
 	nth: number,
-): Promise<ScreenPoint & { label: string; box: TextBox }> {
+): Promise<ScreenPoint & { label: string; box: TextBox; near?: ScreenLine }> {
 	const lines = await readMonitorText(context, monitor);
 	const matches = findText(lines, text);
 	const match = matches[nth - 1];
@@ -154,7 +156,12 @@ export async function locateText(
 		);
 	}
 	const { x, y, width, height } = match;
-	return { ...boxCenter(match), label: match.text, box: { x, y, width, height } };
+	return {
+		...boxCenter(match),
+		label: match.text,
+		box: { x, y, width, height },
+		near: neighbourOf(lines, match),
+	};
 }
 
 export function registerLiteTools(server: McpServer, context: LiteToolContext) {
@@ -263,11 +270,17 @@ export function registerLiteTools(server: McpServer, context: LiteToolContext) {
 				const monitor = await context.monitorFor(name);
 				context.rememberMonitor(monitor);
 				const found = await locateText(context, monitor, value, nth);
-				const { x, y, width, height } = found.box;
-				const start = imageToGlobal(monitor, { x, y });
-				const end = imageToGlobal(monitor, { x: x + width, y: y + height });
-				draft().label = found.label;
-				draft().box = { ...start, width: end.x - start.x, height: end.y - start.y };
+				const onDesktop = ({ x, y, width, height }: TextBox): TextBox => {
+					const start = imageToGlobal(monitor, { x, y });
+					const end = imageToGlobal(monitor, { x: x + width, y: y + height });
+					return { ...start, width: end.x - start.x, height: end.y - start.y };
+				};
+				const { label, box, near } = found;
+				Object.assign(draft(), {
+					label,
+					box: onDesktop(box),
+					...(near ? { near: { text: near.text, box: onDesktop(near) } } : {}),
+				});
 				acting();
 				return found;
 			},

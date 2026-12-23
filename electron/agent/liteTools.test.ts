@@ -50,6 +50,8 @@ it("logs a clicked label with its place in the recording", async () => {
 	await tools.get("click_text")?.({ text: "Save", nth: 1, note: "Keep it" });
 	const [step] = steps.current().steps;
 	expect(step).toMatchObject({ action: "click", label: "Save", note: "Keep it", count: 1 });
+	// The button to its left tells it from another "Save".
+	expect(step.near?.text).toBe("Don't Save");
 	// The click lands in the middle of the label that was read.
 	const { at, box } = step;
 	if (!at || !box) throw new Error("no place");

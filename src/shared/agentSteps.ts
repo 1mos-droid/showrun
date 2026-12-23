@@ -44,6 +44,8 @@ export type AgentStep = {
 	label?: string;
 	/** Around that label. */
 	box?: AgentStepBox;
+	/** Text beside it, like the name of a row. It tells its "Open" from the others. */
+	near?: { text: string; box: AgentStepBox };
 	button?: "left" | "right" | "middle";
 	count?: number;
 	dx?: number;
@@ -64,7 +66,12 @@ export type PlannedStep = Omit<AgentStep, "startMs" | "endMs"> & { durationMs?: 
 
 /** What was recorded. */
 export type AgentStepsTarget = (
-	| { kind: "screen"; name: string }
+	| {
+			kind: "screen";
+			name: string;
+			/** The part of it that was recorded, from its top left, in points. */
+			area?: { x: number; y: number; width: number; height: number };
+	  }
 	| { kind: "window"; title: string; app?: string }
 	| { kind: "web"; url: string }
 ) & {
@@ -117,16 +124,23 @@ function readPoint(value: unknown): AgentStepPoint | undefined {
 function readBox(value: unknown): AgentStepBox | undefined {
 	if (!isRecord(value)) return undefined;
 	const { x, y, width, height } = value;
-	if (![x, y, width, height].every(isNumber)) return undefined;
-	const left = fraction(x as number);
-	const top = fraction(y as number);
+	if (!isNumber(x) || !isNumber(y) || !isNumber(width) || !isNumber(height)) return undefined;
+	/** The part of a side that is inside the recording. */
+	const inside = (start: number, size: number) =>
+		Math.min(size + Math.min(0, start), 1 - fraction(start));
 	const box = {
-		x: left,
-		y: top,
-		width: fraction((x as number) + (width as number)) - left,
-		height: fraction((y as number) + (height as number)) - top,
+		x: fraction(x),
+		y: fraction(y),
+		width: inside(x, width),
+		height: inside(y, height),
 	};
 	return box.width > 0 && box.height > 0 ? box : undefined;
+}
+
+function readNear(value: unknown): AgentStep["near"] {
+	if (!isRecord(value) || !isText(value.text)) return undefined;
+	const box = readBox(value.box);
+	return box && { text: value.text, box };
 }
 
 function readWindow(value: unknown): AgentStep["window"] {
@@ -168,26 +182,36 @@ function readPlannedStep(value: unknown, fallbackId: () => string): PlannedStep 
 	const at = readPoint(value.at);
 	const to = readPoint(value.to);
 	const box = readBox(value.box);
+	const near = readNear(value.near);
 	const window = readWindow(value.window);
 	if (at) step.at = at;
 	if (to) step.to = to;
 	if (box) step.box = box;
+	if (near) step.near = near;
 	if (window) step.window = window;
 	return step;
 }
 
+function readSize(value: unknown) {
+	if (!isRecord(value) || !isNumber(value.width) || !isNumber(value.height)) return undefined;
+	const { width, height } = value;
+	return width > 0 && height > 0 ? { width, height } : undefined;
+}
+
+function readArea(value: unknown) {
+	const size = readSize(value);
+	return size && isRecord(value) && isNumber(value.x) && isNumber(value.y)
+		? { x: value.x, y: value.y, ...size }
+		: undefined;
+}
+
 function readTarget(value: unknown): AgentStepsTarget | undefined {
 	if (!isRecord(value)) return undefined;
-	const size =
-		isRecord(value.size) &&
-		isNumber(value.size.width) &&
-		isNumber(value.size.height) &&
-		value.size.width > 0 &&
-		value.size.height > 0
-			? { size: { width: value.size.width, height: value.size.height } }
-			: {};
+	const known = readSize(value.size);
+	const size = known ? { size: known } : {};
+	const area = readArea(value.area);
 	if (value.kind === "screen" && isText(value.name))
-		return { kind: "screen", name: value.name, ...size };
+		return { kind: "screen", name: value.name, ...(area ? { area } : {}), ...size };
 	if (value.kind === "window" && isText(value.title))
 		return {
 			kind: "window",

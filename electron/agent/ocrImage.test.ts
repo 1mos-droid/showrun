@@ -1,5 +1,12 @@
 import { expect, it } from "vitest";
-import { backgroundOf, lumaOf, prepareBitmap, prepareOcrImage, toOcrPgm } from "./ocrImage";
+import {
+	backgroundOf,
+	doubleSize,
+	lumaOf,
+	prepareLuma,
+	prepareOcrImage,
+	toOcrPgm,
+} from "./ocrImage";
 
 const WIDTH = 40;
 const HEIGHT = 20;
@@ -61,13 +68,20 @@ it("reads a pattern without any flat spot as it is", () => {
 	expect(gray[at(11, 10)]).toBeGreaterThan(gray[at(10, 10)]);
 });
 
+it("doubles the size without moving or blurring anything", () => {
+	const flat = doubleSize(new Uint8Array(12).fill(200), 4, 3);
+	expect(flat).toHaveLength(48);
+	expect(flat.every((value) => value === 200)).toBe(true);
+	// Black left of the middle and white right of it, in both directions.
+	const across = doubleSize(Uint8Array.from([0, 0, 0, 255, 255, 255]), 6, 1);
+	const down = doubleSize(Uint8Array.from([0, 0, 0, 255, 255, 255]), 1, 6);
+	const steps = [0, 0, 0, 0, 0, 52, 203, 255, 255, 255, 255, 255];
+	expect([...across.slice(0, 12)]).toEqual(steps);
+	expect([...down].filter((_, i) => i % 2 === 0)).toEqual(steps);
+});
+
 it("prepares an enlarged copy", async () => {
-	const bitmap = (width: number, height: number) => ({
-		getSize: () => ({ width, height }),
-		toBitmap: () => new Uint8Array(width * height * 4).fill(200),
-		resize: (size: { width: number; height: number }) => bitmap(size.width, size.height),
-	});
-	const { header, gray } = read(await prepareBitmap(bitmap(6, 4)));
+	const { header, gray } = read(await prepareLuma(new Uint8Array(24).fill(200), 6, 4));
 	expect(header).toBe("P5\n12 8\n255\n");
 	expect(gray).toHaveLength(96);
 });

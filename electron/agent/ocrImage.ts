@@ -89,6 +89,40 @@ export function backgroundOf(luma: Uint8Array, width: number, height: number): U
 }
 
 /**
+ * A grayscale picture at twice its size, smoothly enough for small letters.
+ * Every new pixel lies a quarter past an old one, so four of the old ones,
+ * weighted in 256ths, make it: the one before, its own, and the two after.
+ */
+export function doubleSize(luma: Uint8Array, width: number, height: number): Uint8Array {
+	const [a, b, c, d] = [-18, 222, 58, -6];
+	const half = 128;
+	const wide = width * 2;
+	const rows = new Uint8ClampedArray(wide * height);
+	for (let y = 0, i = 0, o = 0; y < height; y++)
+		for (let x = 0; x < width; x++, i++) {
+			const own = b * luma[i] + half;
+			const left = x ? luma[i - 1] : luma[i];
+			const right = x + 1 < width ? luma[i + 1] : luma[i];
+			const farLeft = x > 1 ? luma[i - 2] : left;
+			const farRight = x + 2 < width ? luma[i + 2] : right;
+			rows[o++] = (d * farLeft + c * left + own + a * right) >> 8;
+			rows[o++] = (a * left + own + c * right + d * farRight) >> 8;
+		}
+	const large = new Uint8ClampedArray(wide * height * 2);
+	const row = (y: number) => Math.min(height - 1, Math.max(0, y)) * wide;
+	for (let y = 0, o = 0; y < height; y++, o += 2 * wide) {
+		const [farUp, up, here, down, farDown] = [-2, -1, 0, 1, 2].map((by) => row(y + by));
+		for (let x = 0; x < wide; x++) {
+			const own = b * rows[here + x] + half;
+			large[o + x] = (d * rows[farUp + x] + c * rows[up + x] + own + a * rows[down + x]) >> 8;
+			large[o + wide + x] =
+				(a * rows[up + x] + own + c * rows[down + x] + d * rows[farDown + x]) >> 8;
+		}
+	}
+	return new Uint8Array(large.buffer);
+}
+
+/**
  * Turns an enlarged screenshot into a grayscale PGM file with dark text on
  * white, given the background of the original size. PGM is not compressed:
  * compressing a PNG only for Tesseract to unpack it kept the main thread busy
@@ -118,40 +152,29 @@ export function toOcrPgm(
 	return pgm;
 }
 
-/** The parts of Electron's image tools this needs. */
-type Bitmap = {
-	getSize(): { width: number; height: number };
-	toBitmap(): Uint8Array;
-	resize(options: { width: number; height: number; quality: "best" }): Bitmap;
-};
-
 /**
- * Prepares a decoded screenshot for reading, at OCR_UPSCALE times its size.
- * It pauses between its parts: a full screen takes a few hundred milliseconds,
- * and the main process also follows the pointer of a running recording.
+ * Prepares a grayscale picture for reading, at OCR_UPSCALE times its size, or
+ * at its own when its letters are large already. It pauses between its parts:
+ * a full screen takes a few hundred milliseconds, and the main process also
+ * follows the pointer of a running recording.
  */
-export async function prepareBitmap(source: Bitmap): Promise<Buffer> {
-	const { width, height } = source.getSize();
-	const small = lumaOf(source.toBitmap());
+export async function prepareLuma(
+	luma: Uint8Array,
+	width: number,
+	height: number,
+	scale: 1 | typeof OCR_UPSCALE = OCR_UPSCALE,
+): Promise<Buffer> {
+	const values = backgroundOf(luma, width, height);
 	await setImmediate();
-	const values = backgroundOf(small, width, height);
+	if (scale === 1) return toOcrPgm(luma, width, height, { values, width, height });
+	const large = doubleSize(luma, width, height);
 	await setImmediate();
-	const large = source.resize({
-		width: width * OCR_UPSCALE,
-		height: height * OCR_UPSCALE,
-		quality: "best",
-	});
-	await setImmediate();
-	const size = large.getSize();
-	const luma = lumaOf(large.toBitmap());
-	await setImmediate();
-	return toOcrPgm(luma, size.width, size.height, { values, width, height });
+	return toOcrPgm(large, width * OCR_UPSCALE, height * OCR_UPSCALE, { values, width, height });
 }
 
 /**
- * Enlarges a PNG screenshot and prepares it for Tesseract with Electron's
- * image tools. Outside Electron (tests, scripts) the image is used as is,
- * at scale 1.
+ * Prepares a PNG screenshot for Tesseract, which Electron opens. Outside
+ * Electron (tests, scripts) it is used as is, at scale 1.
  */
 export async function prepareOcrImage(png: Buffer): Promise<{ image: Buffer; scale: number }> {
 	try {
@@ -159,7 +182,10 @@ export async function prepareOcrImage(png: Buffer): Promise<{ image: Buffer; sca
 		if (!nativeImage) return { image: png, scale: 1 };
 		const source = nativeImage.createFromBuffer(png);
 		if (source.isEmpty()) return { image: png, scale: 1 };
-		return { image: await prepareBitmap(source), scale: OCR_UPSCALE };
+		const { width, height } = source.getSize();
+		const luma = lumaOf(source.toBitmap());
+		await setImmediate();
+		return { image: await prepareLuma(luma, width, height), scale: OCR_UPSCALE };
 	} catch {
 		return { image: png, scale: 1 };
 	}
