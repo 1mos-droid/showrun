@@ -156,10 +156,7 @@ async function getPcmData(file: fs.FileHandle) {
 	throw new Error("Caption audio has no PCM data.");
 }
 
-export async function transcribeParakeetAudio(
-	wavPath: string,
-	modelPath: string,
-): Promise<CaptionCuePayload[]> {
+async function loadRecognizer(modelPath: string): Promise<Recognizer> {
 	await assertParakeetModelDirectory(modelPath);
 	let sherpa: Sherpa;
 	try {
@@ -170,7 +167,7 @@ export async function transcribeParakeetAudio(
 		);
 	}
 	// Both initialization and decoding use the native async API; neither blocks Electron's event loop.
-	const recognizer = await sherpa.OfflineRecognizer.createAsync({
+	return sherpa.OfflineRecognizer.createAsync({
 		featConfig: { sampleRate: 16000, featureDim: 80 },
 		modelConfig: {
 			transducer: {
@@ -184,6 +181,25 @@ export async function transcribeParakeetAudio(
 			modelType: "nemo_transducer",
 		},
 	});
+}
+
+/**
+ * Transcribes the tracks of one recording. The model is over 650 MB, so it is loaded
+ * for the first track, reused for the next, and freed along with the transcriber.
+ */
+export function createParakeetTranscriber() {
+	let loaded: { modelPath: string; recognizer: Promise<Recognizer> } | undefined;
+	return async (wavPath: string, modelPath: string): Promise<CaptionCuePayload[]> => {
+		if (loaded?.modelPath !== modelPath)
+			loaded = { modelPath, recognizer: loadRecognizer(modelPath) };
+		return transcribeAudio(await loaded.recognizer, wavPath);
+	};
+}
+
+async function transcribeAudio(
+	recognizer: Recognizer,
+	wavPath: string,
+): Promise<CaptionCuePayload[]> {
 	const file = await fs.open(wavPath, "r");
 	try {
 		const pcm = await getPcmData(file);

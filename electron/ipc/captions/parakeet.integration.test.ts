@@ -6,7 +6,7 @@ import { expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({ app: { getPath: () => os.tmpdir() } }));
 
-import { transcribeParakeetAudio } from "./parakeet";
+import { createParakeetTranscriber } from "./parakeet";
 
 // Opt-in real-model smoke. Normal unit runs require neither network nor model downloads.
 const model = process.env.RECORDLY_PARAKEET_SMOKE_MODEL;
@@ -46,12 +46,13 @@ it.skipIf(!model || !sample)(
 		try {
 			const wav = path.join(directory, "boundary.wav");
 			await fs.writeFile(wav, Buffer.concat([header, pcm]));
-			const baseline = await transcribeParakeetAudio(sample!, model!);
+			const transcribe = createParakeetTranscriber();
+			const baseline = await transcribe(sample!, model!);
 			let ticks = 0;
 			const interval = setInterval(() => ticks++, 10);
 			let cues;
 			try {
-				cues = await transcribeParakeetAudio(wav, model!);
+				cues = await transcribe(wav, model!);
 			} finally {
 				clearInterval(interval);
 			}
