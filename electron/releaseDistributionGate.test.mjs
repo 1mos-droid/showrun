@@ -128,6 +128,7 @@ function smokeFixture(platform = "darwin") {
 							"recordly-metal-export",
 							"recordly-system-cursors",
 							"recordly-native-cursor-monitor",
+							"showrun-input",
 							"whisper-cli",
 							"whisper-runtime.json",
 						]

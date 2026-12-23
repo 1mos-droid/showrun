@@ -49,6 +49,7 @@ const helpers = [
 		source: "NativeCursorMonitor.swift",
 		output: "recordly-native-cursor-monitor",
 	},
+	{ source: "InputHelper.swift", output: "showrun-input" },
 ];
 
 const swiftcCheck = spawnSync("swiftc", ["--version"], { encoding: "utf8" });

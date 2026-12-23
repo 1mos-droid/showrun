@@ -210,6 +210,7 @@ function getExpectedNativeHelperFiles(archTag) {
 				label: "Native cursor monitor helper",
 				executable: true,
 			},
+			{ name: "showrun-input", label: "Pointer and keyboard helper", executable: true },
 			{ name: "whisper-cli", label: "Whisper CLI runtime", executable: true },
 			{ name: "whisper-runtime.json", label: "Whisper runtime manifest" },
 		];

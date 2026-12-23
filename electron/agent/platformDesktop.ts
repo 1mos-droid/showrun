@@ -1,14 +1,14 @@
+import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { desktopCapturer, nativeImage, screen } from "electron";
-import { getNativeMacWindowSources } from "../ipc/cursor/bounds";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
-import { getLinuxPortalCaptureBinaryPath } from "../ipc/paths/binaries";
+import { ensureMacInputBinary, getLinuxPortalCaptureBinaryPath } from "../ipc/paths/binaries";
 import { broadcastSelectedSourceChange, getDesktopSources } from "../ipc/register/sources";
 import { setSelectedSource } from "../ipc/state";
-import { parseWindowId } from "../ipc/utils";
 import { desktopKind } from "./desktopKind";
 import { type AgentDesktop, ElectronDesktop, type InputDriver } from "./electronDesktop";
 import { HyprlandDesktop } from "./hyprlandDesktop";
+import { startLineHelper } from "./input/lineHelper";
 import { createMacInput } from "./input/macInput";
 import { createWindowsInput } from "./input/windowsInput";
 import { createX11Input } from "./input/x11Input";
@@ -123,13 +123,12 @@ export function createAgentDesktop(env: NodeJS.ProcessEnv = process.env): AgentD
 		case "macos":
 			return electronDesktop(
 				"macOS",
-				createMacInput({
-					appForWindow: async (address) => {
-						const id = parseWindowId(address);
-						const sources = await getNativeMacWindowSources({ maxAgeMs: 1000 });
-						const match = sources.find((source) => parseWindowId(source.id) === id);
-						return match?.appName ?? null;
-					},
+				createMacInput(async () => {
+					const program = await ensureMacInputBinary();
+					return startLineHelper({
+						name: "macOS input helper",
+						spawn: () => spawn(program),
+					});
 				}),
 			);
 		case "x11":

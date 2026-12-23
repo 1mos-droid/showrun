@@ -1,7 +1,8 @@
-import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import type { ScreenPoint } from "../../ipc/cursor/linuxWaylandPointer";
 import type { InputDriver } from "../electronDesktop";
 import type { Chord } from "../keyChord";
+import { keepLineHelper, type LineHelper, startLineHelper } from "./lineHelper";
 
 // Windows, through its own SendInput, from one long-running PowerShell
 // helper so each action costs a line on stdin, not a new process. Nothing
@@ -23,6 +24,7 @@ public static class ShowrunInput {
 	[DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
 	[DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr value);
 	[DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+	[DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
 	[DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window, int command);
 	[DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
 	[DllImport("user32.dll")] static extern bool IsWindow(IntPtr window);
@@ -65,10 +67,13 @@ public static class ShowrunInput {
 		var window = new IntPtr(handle);
 		if (!IsWindow(window)) throw new Exception("That window has closed");
 		if (IsIconic(window)) ShowWindow(window, 9);
-		// Windows only lets the app that last had input bring a window forward;
-		// a tap of Alt counts as that input.
-		Send(new[] { Key(0x12, 0, 0), Key(0x12, 0, 2) });
-		if (!SetForegroundWindow(window)) throw new Exception("Windows did not bring the window forward");
+		if (GetForegroundWindow() == window) return;
+		// Windows only lets the app that last had input bring a window forward; a tap of
+		// Alt counts as that input. The unused key in between keeps Alt from opening a menu.
+		Send(new[] { Key(0x12, 0, 0), Key(0xE8, 0, 0), Key(0xE8, 0, 2), Key(0x12, 0, 2) });
+		SetForegroundWindow(window);
+		for (int n = 0; n < 40 && GetForegroundWindow() != window; n++) System.Threading.Thread.Sleep(25);
+		if (GetForegroundWindow() != window) throw new Exception("Windows did not bring the window forward");
 	}
 }
 '@
@@ -174,131 +179,41 @@ export function windowsHandle(address: string): string {
 	return match[1];
 }
 
-type Helper = { send(line: string): Promise<void>; close(): void };
-
 function encodeCommand(script: string) {
 	return Buffer.from(script, "utf16le").toString("base64");
 }
 
-/** Starts the PowerShell helper and answers one command per line. */
-export function startWindowsHelper(
-	spawnHelper: () => ChildProcessWithoutNullStreams = () =>
-		spawn(
-			"powershell.exe",
-			[
-				"-NoLogo",
-				"-NoProfile",
-				"-NonInteractive",
-				"-ExecutionPolicy",
-				"Bypass",
-				"-EncodedCommand",
-				encodeCommand(WINDOWS_INPUT_SCRIPT),
-			],
-			{ windowsHide: true },
-		),
-	startTimeoutMs = 30_000,
-	commandTimeoutMs = 10_000,
-): Helper {
-	const child = spawnHelper();
-	const waiting: Array<{ resolve: () => void; reject: (error: Error) => void }> = [];
-	let buffer = "";
-	let failed: Error | null = null;
-	let ready: () => void = () => undefined;
-	const started = new Promise<void>((resolve) => {
-		ready = resolve;
+/** Starts the PowerShell helper. Compiling its C# takes a second or two. */
+export function startWindowsHelper(): LineHelper {
+	return startLineHelper({
+		name: "Windows input helper",
+		spawn: () =>
+			spawn(
+				"powershell.exe",
+				[
+					"-NoLogo",
+					"-NoProfile",
+					"-NonInteractive",
+					"-ExecutionPolicy",
+					"Bypass",
+					"-EncodedCommand",
+					encodeCommand(WINDOWS_INPUT_SCRIPT),
+				],
+				{ windowsHide: true },
+			),
 	});
-	// Compiling the helper takes a second or two; much longer means it is stuck.
-	const startTimer = setTimeout(
-		() => fail(new Error("The Windows input helper did not start")),
-		startTimeoutMs,
-	);
-	startTimer.unref?.();
-	const fail = (error: Error) => {
-		if (failed) return;
-		failed = error;
-		ready();
-		for (const entry of waiting.splice(0)) entry.reject(error);
-	};
-	child.stdout.setEncoding("utf8");
-	child.stdout.on("data", (chunk: string) => {
-		buffer += chunk;
-		let newline = buffer.indexOf("\n");
-		while (newline >= 0) {
-			const line = buffer.slice(0, newline).trim();
-			buffer = buffer.slice(newline + 1);
-			if (line === "ready") {
-				clearTimeout(startTimer);
-				ready();
-			} else if (line === "ok") waiting.shift()?.resolve();
-			else if (line.startsWith("err ")) waiting.shift()?.reject(new Error(line.slice(4)));
-			newline = buffer.indexOf("\n");
-		}
-	});
-	child.on("error", (error) => fail(new Error(`Could not start PowerShell: ${error.message}`)));
-	// Writing to a helper that just exited throws EPIPE; treat it as stopped.
-	child.stdin.on("error", () => fail(new Error("The Windows input helper stopped")));
-	child.on("exit", () => {
-		clearTimeout(startTimer);
-		fail(new Error("The Windows input helper stopped"));
-	});
-	return {
-		async send(line) {
-			await started;
-			if (failed) throw failed;
-			await new Promise<void>((resolve, reject) => {
-				// A stuck helper would hold every later action, so give up on it and let
-				// the next action start a new one. Typing waits between keys.
-				const timer = setTimeout(
-					() => {
-						fail(new Error("The Windows input helper stopped answering"));
-						child.kill();
-					},
-					commandTimeoutMs + line.length * 20,
-				);
-				timer.unref?.();
-				waiting.push({
-					resolve: () => {
-						clearTimeout(timer);
-						resolve();
-					},
-					reject: (error) => {
-						clearTimeout(timer);
-						reject(error);
-					},
-				});
-				child.stdin.write(`${line}\n`);
-			});
-		},
-		close() {
-			clearTimeout(startTimer);
-			child.stdin.end();
-			child.kill();
-		},
-	};
 }
 
 export function createWindowsInput(options: {
 	/** Display coordinates (DIP) to physical pixels. */
 	toNative(point: ScreenPoint): ScreenPoint;
-	helper?: () => Helper;
+	helper?: () => LineHelper;
 	sleep?: (ms: number) => Promise<void>;
 }): InputDriver {
-	let helper: Helper | null = null;
+	const helper = keepLineHelper(options.helper ?? startWindowsHelper);
+	const send = (line: string) => helper.send(line);
 	const sleep =
 		options.sleep ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)));
-	const send = async (line: string) => {
-		helper ??= (options.helper ?? (() => startWindowsHelper()))();
-		try {
-			await helper.send(line);
-		} catch (error) {
-			// A helper that died is started again on the next action.
-			if (/stopped|did not start|Could not start/.test(String(error))) {
-				helper?.close();
-				helper = null;
-			}
-			throw error;
-		}
-	};
 	return {
 		glide: async (points, frameMs) => {
 			for (const [index, point] of points.entries()) {
@@ -323,9 +238,6 @@ export function createWindowsInput(options: {
 		focus: async (window) => {
 			await send(`focus ${windowsHandle(window.address)}`);
 		},
-		close: () => {
-			helper?.close();
-			helper = null;
-		},
+		close: () => helper.close(),
 	};
 }

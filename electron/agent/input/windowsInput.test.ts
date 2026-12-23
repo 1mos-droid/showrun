@@ -1,44 +1,12 @@
-import { EventEmitter } from "node:events";
-import { PassThrough } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
+import { startLineHelper } from "./lineHelper";
+import { fakeHelperProcess } from "./lineHelper.fixture";
 import {
 	createWindowsInput,
-	startWindowsHelper,
 	WINDOWS_INPUT_SCRIPT,
 	windowsHandle,
 	windowsKeysCommand,
 } from "./windowsInput";
-
-/** A stand-in for the PowerShell helper that answers each line. */
-function fakeChild(answer: (line: string) => string | null = () => "ok") {
-	const child = new EventEmitter() as EventEmitter & {
-		stdin: PassThrough;
-		stdout: PassThrough;
-		stderr: PassThrough;
-		kill: () => void;
-		lines: string[];
-	};
-	child.stdin = new PassThrough();
-	child.stdout = new PassThrough();
-	child.stderr = new PassThrough();
-	child.lines = [];
-	child.kill = vi.fn(() => child.emit("exit", 0));
-	let pending = "";
-	child.stdin.on("data", (chunk: Buffer) => {
-		pending += chunk.toString();
-		let newline = pending.indexOf("\n");
-		while (newline >= 0) {
-			const line = pending.slice(0, newline);
-			pending = pending.slice(newline + 1);
-			child.lines.push(line);
-			const reply = answer(line);
-			if (reply !== null) child.stdout.write(`${reply}\r\n`);
-			newline = pending.indexOf("\n");
-		}
-	});
-	setImmediate(() => child.stdout.write("ready\r\n"));
-	return child;
-}
 
 describe("Windows key chords", () => {
 	it("maps keys to virtual-key codes", () => {
@@ -73,6 +41,8 @@ describe("Windows input helper", () => {
 	it("is one script with no outside programs", () => {
 		expect(WINDOWS_INPUT_SCRIPT).toContain("SendInput");
 		expect(WINDOWS_INPUT_SCRIPT).toContain("SetProcessDpiAwarenessContext");
+		// A bare tap of Alt would open the menu of the window in front.
+		expect(WINDOWS_INPUT_SCRIPT).toContain("Key(0x12, 0, 0), Key(0xE8, 0, 0)");
 		// -EncodedCommand has to fit on a Windows command line.
 		expect(Buffer.from(WINDOWS_INPUT_SCRIPT, "utf16le").toString("base64").length).toBeLessThan(
 			30_000,
@@ -80,11 +50,11 @@ describe("Windows input helper", () => {
 	});
 
 	it("sends one line per action and waits for each answer", async () => {
-		const child = fakeChild();
+		const child = fakeHelperProcess();
 		const sleep = vi.fn(async () => undefined);
 		const input = createWindowsInput({
 			toNative: ({ x, y }) => ({ x: x * 1.25, y: y * 1.25 }),
-			helper: () => startWindowsHelper(() => child as never),
+			helper: () => startLineHelper({ name: "helper", spawn: () => child }),
 			sleep,
 		});
 		await input.glide(
@@ -119,52 +89,5 @@ describe("Windows input helper", () => {
 		]);
 		expect(sleep).toHaveBeenCalledOnce();
 		input.close?.();
-	});
-
-	it("passes on the helper's errors", async () => {
-		const child = fakeChild((line) =>
-			line.startsWith("focus") ? "err That window has closed" : "ok",
-		);
-		const helper = startWindowsHelper(() => child as never);
-		await expect(helper.send("focus 1")).rejects.toThrow("That window has closed");
-		await expect(helper.send("move 1 1")).resolves.toBeUndefined();
-	});
-
-	it("starts a new helper after one stops", async () => {
-		const children = [fakeChild(() => null), fakeChild()];
-		const spawned = vi.fn(() => children.shift() as never);
-		const input = createWindowsInput({
-			toNative: (point) => point,
-			helper: () => startWindowsHelper(spawned),
-		});
-		const first = input.scroll(0, 1);
-		await new Promise((resolve) => setImmediate(resolve));
-		await new Promise((resolve) => setImmediate(resolve));
-		(spawned.mock.results[0].value as EventEmitter).emit("exit", 1);
-		await expect(first).rejects.toThrow("stopped");
-		await expect(input.scroll(0, 1)).resolves.toBeUndefined();
-		expect(spawned).toHaveBeenCalledTimes(2);
-	});
-
-	it("gives up on a helper that stops answering, so the next action starts a new one", async () => {
-		const stuck = fakeChild(() => null);
-		const helper = startWindowsHelper(() => stuck as never, 1000, 20);
-		await expect(helper.send("move 1 1")).rejects.toThrow("stopped answering");
-		await expect(helper.send("move 1 1")).rejects.toThrow("stopped answering");
-	});
-
-	it("treats a write to a helper that just exited as stopped", async () => {
-		const child = fakeChild();
-		const helper = startWindowsHelper(() => child as never);
-		await helper.send("move 1 1");
-		child.stdin.emit("error", Object.assign(new Error("write EPIPE"), { code: "EPIPE" }));
-		await expect(helper.send("move 2 2")).rejects.toThrow("stopped");
-	});
-
-	it("gives up on a helper that never starts", async () => {
-		const child = fakeChild();
-		child.stdout.write = () => true;
-		const helper = startWindowsHelper(() => child as never, 20);
-		await expect(helper.send("move 1 1")).rejects.toThrow("did not start");
 	});
 });
