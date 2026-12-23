@@ -129,10 +129,13 @@ export function createStepLog(options: {
 		/**
 		 * Saves the finished take's steps next to its video, once. Native
 		 * recorders finish the video before the recording is marked as stopped,
-		 * so this ends the take when nothing has yet.
+		 * and say so with `nativeStop`: their video is the running take's, so a
+		 * take that ended earlier without being saved, as when it was
+		 * cancelled, never lands beside it. Otherwise the video is the take that
+		 * ended last, even when the next one has started.
 		 */
-		async save(videoPath: string) {
-			if (!finished) end();
+		async save(videoPath: string, options: { nativeStop?: boolean } = {}) {
+			if (options.nativeStop ? logging : !finished) end();
 			const file = finished;
 			finished = undefined;
 			if (!file?.steps.length) return;

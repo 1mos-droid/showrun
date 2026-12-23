@@ -121,11 +121,28 @@ describe("step log", () => {
 		log.chapter("Second");
 		await log.save(first);
 		// Native recorders save before the recording is marked as stopped.
-		await log.save(second);
+		await log.save(second, { nativeStop: true });
 		const title = async (file: string) =>
 			JSON.parse(await fs.readFile(agentStepsPath(file), "utf8")).steps[0].note;
 		expect(await title(first)).toBe("First");
 		expect(await title(second)).toBe("Second");
+	});
+
+	it("never saves a cancelled take beside the next native recording", async () => {
+		const { log } = setup();
+		const file = await video();
+		log.begin();
+		await log.record("type", undefined, async (draft) => {
+			draft.text = "from the cancelled take";
+		});
+		// Stopped and discarded, so its video is never saved.
+		log.end();
+		log.begin();
+		log.chapter("Retake");
+		await log.save(file, { nativeStop: true });
+		const saved = JSON.parse(await fs.readFile(agentStepsPath(file), "utf8"));
+		expect(saved.steps.map((step: { note?: string }) => step.note)).toEqual(["Retake"]);
+		expect(JSON.stringify(saved)).not.toContain("cancelled take");
 	});
 
 	it("writes nothing for a take without agent steps", async () => {

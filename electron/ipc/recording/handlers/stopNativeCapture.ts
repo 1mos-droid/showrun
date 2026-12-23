@@ -13,7 +13,8 @@ export async function stopNativeCapture(mode: "initial" | "supplemental" = "init
 		if (process.platform === "linux" && isLinuxPortalCaptureActive()) {
 			try {
 				const result = await stopLinuxPortalCapture(mode);
-				if (result.success && result.path) await saveAgentSteps(result.path);
+				if (result.success && result.path)
+					await saveAgentSteps(result.path, { nativeStop: true });
 				return result;
 			} catch (error) {
 				return {

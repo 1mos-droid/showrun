@@ -69,6 +69,7 @@ import {
 	pauseCursorCaptureAtBoundary,
 	persistPendingCursorTelemetry,
 	pushCursorSample,
+	recordedAreaPoint,
 	releaseWaylandButton,
 	resetCursorCaptureClock,
 	resumeCursorCapture,
@@ -582,4 +583,51 @@ it("binds a picker share to the recording like a monitor", () => {
 	} finally {
 		clearPortalPicker();
 	}
+});
+
+describe("where an agent's point falls in the recording", () => {
+	const platform = process.platform;
+	beforeEach(() => {
+		Object.defineProperty(process, "platform", { value: "linux" });
+		vi.mocked(getScreen).mockReturnValue({
+			getPrimaryDisplay: () => ({ scaleFactor: 1 }),
+			getDisplayNearestPoint: () => ({ scaleFactor: 1 }),
+			getAllDisplays: () => [{ id: 2, bounds: { x: 1920, y: 0, width: 1000, height: 500 } }],
+		} as unknown as ReturnType<typeof getScreen>);
+	});
+	afterEach(() => {
+		Object.defineProperty(process, "platform", { value: platform });
+		vi.mocked(getScreen).mockReset();
+		setSelectedSource(null);
+		setSelectedWindowBounds(null);
+	});
+
+	it("places a point in a recorded window, and nowhere outside it", () => {
+		setSelectedSource({ id: "window:7:0", name: "Notes" });
+		setSelectedWindowBounds({ x: 100, y: 50, width: 400, height: 300 });
+		expect(recordedAreaPoint({ x: 300, y: 200 })).toEqual({ cx: 0.5, cy: 0.5 });
+		expect(recordedAreaPoint({ x: 50, y: 50 })).toBeNull();
+	});
+
+	it("leaves a window recording's points out until its bounds are known", () => {
+		setSelectedSource({ id: "window:7:0", name: "Notes" });
+		expect(recordedAreaPoint({ x: 300, y: 200 })).toBeNull();
+	});
+
+	it("places a point in a recorded area, not the whole display", () => {
+		setSelectedSource({
+			id: "area:1",
+			name: "Area",
+			display_id: "2",
+			area: { x: 2020, y: 100, width: 200, height: 100 },
+		});
+		expect(recordedAreaPoint({ x: 2120, y: 125 })).toEqual({ cx: 0.5, cy: 0.25 });
+		expect(recordedAreaPoint({ x: 1930, y: 10 })).toBeNull();
+	});
+
+	it("places a point on a recorded display", () => {
+		setSelectedSource({ id: "screen:2:0", name: "Right", display_id: "2" });
+		expect(recordedAreaPoint({ x: 2420, y: 250 })).toEqual({ cx: 0.5, cy: 0.5 });
+		expect(recordedAreaPoint({ x: 100, y: 100 })).toBeNull();
+	});
 });

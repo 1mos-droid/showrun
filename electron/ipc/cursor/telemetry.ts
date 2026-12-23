@@ -360,6 +360,53 @@ export function getNormalizedCursorPoint() {
 	return { cx, cy };
 }
 
+/**
+ * Where a desktop point, in Electron's DIP coordinates, falls in what is
+ * being recorded (a window, an area or a display), or null outside it. It
+ * maps like getNormalizedCursorPoint but for any point, and does not clamp.
+ */
+export function recordedAreaPoint(point: { x: number; y: number }) {
+	const inside = (cx: number, cy: number) =>
+		cx >= 0 && cy >= 0 && cx <= 1 && cy <= 1 ? { cx, cy } : null;
+	const screen = getScreen();
+	const isWindowSource = selectedSource?.id?.startsWith("window:") === true;
+	if (isWindowSource && process.platform === "win32" && windowsNativeCaptureActive) {
+		const captureSize = windowsWindowCaptureSize;
+		const hasCaptureSize = captureSize && captureSize.sourceId === selectedSource?.id;
+		const physicalOrigin =
+			(hasCaptureSize ? captureSize.physicalOrigin : undefined) ??
+			selectedWindowBounds?.physicalOrigin;
+		if (physicalOrigin && hasCaptureSize) {
+			const pixel = screen.dipToScreenPoint(point);
+			return inside(
+				(pixel.x - physicalOrigin.x) / captureSize.width,
+				(pixel.y - physicalOrigin.y) / captureSize.height,
+			);
+		}
+	}
+	const area = isWindowSource ? selectedWindowBounds : getSourceArea(selectedSource);
+	if (area) {
+		const primarySf =
+			process.platform !== "darwin" ? screen.getPrimaryDisplay().scaleFactor || 1 : 1;
+		const sf =
+			process.platform === "win32" || process.platform === "darwin"
+				? 1
+				: screen.getDisplayNearestPoint({ x: area.x / primarySf, y: area.y / primarySf })
+						.scaleFactor || 1;
+		return inside(
+			(point.x - area.x / sf) / Math.max(1, area.width / sf),
+			(point.y - area.y / sf) / Math.max(1, area.height / sf),
+		);
+	}
+	if (isWindowSource) return null;
+	const bounds = capturedDisplay()?.bounds;
+	if (!bounds) return null;
+	return inside(
+		(point.x - bounds.x) / Math.max(1, bounds.width),
+		(point.y - bounds.y) / Math.max(1, bounds.height),
+	);
+}
+
 export function getHookCursorScreenPoint(
 	event:
 		| {
