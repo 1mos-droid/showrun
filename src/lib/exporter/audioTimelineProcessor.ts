@@ -1,6 +1,7 @@
 import type { SpeedRegion } from "@/components/video-editor/types";
 import { AudioProcessorBase } from "./audioProcessorBase";
 import type { TimelineSlice, TrimLikeRegion } from "./audioProcessorShared";
+import { OverlapSearch } from "./overlapSearch";
 
 export class AudioTimelineProcessor extends AudioProcessorBase {
 	protected buildTimelineSlices(
@@ -284,6 +285,7 @@ export class AudioTimelineProcessor extends AudioProcessorBase {
 			window[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (windowSize - 1)));
 		}
 
+		const search = new OverlapSearch(channels, hopOut, searchRange * 2);
 		let inOffset = workStartIn;
 		let outOffset = 0;
 
@@ -306,26 +308,14 @@ export class AudioTimelineProcessor extends AudioProcessorBase {
 			const maxSearch = Math.min(workEndIn - windowSize, inOffset + searchRange);
 
 			if (maxSearch > minSearch) {
-				let maxCorr = -Infinity;
-				let bestDelta = 0;
-
-				for (let testOffset = minSearch; testOffset <= maxSearch; testOffset += 4) {
-					let corr = 0;
-					for (let i = 0; i < hopOut; i += 4) {
-						if (outOffset + i < workOutSamples && testOffset + i < workEndIn) {
-							for (let c = 0; c < channels; c++) {
-								corr +=
-									workOutDataByChannel[c][outOffset + i] *
-									inDataByChannel[c][testOffset + i];
-							}
-						}
-					}
-					if (corr > maxCorr) {
-						maxCorr = corr;
-						bestDelta = testOffset - inOffset;
-					}
-				}
-				bestOffset = inOffset + bestDelta;
+				bestOffset =
+					search.find(
+						workOutDataByChannel,
+						outOffset,
+						inDataByChannel,
+						minSearch,
+						maxSearch,
+					) ?? inOffset;
 			}
 
 			for (let i = 0; i < windowSize; i++) {
