@@ -13,6 +13,7 @@ import { useShortcuts } from "@/contexts/ShortcutsContext";
 import { captureProjectThumbnailCanvas } from "@/lib/projectThumbnailCanvas";
 import { matchesShortcut, OPEN_EXPORT_MENU_SHORTCUT } from "@/lib/shortcuts";
 import { uiSpring } from "@/lib/uiSpring";
+import { PAID_PLANS } from "@/shared/paidPlans";
 import { CloudShareButton } from "../cloud/CloudShareButton";
 import { getProjectShare, isProjectShareStale } from "../cloud/projectShareLinks";
 import { ExportSettingsMenu } from "../ExportSettingsMenu";
@@ -60,7 +61,7 @@ type Props = {
 export function EditorExportMenu(props: Props) {
 	const { t: uiText } = useUiLocale();
 	const billing = useOptionalBilling();
-	const openPricing = billing?.openPricing;
+	const openPricing = PAID_PLANS ? billing?.openPricing : undefined;
 	const shareLinkLabel = uiText("ui.createShareLink");
 	const saveToDeviceLabel = uiText("ui.saveToDevice", "Save to device");
 	const { publishDestination: destination, setPublishDestination: setDestination } =

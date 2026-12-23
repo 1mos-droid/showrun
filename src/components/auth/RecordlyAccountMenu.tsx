@@ -19,6 +19,7 @@ import { SlidingHighlightGroup } from "@/components/ui/sliding-highlight";
 import type { SettingsSection } from "@/components/video-editor/SettingsSections";
 import { useI18n } from "@/contexts/I18nContext";
 import { signOutRecordly } from "@/lib/auth/recordlyAuth";
+import { PAID_PLANS } from "@/shared/paidPlans";
 
 export function RecordlyAccountMenu({
 	onSignIn,
@@ -42,7 +43,8 @@ export function RecordlyAccountMenu({
 	const contextUser = useContext(AccountProfileContext);
 	const user = suppliedUser === undefined ? contextUser : suppliedUser;
 	const profile = getAccountProfile(user);
-	const billing = useBilling();
+	const { status } = useBilling();
+	const plus = PAID_PLANS && status?.billing.plan === "pro";
 	const [open, setOpen] = useState(false);
 	const [accountOpen, setAccountOpen] = useState(false);
 	const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -86,12 +88,10 @@ export function RecordlyAccountMenu({
 					>
 						<span className="relative inline-flex shrink-0">
 							<AccountAvatar user={user} className={compact ? "!size-7" : "size-6"} />
-							{compact && billing.status?.billing.plan === "pro" && (
-								<PlusBadge className="plus-badge--avatar" />
-							)}
+							{compact && plus && <PlusBadge className="plus-badge--avatar" />}
 						</span>
 						{!compact && <span className="truncate">{profile.name}</span>}
-						{!compact && billing.status?.billing.plan === "pro" && <PlusBadge />}
+						{!compact && plus && <PlusBadge />}
 					</Button>
 				</PopoverTrigger>
 				<PopoverContent
@@ -117,7 +117,7 @@ export function RecordlyAccountMenu({
 									{profile.name}
 								</span>
 								<span className="mt-1 block text-xs text-muted">
-									{billing.status?.billing.plan === "pro" ? (
+									{plus ? (
 										<span
 											aria-label={t(
 												"settings.account.plusPlan",

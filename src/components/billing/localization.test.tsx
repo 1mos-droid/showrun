@@ -33,6 +33,7 @@ vi.mock("./BillingProvider", () => ({
 	useBilling: () => billing(),
 	useOptionalBilling: () => billing(),
 }));
+vi.mock("@/shared/paidPlans", () => ({ PAID_PLANS: true }));
 vi.mock("@/components/video-editor/cloud/endpoint", () => ({
 	CLOUD_SHARE_ENDPOINT: "https://recordly.test",
 }));
@@ -41,7 +42,6 @@ import { EarlyBirdTag } from "./EarlyBirdTag";
 import { LegalLinks } from "./LegalLinks";
 import { PlusFeatureDetails } from "./PlusFeatureDetails";
 import { UpgradeButton } from "./UpgradeButton";
-import { UpgradeTestimonials } from "./UpgradeTestimonials";
 
 const normalizeSpaces = (text: string) => text.replace(/[\u00a0\u202f]/g, " ");
 
@@ -81,7 +81,7 @@ describe.each(SUPPORTED_LOCALES)("billing UI in %s", (locale) => {
 		expect(markup).toContain(active.messages.privacyPolicy);
 		if (locale !== "en") expect(markup).not.toContain("By continuing");
 	});
-	it("localizes benefit, promotion, upgrade and testimonial surrounding UI", () => {
+	it("localizes benefit, promotion and upgrade UI", () => {
 		active.locale = locale;
 		active.messages = JSON.parse(
 			readFileSync(
@@ -94,7 +94,6 @@ describe.each(SUPPORTED_LOCALES)("billing UI in %s", (locale) => {
 				<EarlyBirdTag />
 				<UpgradeButton />
 				<PlusFeatureDetails />
-				<UpgradeTestimonials />
 			</>,
 		);
 		expect(markup).not.toContain("{{");
@@ -106,12 +105,10 @@ describe.each(SUPPORTED_LOCALES)("billing UI in %s", (locale) => {
 		expect(markup).not.toContain("4K");
 		expect(markup).toContain(active.messages.featureWeeklyUploads.replace("{{count}}", "200"));
 		expect(markup).toContain(active.messages.benefitsPricing);
-		expect(markup).toContain(active.messages.testimonials);
 		if (locale !== "en") {
 			expect(markup).not.toContain(
 				"Commercial use requires an active Showrun Cloud subscription.",
 			);
-			expect(markup).not.toContain("Community testimonials");
 		}
 	});
 });

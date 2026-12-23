@@ -24,6 +24,7 @@ import { subscribeShareCapacityChanges } from "@/components/video-editor/cloud/s
 import { translate } from "@/contexts/I18nContext";
 import { hasElectronAppSettings, loadAppSetting, saveAppSetting } from "@/lib/appSettings";
 import { recoverBillingSession } from "@/lib/auth/recoverBillingSession";
+import { PAID_PLANS } from "@/shared/paidPlans";
 import {
 	type CloudBillingInterval,
 	type DesktopVariant,
@@ -155,7 +156,12 @@ export function BillingSessionProvider({
 	const [error, setError] = useState<string | null>(null);
 	const [needsSignIn, setNeedsSignIn] = useState(false);
 	const [catalogError, setCatalogError] = useState<string | null>(null);
-	const [pricingOpen, setPricingOpen] = useState(false);
+	const [pricingOpen, setPricingOpenState] = useState(false);
+	// One guard for every entry point: without a plan to sell, no window opens.
+	const setPricingOpen = useCallback(
+		(open: boolean) => setPricingOpenState(PAID_PLANS && open),
+		[],
+	);
 	const [pricingReason, setPricingReason] = useState<UpgradeReason>("general");
 	const [billingInterval, setBillingInterval] = useState<CloudBillingInterval>("yearly");
 	const [busy, setBusy] = useState<{
@@ -202,7 +208,7 @@ export function BillingSessionProvider({
 	const catalogRequest = useRef<symbol | null>(null);
 	const mounted = useRef(true);
 	const userId = auth.user?.id;
-	const desktopLicense = useDesktopLicense(userId, auth.accessToken);
+	const desktopLicense = useDesktopLicense(PAID_PLANS ? userId : undefined, auth.accessToken);
 	// Token rotation refreshes requests, but does not change who owns a verified
 	// plan or an open checkout. A new account lifetime also guards A → B → A.
 	const accountKey = useMemo<AccountOwner>(() => ({ userId }), [userId]);
@@ -244,6 +250,7 @@ export function BillingSessionProvider({
 
 	const refreshPublicCatalog = useCallback((fresh: boolean) => {
 		if (
+			!PAID_PLANS ||
 			!mounted.current ||
 			catalogRequest.current ||
 			!CLOUD_SHARE_ENDPOINT ||
@@ -621,7 +628,7 @@ export function BillingSessionProvider({
 			cancelled = true;
 			window.clearTimeout(timer);
 		};
-	}, [desktopCheckout, accountKey, syncDesktop, deviceRequest, pendingKey]);
+	}, [desktopCheckout, accountKey, syncDesktop, deviceRequest, pendingKey, setPricingOpen]);
 	const startBilling = async (
 		action: "checkout" | "portal" | "desktop",
 		interval: CloudBillingInterval = "monthly",
@@ -793,6 +800,7 @@ export function BillingSessionProvider({
 				refresh: () => refresh(true),
 				refreshAfterSignIn,
 				openPricing: (reason) => {
+					if (!PAID_PLANS) return;
 					// Press handlers may pass an event; anything unrecognised is a general upgrade.
 					setPricingReason(
 						typeof reason === "string" && UPGRADE_REASONS.has(reason)

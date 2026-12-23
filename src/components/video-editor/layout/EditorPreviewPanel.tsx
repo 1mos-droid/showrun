@@ -38,6 +38,7 @@ import type { useI18n } from "@/contexts/I18nContext";
 import { useI18n as useUiLocale } from "@/contexts/I18nContext";
 import { useShortcuts } from "@/contexts/ShortcutsContext";
 import { bindingsEqual, CLEAR_ALL_ZOOMS_SHORTCUT, formatBinding } from "@/lib/shortcuts";
+import { PAID_PLANS } from "@/shared/paidPlans";
 import type { AspectRatio } from "@/utils/aspectRatioUtils";
 import { AutoMask } from "../annotations/AutoMask";
 import type { useVideoEditorAudio } from "../audio/useVideoEditorAudio";
@@ -283,6 +284,7 @@ export function EditorPreviewPanel(props: Props) {
 	}>();
 	const redactLabel = uiText("editing.redact", "Redact");
 	const canRedact =
+		!PAID_PLANS ||
 		import.meta.env.DEV ||
 		billing.status?.billing.plan === "pro" ||
 		billing.desktopLicense?.result?.state === "active";

@@ -69,6 +69,7 @@ vi.mock("react", async (original) => ({
 		});
 	},
 }));
+vi.mock("@/shared/paidPlans", () => ({ PAID_PLANS: true }));
 vi.mock("@/components/auth/useRecordlyAuth", () => ({ useRecordlyAuth: () => state.auth }));
 vi.mock("@/contexts/I18nContext", () => ({
 	translate: (_key: string, fallback: string) => fallback,

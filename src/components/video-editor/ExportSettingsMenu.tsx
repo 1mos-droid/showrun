@@ -14,6 +14,7 @@ import type {
 	GifSizePreset,
 } from "@/lib/exporter";
 import { GIF_FRAME_RATES, GIF_SIZE_PRESETS, MP4_FRAME_RATES } from "@/lib/exporter";
+import { PAID_PLANS } from "@/shared/paidPlans";
 import type { GifSizeEstimateState } from "./export/useGifSizeEstimate";
 import { isValidCustomExportResolution } from "./exportDimensions";
 import { GifOptimizeSizeCheckbox } from "./GifOptimizeSizeCheckbox";
@@ -388,7 +389,8 @@ export function ExportSettingsMenu({
 						)}
 					</div>
 				)}
-				{billing?.officialRelease &&
+				{PAID_PLANS &&
+					billing?.officialRelease &&
 					billing.desktopLicense?.result?.state !== "active" &&
 					billing.status?.billing.plan !== "pro" && (
 						<div className="space-y-1">

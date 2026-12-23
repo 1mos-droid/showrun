@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { useScopedT } from "@/contexts/I18nContext";
 import { loadAppSetting, saveAppSetting } from "@/lib/appSettings";
+import { PAID_PLANS } from "@/shared/paidPlans";
 import { type UpgradeReason, useOptionalBilling } from "./BillingProvider";
 
 const EXPORT_UPGRADE_PROMPT_DELAY_MS = 1_500;
@@ -62,7 +63,7 @@ export function useExportUpgradePrompt() {
 	useEffect(() => cancelExportUpgradePrompt, [cancelExportUpgradePrompt]);
 
 	const scheduleExportUpgradePrompt = useCallback(() => {
-		if (import.meta.env.DEV) return;
+		if (!PAID_PLANS || import.meta.env.DEV) return;
 		cancelExportUpgradePrompt();
 		timer.current = window.setTimeout(() => {
 			timer.current = undefined;

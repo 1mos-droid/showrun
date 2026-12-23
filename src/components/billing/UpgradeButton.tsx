@@ -1,10 +1,11 @@
 import { Button } from "@heroui/react";
 import { useScopedT } from "@/contexts/I18nContext";
+import { PAID_PLANS } from "@/shared/paidPlans";
 import { useBilling } from "./BillingProvider";
 import { getDiscountPercent, getPlusPrice } from "./pricingOffer";
 
 export function showUpgradePromotion() {
-	return !import.meta.env.DEV;
+	return PAID_PLANS && !import.meta.env.DEV;
 }
 
 export function UpgradeButton({
