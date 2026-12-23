@@ -617,6 +617,8 @@ function createMcpServer(
 				return failure(error);
 			} finally {
 				state.startingRecording = false;
+				// A take started by hand later on records something else.
+				if (!recording.isRecording()) steps.setTarget(undefined);
 			}
 		},
 	);

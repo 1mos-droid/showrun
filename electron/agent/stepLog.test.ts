@@ -133,6 +133,39 @@ describe("step log", () => {
 			expect((await fs.stat(agentStepsPath(file))).mode & 0o777).toBe(0o600);
 	});
 
+	it("takes places from the recorded pointer where the desktop doesn't tell what is recorded", async () => {
+		const file = await video();
+		let time = 0;
+		const log = createStepLog({
+			elapsedMs: () => time,
+			area: () => null,
+			cursor: async () => [{ timeMs: 400, cx: 0.3, cy: 0.7, interactionType: "move" }],
+		});
+		log.begin();
+		await log.record("click", undefined, async (draft) => {
+			Object.assign(draft, { at: { x: 500, y: 600 }, button: "left" });
+			time = 500;
+		});
+		await log.record("keys", undefined, async (draft) => {
+			draft.keys = "enter";
+		});
+		await log.save(file, { nativeStop: true });
+		const { steps } = JSON.parse(await fs.readFile(agentStepsPath(file), "utf8"));
+		expect(steps[0].at).toEqual({ cx: 0.3, cy: 0.7 });
+		expect(steps[1].at).toBeUndefined();
+	});
+
+	it("remembers the size a window had first", async () => {
+		const { log, area } = setup();
+		log.setTarget({ kind: "window", title: "Notes" });
+		log.begin();
+		await log.record("click", undefined, async () => undefined);
+		area.width = 900;
+		await log.record("click", undefined, async () => undefined);
+		log.end();
+		expect(log.current().target?.size).toEqual({ width: 100, height: 100 });
+	});
+
 	it("saves each take with its own video, even when the next has started", async () => {
 		const { log } = setup();
 		const first = await video();

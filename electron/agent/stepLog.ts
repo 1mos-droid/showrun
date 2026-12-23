@@ -1,4 +1,3 @@
-import fs from "node:fs/promises";
 import {
 	AGENT_STEPS_VERSION,
 	type AgentStep,
@@ -7,15 +6,18 @@ import {
 	type AgentStepPoint,
 	type AgentStepsFile,
 	type AgentStepsTarget,
-	agentStepsPath,
 	newStepId,
 } from "../../src/shared/agentSteps";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
+import type { CursorTelemetryPoint } from "../ipc/types";
 import type { TextBox } from "./screenText";
+import { writeStepsFile } from "./steps/stepsFile";
+import { placeSteps, stepsFromCursor } from "./steps/stepsFromCursor";
 
 // Keeps a log of what an agent does while a recording runs. It is what lets
 // Showrun shoot a demo again, cut the pauses while the agent thinks, and write
-// chapters and captions from the agent's own words.
+// chapters and captions from the agent's own words. A take someone records by
+// hand gets its steps from the clicks when it is saved.
 
 /** Enough for a very long demo; a runaway agent cannot fill memory. */
 export const MAX_LOGGED_STEPS = 5000;
@@ -23,7 +25,7 @@ export const MAX_LOGGED_STEPS = 5000;
 /** What a tool adds to its step while it runs. Points and the box are on the desktop. */
 export type StepDraft = Omit<
 	AgentStep,
-	"id" | "action" | "startMs" | "endMs" | "at" | "to" | "box"
+	"id" | "action" | "startMs" | "endMs" | "at" | "to" | "box" | "near"
 > & {
 	/** The step this one plays again; any other step gets an id of its own. */
 	id?: string;
@@ -31,6 +33,7 @@ export type StepDraft = Omit<
 	to?: ScreenPoint;
 	/** Around the label. */
 	box?: TextBox;
+	near?: { text: string; box: TextBox };
 };
 
 export type StepRecorder = {
@@ -84,20 +87,30 @@ export function createStepLog(options: {
 	elapsedMs: () => number;
 	/** The part of the desktop being recorded; null while it isn't known. */
 	area: () => TextBox | null;
+	/** What the recorder captures, as far as it knows. */
+	source?: () => AgentStepsTarget | undefined;
+	/** The pointer and its clicks, saved with a finished video. */
+	cursor?: (videoPath: string) => Promise<CursorTelemetryPoint[]>;
 }) {
 	let logging = false;
 	let steps: AgentStep[] = [];
 	let target: AgentStepsTarget | undefined;
 	let nextTarget: AgentStepsTarget | undefined;
+	/** Steps on a place that isn't known, because the recorded area isn't. */
+	let unplaced = new Set<string>();
 	/** Changes with every take, so a slow action never lands in the next one. */
 	let take = 0;
 	/** A finished take whose video is still being written. */
-	let finished: AgentStepsFile | undefined;
+	let finished: { file: AgentStepsFile; unplaced: Set<string> } | undefined;
 
 	const add = (step: AgentStep) => {
 		if (steps.length < MAX_LOGGED_STEPS) steps.push(step);
 	};
 	const now = () => Math.max(0, Math.round(options.elapsedMs()));
+	/** A window keeps the size that it had first; a step may change it later. */
+	const noteSize = (area: TextBox | null) => {
+		if (target && area && !target.size) target = { ...target, size: sizeOf(area) };
+	};
 
 	const recorder: StepRecorder = {
 		async record(action, note, work) {
@@ -115,13 +128,15 @@ export function createStepLog(options: {
 			});
 			// The take can end during an action; the clock has stopped by then.
 			if (!logging || take !== current) return result;
-			const { id, at, to, box, text, secret, ...rest } = draft;
+			const { id = newStepId(), at, to, box, near, text, secret, ...rest } = draft;
 			const atPoint = at && pointIn(area, at);
 			const toPoint = to && pointIn(area, to);
 			const labelBox = box && boxIn(area, box);
-			if (target && area) target = { ...target, size: sizeOf(area) };
+			const nearBox = near && boxIn(area, near.box);
+			if (at && !area) unplaced.add(id);
+			noteSize(area);
 			add({
-				id: id ?? newStepId(),
+				id,
 				action,
 				startMs,
 				endMs: Math.max(startMs, now()),
@@ -130,6 +145,7 @@ export function createStepLog(options: {
 				...(atPoint ? { at: atPoint } : {}),
 				...(toPoint ? { to: toPoint } : {}),
 				...(labelBox ? { box: labelBox } : {}),
+				...(nearBox ? { near: { text: near.text, box: nearBox } } : {}),
 				...(secret ? { secret: true } : text !== undefined ? { text } : {}),
 			});
 			return result;
@@ -153,8 +169,11 @@ export function createStepLog(options: {
 
 	const end = () => {
 		if (!logging) return;
+		// Some shares are only known once they have started.
+		target ??= options.source?.();
+		noteSize(options.area());
 		logging = false;
-		finished = recorder.current();
+		finished = { file: recorder.current(), unplaced };
 	};
 
 	return {
@@ -163,30 +182,36 @@ export function createStepLog(options: {
 		begin() {
 			take++;
 			steps = [];
-			target = nextTarget;
+			unplaced = new Set();
+			// The recorder knows better than the agent what was picked in the end.
+			target = options.source?.() ?? nextTarget;
 			nextTarget = undefined;
 			logging = true;
 		},
 		/** The recording stopped; its steps wait for the finished video. */
 		end,
 		/**
-		 * Saves the finished take's steps next to its video, once. Native
+		 * Saves the finished take's steps next to its video, once. The pointer's
+		 * file has to be there already. Native
 		 * recorders finish the video before the recording is marked as stopped,
 		 * and say so with `nativeStop`: their video is the running take's, so a
 		 * take that ended earlier without being saved, as when it was
 		 * cancelled, never lands beside it. Otherwise the video is the take that
 		 * ended last, even when the next one has started.
 		 */
-		async save(videoPath: string, options: { nativeStop?: boolean } = {}) {
-			if (options.nativeStop ? logging : !finished) end();
-			const file = finished;
+		async save(videoPath: string, { nativeStop }: { nativeStop?: boolean } = {}) {
+			if (nativeStop ? logging : !finished) end();
+			const saved = finished;
 			finished = undefined;
-			if (!file?.steps.length) return;
-			// Only the person's own account can read what was typed.
-			await fs.writeFile(agentStepsPath(videoPath), `${JSON.stringify(file, null, "\t")}\n`, {
-				encoding: "utf8",
-				mode: 0o600,
-			});
+			if (!saved) return;
+			const { file } = saved;
+			const byHand = file.steps.length === 0;
+			const cursor =
+				byHand || saved.unplaced.size ? ((await options.cursor?.(videoPath)) ?? []) : [];
+			const steps = byHand
+				? stepsFromCursor(cursor)
+				: placeSteps(file.steps, saved.unplaced, cursor);
+			if (steps.length) await writeStepsFile(videoPath, { ...file, steps });
 		},
 	};
 }
