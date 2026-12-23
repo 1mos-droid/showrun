@@ -1,5 +1,4 @@
 import { translate } from "@/i18n/runtime";
-import { PAID_PLANS } from "@/shared/paidPlans";
 import { type CloudBillingResult, parseCloudBillingStatus } from "@/types/cloudBilling";
 import { invalidateCloudBillingReads, readCloudBilling } from "./cloudBillingReads";
 
@@ -74,17 +73,14 @@ async function readShareCapacity(
 	token: string,
 	fresh: boolean,
 ): Promise<ShareCapacity> {
-	// A server that sells plans always answers the billing route. Others may not have one.
-	const billingOptional = !PAID_PLANS;
 	let result: CloudBillingResult;
 	try {
 		result =
-			billingOptional && typeof window.electronAPI.cloudBilling !== "function"
+			typeof window.electronAPI.cloudBilling !== "function"
 				? { success: false, httpStatus: 404 }
 				: await readCloudBilling(endpoint, "status", token, fresh);
 	} catch (error) {
 		if (
-			!billingOptional ||
 			!(error instanceof Error) ||
 			!/No handler registered for ['"]cloud-billing['"]$/.test(error.message)
 		)
@@ -93,13 +89,12 @@ async function readShareCapacity(
 	}
 	if (!result.success) {
 		if (
-			!billingOptional ||
 			requiresSignIn(result) ||
 			/confirm your email/i.test(result.error ?? "") ||
 			![404, 405, 501].includes(result.httpStatus ?? 0)
 		)
 			throw capacityError(result);
-		// The share worker has no billing route. Keep its list-based cap.
+		// The share worker sells no plans and has no billing route. Keep its list-based cap.
 		const library = await window.electronAPI.cloudShareManage({
 			endpoint,
 			token,

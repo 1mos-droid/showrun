@@ -2,16 +2,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { invalidateCloudBillingReads } from "./cloudBillingReads";
 import { checkShareCapacity } from "./shareCapacity";
 
-const plans = vi.hoisted(() => ({ on: false }));
-vi.mock("@/shared/paidPlans", () => ({
-	get PAID_PLANS() {
-		return plans.on;
-	},
-}));
 const hosted = "https://share.showrun.test/api/upload";
 
 afterEach(() => {
-	plans.on = false;
 	invalidateCloudBillingReads();
 	vi.unstubAllGlobals();
 });
@@ -80,7 +73,6 @@ it("uses the refreshed token when the self-hosted list rejects authentication", 
 });
 
 it("recovers a rejected session once and verifies the refreshed token", async () => {
-	plans.on = true;
 	const billing = vi
 		.fn()
 		.mockResolvedValueOnce({ success: false, httpStatus: 401 })
@@ -88,14 +80,20 @@ it("recovers a rejected session once and verifies the refreshed token", async ()
 	const manage = mockList({ success: true, videos: [] });
 	window.electronAPI.cloudBilling = billing;
 	const refresh = vi.fn().mockResolvedValue("refreshed");
-	await expect(checkShareCapacity(hosted, "expired", refresh)).rejects.toThrow("Not found");
+	await expect(checkShareCapacity(hosted, "expired", refresh)).resolves.toEqual({
+		available: true,
+	});
 	expect(refresh).toHaveBeenCalledTimes(1);
 	expect(billing).toHaveBeenLastCalledWith({
 		endpoint: hosted,
 		token: "refreshed",
 		action: "status",
 	});
-	expect(manage).not.toHaveBeenCalled();
+	expect(manage).toHaveBeenCalledWith({
+		endpoint: hosted,
+		token: "refreshed",
+		action: "list",
+	});
 });
 
 it("stops after one rejected recovery without falling back around authentication", async () => {
@@ -138,18 +136,6 @@ it("asks for email confirmation without trying to refresh a valid session", asyn
 		checkShareCapacity("https://example.test/api/upload", "valid", refresh),
 	).rejects.toThrow("Confirm your email");
 	expect(refresh).not.toHaveBeenCalled();
-});
-
-it.each([
-	404, 405, 501,
-])("fails closed when a server that sells plans has no billing (%s)", async (httpStatus) => {
-	plans.on = true;
-	const manage = mockList({ success: true, videos: [] });
-	window.electronAPI.cloudBilling = vi.fn().mockResolvedValue({ success: false, httpStatus });
-	await expect(checkShareCapacity(hosted, "token")).rejects.toThrow(
-		"Could not check cloud storage",
-	);
-	expect(manage).not.toHaveBeenCalled();
 });
 
 it.each([
