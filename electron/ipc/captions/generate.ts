@@ -18,7 +18,7 @@ import { type CaptionAudioCandidate, getCaptionCompanionAudioCandidates } from "
 import { resolveInstalledCaptionModel } from "./captionModels";
 import { mergeCaptionSources } from "./mergeSources";
 import { readWhisperCaptionOutput } from "./output";
-import { transcribeParakeetAudio } from "./parakeet";
+import { createParakeetTranscriber } from "./parakeet";
 import { getParakeetModelStatus } from "./parakeetModel";
 import { shouldRetryWhisperWithoutJson } from "./parser";
 import { isMissingWindowsWhisperRuntimeDependency } from "./runtimeErrors";
@@ -300,6 +300,7 @@ export async function detectSilenceIntervals(options: {
 async function generateCaptionsForSource(
 	options: AutoCaptionGenerationOptions & {
 		candidates: CaptionAudioCandidate[];
+		transcribeParakeet: ReturnType<typeof createParakeetTranscriber>;
 	},
 ) {
 	const ffmpegPath = await getFfmpegBinaryPath();
@@ -353,7 +354,7 @@ async function generateCaptionsForSource(
 
 		let cues;
 		if (useParakeet) {
-			cues = await transcribeParakeetAudio(wavPath, parakeetModelPath!);
+			cues = await options.transcribeParakeet(wavPath, parakeetModelPath!);
 		} else {
 			const language =
 				options.language && options.language.trim() ? options.language.trim() : "auto";
@@ -447,17 +448,24 @@ export async function generateAutoCaptionsFromVideo(options: AutoCaptionGenerati
 	const secondary = candidates.filter(
 		(source) => !microphone.includes(source) && !system.includes(source),
 	);
+	const transcribeParakeet = createParakeetTranscriber();
 	if (microphone.length === 0) {
 		return generateCaptionsForSource({
 			...options,
 			candidates: [...system, ...secondary],
+			transcribeParakeet,
 		});
 	}
 	// Decode independently so simultaneous voices do not confuse recognition. The
 	// sidecar replaces embedded system audio to avoid transcribing it twice.
 	const transcribeTrack = async (sources: CaptionAudioCandidate[]) => {
 		try {
-			return (await generateCaptionsForSource({ ...options, candidates: sources })).cues;
+			const { cues } = await generateCaptionsForSource({
+				...options,
+				candidates: sources,
+				transcribeParakeet,
+			});
+			return cues;
 		} catch (error) {
 			if (
 				error instanceof NoCaptionAudioError ||

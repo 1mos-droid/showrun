@@ -5,7 +5,7 @@ import { configureHighQuality2DContext } from "./modernFrameUtils";
 
 /** Owns textures resources for one export renderer. */
 export class FrameTextures {
-	constructor(private readonly context: Pick<FrameRenderContext, "scene">) {}
+	constructor(private readonly context: Pick<FrameRenderContext, "config" | "scene">) {}
 
 	sceneVideoFrameStagingCanvas: HTMLCanvasElement | null = null;
 
@@ -211,8 +211,13 @@ export class FrameTextures {
 		const canvas = document.createElement("canvas");
 		canvas.width = targetWidth;
 		canvas.height = targetHeight;
+		// These pixels are only ever uploaded as a texture. A CPU-backed canvas would copy
+		// every decoded frame off the GPU and back, so use one only where GPU capture is
+		// already known to fail.
 		const context = configureHighQuality2DContext(
-			canvas.getContext("2d", { willReadFrequently: true }),
+			canvas.getContext("2d", {
+				willReadFrequently: this.context.config.cpuFrameStaging === true,
+			}),
 		);
 		if (!context) {
 			return null;

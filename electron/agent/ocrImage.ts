@@ -6,29 +6,27 @@
 export const OCR_UPSCALE = 2;
 
 /**
- * Turns a BGRA bitmap into grayscale, inverted when the image is mostly
- * dark, in place. Returns whether it inverted.
+ * Turns a BGRA bitmap into a grayscale PGM file, inverted when the image is
+ * mostly dark. PGM is not compressed: compressing a PNG only for Tesseract to
+ * unpack it kept the main thread busy for most of the preparation.
  */
-export function prepareOcrBitmap(bitmap: Buffer): boolean {
-	const pixels = Math.floor(bitmap.length / 4);
-	if (pixels === 0) return false;
+export function toOcrPgm(bitmap: Buffer, width: number, height: number): Buffer {
+	const header = Buffer.from(`P5\n${width} ${height}\n255\n`);
+	const pgm = Buffer.alloc(header.length + width * height);
+	header.copy(pgm);
+	const gray = pgm.subarray(header.length);
 	let total = 0;
-	for (let i = 0; i < pixels; i++) {
+	for (let i = 0; i < gray.length; i++) {
 		const o = i * 4;
 		// Rec. 601 luma from B, G, R.
 		const luma = Math.round(0.114 * bitmap[o] + 0.587 * bitmap[o + 1] + 0.299 * bitmap[o + 2]);
-		bitmap[o] = bitmap[o + 1] = bitmap[o + 2] = luma;
+		gray[i] = luma;
 		total += luma;
 	}
-	const invert = total / pixels < 128;
-	if (invert) {
-		for (let i = 0; i < pixels; i++) {
-			const o = i * 4;
-			const value = 255 - bitmap[o];
-			bitmap[o] = bitmap[o + 1] = bitmap[o + 2] = value;
-		}
+	if (total / gray.length < 128) {
+		for (let i = 0; i < gray.length; i++) gray[i] = 255 - gray[i];
 	}
-	return invert;
+	return pgm;
 }
 
 /**
@@ -49,9 +47,7 @@ export async function prepareOcrImage(png: Buffer): Promise<{ image: Buffer; sca
 			quality: "best",
 		});
 		const size = large.getSize();
-		const bitmap = large.toBitmap();
-		prepareOcrBitmap(bitmap);
-		const image = nativeImage.createFromBitmap(bitmap, size).toPNG();
+		const image = toOcrPgm(large.toBitmap(), size.width, size.height);
 		return { image, scale: OCR_UPSCALE };
 	} catch {
 		return { image: png, scale: 1 };

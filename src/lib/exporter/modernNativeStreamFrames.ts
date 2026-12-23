@@ -6,6 +6,7 @@ import {
 } from "./modernExportConstants";
 import type { ModernExportHooks } from "./modernExportHooks";
 import type { ModernExportSession } from "./modernExportSession";
+import { readCanvasBottomUp } from "./rawFrameReadback";
 
 type Hooks = Pick<ModernExportHooks, never>;
 
@@ -22,22 +23,10 @@ export function captureRawvideoFrame(session: Session, _hooks: Hooks): Uint8Arra
 	}
 	// Read the final output viewport, including Canvas2D annotation composites.
 	// Extracting stage bounds instead can include offscreen zoom/shadow content.
-	session.native.nativeReadbackCanvas ??= document.createElement("canvas");
-	const canvas = session.native.nativeReadbackCanvas;
-	canvas.width = width;
-	canvas.height = height;
-	const ctx = canvas.getContext("2d", { willReadFrequently: true });
-	if (!ctx) throw new Error("Canvas readback is unavailable for bundled FFmpeg export");
-	ctx.drawImage(source, 0, 0);
-	const pixels = ctx.getImageData(0, 0, width, height).data;
-	const bytes = new Uint8Array(width * height * 4);
-	// Native FFmpeg's established rawvideo path applies vflip. Feed bottom-up
-	// RGBA consistently; Canvas2D readback is always top-down on every backend.
-	const stride = width * 4;
-	for (let row = 0; row < height; row++) {
-		bytes.set(pixels.subarray(row * stride, (row + 1) * stride), (height - row - 1) * stride);
-	}
-	return bytes;
+	return readCanvasBottomUp(source, () => {
+		session.native.nativeReadbackCanvas ??= document.createElement("canvas");
+		return session.native.nativeReadbackCanvas;
+	});
 }
 
 export async function encodeRenderedFrameNative(

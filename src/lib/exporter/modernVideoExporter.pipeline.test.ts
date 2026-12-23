@@ -69,7 +69,8 @@ function exporter() {
 	const instance = new ModernVideoExporter(config as never);
 	const probe = instance;
 	exporterInternals(probe).session.browser.renderer = {
-		getCanvas: () => ({ width: 2, height: 2 }) as HTMLCanvasElement,
+		getCanvas: () =>
+			({ width: 2, height: 2, getContext: () => null }) as unknown as HTMLCanvasElement,
 		capturePixelsForNativeExport: () => new Uint8ClampedArray(16),
 		cancelPendingMedia() {},
 		destroy() {},
@@ -111,6 +112,7 @@ function bridge() {
 			width: 2,
 			height: 2,
 			getContext: () => ({
+				setTransform() {},
 				drawImage() {},
 				getImageData: () => ({ data: new Uint8ClampedArray(16) }),
 			}),
@@ -506,20 +508,27 @@ it("copies raw pixels before batching and rejects mismatched frame geometry", as
 		exporterInternals(probe).operations,
 	);
 	const pixels = new Uint8ClampedArray(16).fill(5);
-	pixels.fill(7, 8);
+	const setTransform = vi.fn();
 	const drawImage = vi.fn();
 	vi.stubGlobal("document", {
 		createElement: () => ({
 			width: 2,
 			height: 2,
-			getContext: () => ({ drawImage, getImageData: () => ({ data: pixels }) }),
+			// Browsers return a new copy of the canvas from every getImageData call.
+			getContext: () => ({
+				setTransform,
+				drawImage,
+				getImageData: () => ({ data: pixels.slice() }),
+			}),
 		}),
 	});
 	await exporterInternals(probe).operations.encodeRenderedFrameNative(0, 33333, 0);
 	pixels.fill(9);
 	expect(exporterInternals(probe).session.flow.pendingNativeWriteChunks[0]).toEqual(
-		new Uint8Array([7, 7, 7, 7, 7, 7, 7, 7, 5, 5, 5, 5, 5, 5, 5, 5]),
+		new Uint8Array(16).fill(5),
 	);
+	// FFmpeg flips raw frames, so the frame is drawn upside down before it is read.
+	expect(setTransform).toHaveBeenCalledWith(1, 0, 0, -1, 0, 2);
 	expect(drawImage).toHaveBeenCalledWith(expect.objectContaining({ width: 2, height: 2 }), 0, 0);
 	exporterInternals(probe).session.browser.renderer!.getCanvas = () =>
 		({ width: 1, height: 2 }) as HTMLCanvasElement;

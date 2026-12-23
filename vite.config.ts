@@ -292,7 +292,8 @@ export default defineConfig(({ command, mode }) => {
 			entries: ["index.html"],
 			// Prebundle the lazy timeline before React mounts. Discovering it later can
 			// replace shared React chunks while an editor is already using the old ones.
-			include: ["use-sync-external-store/shim", "dnd-timeline"],
+			// The GIF encoder is only imported by its worker, which is not scanned.
+			include: ["use-sync-external-store/shim", "dnd-timeline", "gif.js/src/GIFEncoder.js"],
 			exclude: [
 				"react-icons/bs",
 				"react-icons/fa",

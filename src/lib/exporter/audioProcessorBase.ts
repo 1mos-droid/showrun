@@ -46,7 +46,6 @@ export class AudioProcessorBase {
 		const PCM_CHUNK_FRAMES = 65536;
 		const numChannels = buffer.numberOfChannels;
 		const numFrames = buffer.length;
-		const bytesPerSample = 2;
 		const parts: ArrayBuffer[] = [];
 
 		const channels: Float32Array[] = [];
@@ -56,19 +55,18 @@ export class AudioProcessorBase {
 
 		for (let frameOffset = 0; frameOffset < numFrames; frameOffset += PCM_CHUNK_FRAMES) {
 			const chunkFrames = Math.min(PCM_CHUNK_FRAMES, numFrames - frameOffset);
-			const chunkBuffer = new ArrayBuffer(chunkFrames * numChannels * bytesPerSample);
-			const view = new DataView(chunkBuffer);
-
-			let byteOffset = 0;
-			for (let i = 0; i < chunkFrames; i++) {
-				for (let ch = 0; ch < numChannels; ch++) {
-					const sample = Math.max(-1, Math.min(1, channels[ch][frameOffset + i]));
-					view.setInt16(byteOffset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
-					byteOffset += 2;
+			// WAV is little-endian, like every platform the app runs on.
+			const pcm = new Int16Array(chunkFrames * numChannels);
+			for (let ch = 0; ch < numChannels; ch++) {
+				const channel = channels[ch];
+				let index = ch;
+				for (let i = 0; i < chunkFrames; i++) {
+					const sample = Math.max(-1, Math.min(1, channel[frameOffset + i]));
+					pcm[index] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+					index += numChannels;
 				}
 			}
-
-			parts.push(chunkBuffer);
+			parts.push(pcm.buffer);
 		}
 
 		return parts;

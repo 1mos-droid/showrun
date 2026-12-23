@@ -47,7 +47,7 @@ vi.mock("../register/exportDiagnostics", () => ({
 }));
 vi.mock("../utils", () => ({ normalizeVideoSourcePath: (value: string) => value }));
 
-vi.mock("./parakeet", () => ({ transcribeParakeetAudio: mocks.parakeet }));
+vi.mock("./parakeet", () => ({ createParakeetTranscriber: () => mocks.parakeet }));
 vi.mock("./captionModels", () => ({ resolveInstalledCaptionModel: mocks.managedModel }));
 vi.mock("./parakeetModel", () => ({
 	getParakeetModelStatus: async () => ({ success: true, exists: true, path: "/parakeet-model" }),

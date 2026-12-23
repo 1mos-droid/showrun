@@ -304,7 +304,7 @@ fn build_pipeline(config: &VideoConfig) -> Result<(gst::Pipeline, gst_app::AppSr
         "vp8enc" | "vp9enc" => {
             encoder.set_property("deadline", 1i64);
             encoder.set_property("cpu-used", 8i32);
-            encoder.set_property("threads", 1i32);
+            encoder.set_property("threads", encoder_threads());
             encoder.set_property("lag-in-frames", 0i32);
             encoder.set_property(
                 "target-bitrate",
@@ -324,6 +324,12 @@ fn build_pipeline(config: &VideoConfig) -> Result<(gst::Pipeline, gst_app::AppSr
     gst::Element::link_many(chain.iter())?;
 
     Ok((pipeline, appsrc))
+}
+
+/// A single thread drops frames of 4K recordings. The recorded app needs processors too.
+fn encoder_threads() -> i32 {
+    let processors = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+    i32::try_from((processors / 2).clamp(1, 4)).unwrap_or(1)
 }
 
 fn make(name: &str) -> Result<gst::Element> {

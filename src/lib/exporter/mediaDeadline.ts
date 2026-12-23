@@ -20,3 +20,28 @@ export async function withMediaDeadline<T>(
 		if (onAbort) attemptSignal.removeEventListener("abort", onAbort);
 	}
 }
+
+/** Fails once the work has not reported progress for the given time. */
+export async function withIdleDeadline<T>(
+	work: (progress: () => void) => Promise<T>,
+	{ timeoutMs, message }: { timeoutMs: number; message: string },
+): Promise<T> {
+	let lastProgressMs = performance.now();
+	let check: ReturnType<typeof setInterval> | undefined;
+	const idle = new Promise<never>((_, reject) => {
+		check = setInterval(() => {
+			if (performance.now() - lastProgressMs >= timeoutMs)
+				reject(new DOMException(message, "TimeoutError"));
+		}, timeoutMs / 4);
+	});
+	try {
+		return await Promise.race([
+			work(() => {
+				lastProgressMs = performance.now();
+			}),
+			idle,
+		]);
+	} finally {
+		clearInterval(check);
+	}
+}

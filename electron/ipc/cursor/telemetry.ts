@@ -107,7 +107,7 @@ export async function writeCursorTelemetry(videoPath: string, samples: unknown) 
 
 	await fs.writeFile(
 		telemetryPath,
-		JSON.stringify({ version: CURSOR_TELEMETRY_VERSION, samples: normalizedSamples }, null, 2),
+		JSON.stringify({ version: CURSOR_TELEMETRY_VERSION, samples: normalizedSamples }),
 		"utf-8",
 	);
 
@@ -496,14 +496,10 @@ export async function persistCursorSnapshot(
 	if (samples.length > 0) {
 		await fs.writeFile(
 			telemetryPath,
-			JSON.stringify(
-				{
-					version: CURSOR_TELEMETRY_VERSION,
-					samples: [...samples].sort((a, b) => a.timeMs - b.timeMs),
-				},
-				null,
-				2,
-			),
+			JSON.stringify({
+				version: CURSOR_TELEMETRY_VERSION,
+				samples: [...samples].sort((a, b) => a.timeMs - b.timeMs),
+			}),
 			"utf-8",
 		);
 	}

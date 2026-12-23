@@ -7,7 +7,7 @@ import {
 } from "../types";
 import { getCursorPressIntervals } from "../videoPlayback/cursorPress";
 import { getZoomPresentationTiming, type ZoomPresentationOptions } from "./core/zoomPresentation";
-import { detectInteractionCandidates } from "./cursorInteractionCandidates";
+import { detectInteractionCandidates, firstSampleAfter } from "./cursorInteractionCandidates";
 
 export {
 	DWELL_MOVE_THRESHOLD,
@@ -96,11 +96,8 @@ function applyCursorTypeInRange(
 	endMs: number,
 	cursorType: NonNullable<CursorTelemetryPoint["cursorType"]>,
 ) {
-	for (const sample of samples) {
-		if (sample.timeMs < startMs || sample.timeMs > endMs) continue;
-		if (!sample.cursorType) {
-			sample.cursorType = cursorType;
-		}
+	for (let i = firstSampleAfter(samples, endMs) - 1; samples[i]?.timeMs >= startMs; i--) {
+		samples[i].cursorType ||= cursorType;
 	}
 }
 

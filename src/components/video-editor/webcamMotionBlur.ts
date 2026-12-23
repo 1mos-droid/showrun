@@ -257,6 +257,7 @@ export class WebcamMotionBlur {
 						shape: options.shape,
 					},
 					edgeFeatherPx * resolution,
+					sample !== this.samples[0],
 				);
 			}
 			ctx.drawImage(

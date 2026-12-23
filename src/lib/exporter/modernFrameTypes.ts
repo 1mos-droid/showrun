@@ -83,6 +83,8 @@ export interface FrameRenderConfig extends Pick<ExportDiagnosticCallbacks, "onDi
 	zoomSmoothness?: number;
 	zoomClassicMode?: boolean;
 	nativeReadbackMode?: "pixels" | "canvas";
+	/** Stage decoded frames in CPU memory, for GPUs that return black canvas captures. */
+	cpuFrameStaging?: boolean;
 }
 
 export interface AnimationState {

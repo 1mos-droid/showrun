@@ -1,8 +1,75 @@
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
+const createRecognizer = vi.hoisted(() => vi.fn());
 vi.mock("./parakeetModel", () => ({ assertParakeetModelDirectory: vi.fn() }));
+vi.mock("node:module", () => ({
+	createRequire: () => () => ({ OfflineRecognizer: { createAsync: createRecognizer } }),
+}));
 
-import { mergeParakeetWindows, parseParakeetWords } from "./parakeet";
+import { createParakeetTranscriber, mergeParakeetWindows, parseParakeetWords } from "./parakeet";
+
+/** One second of 16 kHz mono PCM16 holding a single sample value. */
+function wavFile(sample: number) {
+	const pcm = new Int16Array(16_000).fill(sample);
+	const header = Buffer.alloc(44);
+	header.write("RIFF");
+	header.write("WAVEfmt ", 8);
+	header.writeUInt32LE(16, 16);
+	header.writeUInt16LE(1, 20);
+	header.writeUInt16LE(1, 22);
+	header.writeUInt32LE(16_000, 24);
+	header.writeUInt16LE(16, 34);
+	header.write("data", 36);
+	header.writeUInt32LE(pcm.byteLength, 40);
+	return Buffer.concat([header, Buffer.from(pcm.buffer)]);
+}
+
+describe("Parakeet transcriber", () => {
+	it("loads the model once for every track of a recording", async () => {
+		const directory = await fs.mkdtemp(path.join(os.tmpdir(), "recordly-parakeet-"));
+		createRecognizer.mockImplementation(async () => ({
+			createStream: () => {
+				const stream = {
+					level: 0,
+					acceptWaveform: ({ samples }: { samples: Float32Array }) => {
+						stream.level = samples[0];
+					},
+				};
+				return stream;
+			},
+			decodeAsync: async ({ level }: { level: number }) => ({
+				text: String(level),
+				tokens: [`▁${level}`],
+				timestamps: [0.25],
+				durations: [0.25],
+			}),
+		}));
+		try {
+			const [microphone, system] = ["mic.wav", "system.wav"].map((name) =>
+				path.join(directory, name),
+			);
+			await fs.writeFile(microphone, wavFile(16_384));
+			await fs.writeFile(system, wavFile(-8192));
+
+			const transcribe = createParakeetTranscriber();
+			const text = async (wav: string, model: string) =>
+				(await transcribe(wav, model)).map((cue) => cue.text);
+			expect(await text(microphone, "/model")).toEqual(["0.5"]);
+			expect(await text(system, "/model")).toEqual(["-0.25"]);
+			expect(createRecognizer).toHaveBeenCalledTimes(1);
+
+			// A different model, or a new recording, gets its own recognizer.
+			await transcribe(system, "/other-model");
+			await createParakeetTranscriber()(system, "/model");
+			expect(createRecognizer).toHaveBeenCalledTimes(3);
+		} finally {
+			await fs.rm(directory, { recursive: true, force: true });
+		}
+	});
+});
 
 describe("Parakeet word timestamps", () => {
 	it("joins SentencePiece tokens and punctuation, preserving acoustic pauses and durations", () => {

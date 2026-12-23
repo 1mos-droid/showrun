@@ -1,51 +1,38 @@
-import { normalizeWaveform } from "./normalizeWaveform";
-import type { WaveformWorkerRequest } from "./postWaveform";
+import {
+	NoAudioError,
+	type WaveformWorkerRequest,
+	type WaveformWorkerResponse,
+} from "./postWaveform";
+import { PeakCollector, streamWaveform } from "./waveformPeaks";
 
 interface WorkerContext {
 	onmessage: (e: MessageEvent<WaveformWorkerRequest>) => void;
-	postMessage: (message: unknown, transfer?: Transferable[]) => void;
+	postMessage: (message: WaveformWorkerResponse, transfer?: Transferable[]) => void;
 }
 
 const workerScope = self as unknown as WorkerContext;
 
-workerScope.onmessage = (e: MessageEvent<WaveformWorkerRequest>) => {
-	const { requestId, channels, samples } = e.data;
+async function createWaveform(request: WaveformWorkerRequest) {
+	if ("url" in request) return streamWaveform(request.url, request.peakCount);
 
-	if (!channels || channels.length === 0 || samples <= 0) {
-		const empty = new Float32Array(0);
-		workerScope.postMessage({ requestId, peaks: empty }, [empty.buffer]);
-		return;
-	}
+	const { channels, sampleRate, peakCount } = request;
+	const durationSec = (channels[0]?.length ?? 0) / sampleRate;
+	if (!(durationSec > 0)) throw new NoAudioError("The media has no audio");
+	const collector = new PeakCollector(durationSec, sampleRate, peakCount);
+	for (const channel of channels) collector.add(channel, sampleRate);
+	return collector.finish();
+}
 
+workerScope.onmessage = async ({ data }) => {
+	const { requestId } = data;
 	try {
-		const firstChannel = channels[0];
-		const result = new Float32Array(samples);
-		const total = firstChannel.length;
-		const blockSize = total / samples;
-
-		for (let i = 0; i < samples; i++) {
-			const start = Math.floor(i * blockSize);
-			const end = Math.min(total, Math.floor((i + 1) * blockSize));
-
-			let max = 0;
-			// Ensure we check at least one sample even if blockSize < 1
-			const actualEnd = Math.max(start + 1, end);
-
-			for (let j = start; j < actualEnd && j < total; j++) {
-				for (let c = 0; c < channels.length; c++) {
-					const val = Math.abs(channels[c][j]);
-					if (val > max) max = val;
-				}
-			}
-			result[i] = max;
-		}
-
-		normalizeWaveform(result);
-		workerScope.postMessage({ requestId, peaks: result }, [result.buffer]);
-	} catch (err) {
+		const waveform = await createWaveform(data);
+		workerScope.postMessage({ requestId, waveform }, [waveform.peaks.buffer]);
+	} catch (error) {
 		workerScope.postMessage({
 			requestId,
-			error: err instanceof Error ? err.message : "Unknown worker error",
+			error: error instanceof Error ? error.message : "Unknown worker error",
+			noAudio: error instanceof NoAudioError,
 		});
 	}
 };

@@ -86,41 +86,61 @@ impl PixelFormat {
         let (luma, chroma) = output.split_at_mut(y_plane_size);
         let (u_plane, v_plane) = chroma.split_at_mut(uv_plane_size);
 
-        for y in 0..height_usize {
+        let convert_row = match self {
+            Self::Rgb24 => i420_row::<3, 0, 1, 2>,
+            Self::Rgba | Self::Rgbx => i420_row::<4, 0, 1, 2>,
+            Self::Bgra | Self::Bgrx => i420_row::<4, 2, 1, 0>,
+            Self::Argb | Self::Xrgb => i420_row::<4, 1, 2, 3>,
+            Self::Abgr | Self::Xbgr => i420_row::<4, 3, 2, 1>,
+        };
+        let luma_rows = luma.chunks_exact_mut(y_stride).take(height_usize);
+        for (y, luma_row) in luma_rows.enumerate() {
             let src_row = if stride >= 0 { y } else { height_usize - 1 - y };
-            let src_row_base = src_row * row_stride;
-            let dst_row_base = y * y_stride;
-            for x in 0..width_usize {
-                let offset = src_row_base + x * bpp;
-                let pixel = &data[offset..offset + bpp];
-                let (r, g, b) = match self {
-                    Self::Rgb24 | Self::Rgba | Self::Rgbx => (pixel[0], pixel[1], pixel[2]),
-                    Self::Bgra | Self::Bgrx => (pixel[2], pixel[1], pixel[0]),
-                    Self::Argb | Self::Xrgb => (pixel[1], pixel[2], pixel[3]),
-                    Self::Abgr | Self::Xbgr => (pixel[3], pixel[2], pixel[1]),
-                };
-                let r = i32::from(r);
-                let g = i32::from(g);
-                let b = i32::from(b);
-                let luma_value = ((66 * r + 129 * g + 25 * b + 128) >> 8) + 16;
-                luma[dst_row_base + x] = clamp_u8(luma_value);
-
-                if x % 2 == 0 && y % 2 == 0 {
-                    let u_value = ((-38 * r - 74 * g + 112 * b + 128) >> 8) + 128;
-                    let v_value = ((112 * r - 94 * g - 18 * b + 128) >> 8) + 128;
-                    let index = (y / 2) * uv_stride + (x / 2);
-                    u_plane[index] = clamp_u8(u_value);
-                    v_plane[index] = clamp_u8(v_value);
-                }
-            }
+            let start = src_row * row_stride;
+            let chroma_rows = (y % 2 == 0).then(|| {
+                let start = y / 2 * uv_stride;
+                let row = start..start + uv_stride;
+                (&mut u_plane[row.clone()], &mut v_plane[row])
+            });
+            convert_row(&data[start..start + row_bytes], luma_row, chroma_rows);
         }
 
         Some(output)
     }
 }
 
-fn clamp_u8(value: i32) -> u8 {
-    u8::try_from(value.clamp(0, 255)).unwrap_or(0)
+/// Converts one row of pixels, whose size and channel positions are constants so that the
+/// compiler can vectorize the loops. Chroma is taken from every second pixel. Sums stay
+/// within 16 bits, and the result is their upper byte.
+fn i420_row<const SIZE: usize, const R: usize, const G: usize, const B: usize>(
+    pixels: &[u8],
+    luma: &mut [u8],
+    chroma: Option<(&mut [u8], &mut [u8])>,
+) {
+    let rgb = |pixel: &[u8]| {
+        (
+            u16::from(pixel[R]),
+            u16::from(pixel[G]),
+            u16::from(pixel[B]),
+        )
+    };
+    let upper_byte = |sum: u16| sum.to_be_bytes()[0];
+
+    for (luma, pixel) in luma.iter_mut().zip(pixels.chunks_exact(SIZE)) {
+        let (r, g, b) = rgb(pixel);
+        *luma = upper_byte(66 * r + 129 * g + 25 * b + 128) + 16;
+    }
+    let Some((u_row, v_row)) = chroma else {
+        return;
+    };
+    // 128 to round, and 128 << 8 because neutral chroma is 128.
+    let neutral = 128 + (128 << 8);
+    let pairs = pixels.chunks(2 * SIZE);
+    for ((u, v), pair) in u_row.iter_mut().zip(v_row).zip(pairs) {
+        let (r, g, b) = rgb(pair);
+        *u = upper_byte(neutral + 112 * b - 38 * r - 74 * g);
+        *v = upper_byte(neutral + 112 * r - 94 * g - 18 * b);
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -571,6 +591,61 @@ mod tests {
         assert_eq!((top_down[0], top_down[4]), (16, 235));
         assert_eq!((bottom_up[0], bottom_up[4]), (235, 16));
         assert!(PixelFormat::Bgra.to_i420(1, 2, &bytes[..11], 8).is_none());
+    }
+
+    #[test]
+    fn converts_every_format_like_the_bt601_definition() {
+        let formats = [
+            (PixelFormat::Rgb24, [0, 1, 2]),
+            (PixelFormat::Rgba, [0, 1, 2]),
+            (PixelFormat::Rgbx, [0, 1, 2]),
+            (PixelFormat::Bgra, [2, 1, 0]),
+            (PixelFormat::Bgrx, [2, 1, 0]),
+            (PixelFormat::Argb, [1, 2, 3]),
+            (PixelFormat::Xrgb, [1, 2, 3]),
+            (PixelFormat::Abgr, [3, 2, 1]),
+            (PixelFormat::Xbgr, [3, 2, 1]),
+        ];
+        let levels = [0, 1, 63, 127, 128, 200, 254, 255];
+        let colors: Vec<[u8; 3]> = levels
+            .iter()
+            .flat_map(|&r| levels.iter().flat_map(move |&g| levels.map(|b| [r, g, b])))
+            .collect();
+        let luma = |[r, g, b]: [i32; 3]| ((66 * r + 129 * g + 25 * b + 128) >> 8) + 16;
+        let blue = |[r, g, b]: [i32; 3]| ((-38 * r - 74 * g + 112 * b + 128) >> 8) + 128;
+        let red = |[r, g, b]: [i32; 3]| ((112 * r - 94 * g - 18 * b + 128) >> 8) + 128;
+
+        for (format, channels) in formats {
+            // One color per pair of columns, so that each one also sets the chroma.
+            let bpp = format.bytes_per_pixel();
+            let mut data = vec![0; colors.len() * 2 * bpp];
+            for (pixel, color) in data
+                .chunks_exact_mut(bpp)
+                .zip(colors.iter().flat_map(|color| [color, color]))
+            {
+                for (channel, value) in channels.into_iter().zip(color) {
+                    pixel[channel] = *value;
+                }
+            }
+            let width = colors.len() * 2;
+            let i420 = format
+                .to_i420(
+                    u32::try_from(width).unwrap(),
+                    1,
+                    &data,
+                    i32::try_from(data.len()).unwrap(),
+                )
+                .unwrap();
+            for (i, color) in colors.iter().enumerate() {
+                let color = color.map(i32::from);
+                // The luma plane has an even number of rows.
+                let [u, v] = [2 * width + i, 2 * width + colors.len() + i];
+                assert_eq!(i32::from(i420[2 * i]), luma(color), "{format:?} {color:?}");
+                assert_eq!(i420[2 * i], i420[2 * i + 1]);
+                assert_eq!(i32::from(i420[u]), blue(color), "{format:?} {color:?}");
+                assert_eq!(i32::from(i420[v]), red(color), "{format:?} {color:?}");
+            }
+        }
     }
 
     #[test]

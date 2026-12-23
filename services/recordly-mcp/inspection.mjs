@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { constants } from "node:fs";
 import { lstat, open } from "node:fs/promises";
+import { availableParallelism } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { z } from "zod";
 
@@ -29,6 +30,28 @@ const region = z.strictObject({
 const formats = "mov,matroska,webm,gif,mp3,wav,flac,ogg,aac";
 const text = (data) => ({ type: "text", text: JSON.stringify(data) });
 const toMs = (value) => Math.round(Number(value) * 1000);
+// Each decoder uses two threads, so run about half as many as the machine has cores.
+const parallelDecodes = Math.max(2, Math.min(4, Math.floor(availableParallelism() / 2)));
+
+/** Decode several samples at once, keeping the requested order. */
+async function inOrder(items, decode) {
+	const results = new Array(items.length);
+	let next = 0;
+	const worker = async () => {
+		while (next < items.length) {
+			const index = next++;
+			results[index] = await decode(items[index], index);
+		}
+	};
+	try {
+		await Promise.all(Array.from({ length: Math.min(parallelDecodes, items.length) }, worker));
+	} catch (error) {
+		// Do not start more decoders for a request that already failed.
+		next = items.length;
+		throw error;
+	}
+	return results;
+}
 
 // Keep the opened inode pinned during decoding. On Windows Node does not
 // support inheriting an arbitrary ffmpeg CRT descriptor, so limit local
@@ -323,10 +346,10 @@ export function registerInspection({ tool, media, ProjectError, resolveExport })
 			const scale = Math.min(1, width / displayWidth, 1080 / rect.height);
 			const w = Math.max(2, Math.round(displayWidth * scale)),
 				h = Math.max(2, Math.round(rect.height * scale));
-			const content = [text({ ...asset.info, timesMs })];
-			for (const ms of timesMs)
-				content.push(await image([await frame(asset, ms, w, h, region)], w, h));
-			return { content };
+			const images = await inOrder(timesMs, async (ms) =>
+				image([await frame(asset, ms, w, h, region)], w, h),
+			);
+			return { content: [text({ ...asset.info, timesMs }), ...images] };
 		},
 	);
 
@@ -353,8 +376,7 @@ export function registerInspection({ tool, media, ProjectError, resolveExport })
 			const timesMs = Array.from({ length: count }, (_, i) =>
 				Math.floor(startMs + ((i + 0.5) * (end - startMs)) / count),
 			);
-			const frames = [];
-			for (const ms of timesMs) frames.push(await frame(asset, ms, 384, 216));
+			const frames = await inOrder(timesMs, (ms) => frame(asset, ms, 384, 216));
 			return {
 				content: [
 					text({ ...asset.info, timesMs }),
@@ -372,14 +394,14 @@ export function registerInspection({ tool, media, ProjectError, resolveExport })
 			if (timesMs.length !== afterTimesMs.length)
 				throw new ProjectError("Provide one after time per before time.");
 			const [a, b] = await Promise.all([inspect(before), inspect(after)]);
-			const frames = [],
-				labels = [],
-				changedPercent = [];
-			for (const [i, ms] of timesMs.entries()) {
-				const [x, y] = await Promise.all([
-					frame(a, ms, 512, 288),
-					frame(b, afterTimesMs[i], 512, 288),
-				]);
+			const samples = timesMs.flatMap((ms, i) => [
+				{ asset: a, ms },
+				{ asset: b, ms: afterTimesMs[i] },
+			]);
+			const frames = await inOrder(samples, ({ asset, ms }) => frame(asset, ms, 512, 288));
+			const labels = samples.map(({ ms }) => ms);
+			const changedPercent = timesMs.map((_, i) => {
+				const [x, y] = frames.slice(2 * i, 2 * i + 2);
 				let changed = 0;
 				for (let j = 0; j < x.length; j += 3)
 					if (
@@ -389,10 +411,8 @@ export function registerInspection({ tool, media, ProjectError, resolveExport })
 						36
 					)
 						changed++;
-				frames.push(x, y);
-				labels.push(ms, afterTimesMs[i]);
-				changedPercent.push(Math.round((10000 * changed) / (512 * 288)) / 100);
-			}
+				return Math.round((10000 * changed) / (512 * 288)) / 100;
+			});
 			return {
 				content: [
 					text({ before: a.info, after: b.info, timesMs, afterTimesMs, changedPercent }),

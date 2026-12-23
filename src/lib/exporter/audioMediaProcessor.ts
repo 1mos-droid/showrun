@@ -1,8 +1,13 @@
 import type { WebDemuxer } from "web-demuxer";
-import { DECODE_BACKPRESSURE_LIMIT, OFFLINE_AUDIO_SAMPLE_RATE } from "./audioProcessorShared";
+import { type AudioStream, openAudioStream } from "@/lib/audioStream";
+import {
+	type AudioPacketSource,
+	DECODE_BACKPRESSURE_LIMIT,
+	OFFLINE_AUDIO_SAMPLE_RATE,
+} from "./audioProcessorShared";
 import { AudioTimelineProcessor } from "./audioTimelineProcessor";
 import { resolveMediaElementSource } from "./localMediaSource";
-import { withMediaDeadline } from "./mediaDeadline";
+import { withIdleDeadline, withMediaDeadline } from "./mediaDeadline";
 import { createWebDemuxer } from "./webDemuxerFactory";
 
 const AUDIO_READER_IDLE_MS = 30_000;
@@ -13,6 +18,12 @@ export class AudioMediaProcessor extends AudioTimelineProcessor {
 	}
 
 	protected async decodeAudioFromUrl(url: string): Promise<AudioBuffer | null> {
+		try {
+			return await this.readAudioFromUrl(url);
+		} catch (error) {
+			console.warn("[AudioProcessor] Trying another audio reader:", url, error);
+		}
+		if (this.cancelled) return null;
 		try {
 			const buffer = await this.streamDecodeFromUrl(url);
 			if (buffer) return buffer;
@@ -27,8 +38,91 @@ export class AudioMediaProcessor extends AudioTimelineProcessor {
 		return this.bulkDecodeFromUrl(url, OFFLINE_AUDIO_SAMPLE_RATE);
 	}
 
-	// Streaming decode via WebDemuxer + AudioDecoder. Decodes audio chunk-by-chunk
-	// without loading the entire compressed file into a contiguous ArrayBuffer.
+	private async openAudio(url: string): Promise<AudioStream> {
+		const source = await resolveMediaElementSource(url);
+		return withMediaDeadline(
+			async (signal) => {
+				const audio = await openAudioStream(source.src);
+				if (signal.aborted) audio.close();
+				return audio;
+			},
+			{ timeoutMs: AUDIO_READER_IDLE_MS, message: "Reading audio metadata timed out" },
+		);
+	}
+
+	/**
+	 * Opens the encoded audio of a recording. The demuxer shared with the video needs a request
+	 * for every piece of audio between two video frames, which takes minutes for a long file.
+	 */
+	protected async openAudioPackets(
+		url: string,
+	): Promise<(AudioPacketSource & { close(): void }) | null> {
+		try {
+			const audio = await this.openAudio(url);
+			const { decoderConfig, trackCount } = audio;
+			if (trackCount === 1 && decoderConfig) {
+				return {
+					getDecoderConfig: async () => decoderConfig as never,
+					read: (_type, _startSec, endSec) => audio.packets(endSec) as never,
+					close: () => audio.close(),
+				};
+			}
+			audio.close();
+		} catch (error) {
+			console.warn("[AudioProcessor] Reading audio with the video demuxer:", url, error);
+		}
+		return null;
+	}
+
+	/** Decodes a file with one audio track. Returns null when it has none. */
+	protected async readAudioFromUrl(url: string): Promise<AudioBuffer | null> {
+		const audio = await this.openAudio(url);
+		try {
+			// The fallback picks the same one of several tracks as FFmpeg.
+			if (audio.trackCount > 1) throw new Error("The media has several audio tracks");
+			if (!(audio.durationSec > 0)) return null;
+			return await withIdleDeadline((progress) => this.collectAudio(audio, progress), {
+				timeoutMs: AUDIO_READER_IDLE_MS,
+				message: "Decoding audio timed out",
+			});
+		} finally {
+			audio.close();
+		}
+	}
+
+	/** Writes each decoded block to its place in the result, so the PCM is never held twice. */
+	private async collectAudio(
+		audio: AudioStream,
+		progress: () => void,
+	): Promise<AudioBuffer | null> {
+		let result: AudioBuffer | null = null;
+		let lastActivityMs = -Infinity;
+		for await (const { channels, sampleRate, startSec } of audio.blocks()) {
+			if (this.cancelled) return null;
+			progress();
+			result ??= new AudioBuffer({
+				length: Math.max(1, Math.round(audio.durationSec * sampleRate)),
+				numberOfChannels: Math.min(channels.length, 2),
+				sampleRate,
+			});
+			const start = Math.round(startSec * sampleRate);
+			for (let channel = 0; channel < result.numberOfChannels; channel++) {
+				const samples = channels[channel]?.subarray(Math.max(0, -start));
+				if (samples) result.copyToChannel(samples, channel, Math.max(0, start));
+			}
+
+			// Refresh the export's idle timer on actual PCM output, not for every packet.
+			const now = performance.now();
+			if (now - lastActivityMs >= 1000) {
+				lastActivityMs = now;
+				this.onDecodeActivity?.();
+			}
+		}
+		return result;
+	}
+
+	// Fallback for containers the reader above does not open. Streams via WebDemuxer +
+	// AudioDecoder, without loading the compressed file into a contiguous ArrayBuffer.
 	protected async streamDecodeFromUrl(url: string): Promise<AudioBuffer | null> {
 		const source = await resolveMediaElementSource(url);
 		let demuxer: WebDemuxer | null = null;

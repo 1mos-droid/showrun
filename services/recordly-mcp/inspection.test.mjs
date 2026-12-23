@@ -120,6 +120,34 @@ test("inspection tools decode scoped media and authorized exports", async (t) =>
 		assert.equal(decodedLength(sheet.content[1]), 768 * 468 * 3);
 	});
 
+	await t.test("samples decoded together stay in the requested order", async () => {
+		const timesMs = [2900, 100, 1500, 800, 2200];
+		const { content } = await call("get_frames", { source, timesMs });
+		const alone = [];
+		for (const ms of timesMs)
+			alone.push((await call("get_frames", { source, timesMs: [ms] })).content[1].data);
+		assert.deepEqual(
+			content.slice(1).map((block) => block.data),
+			alone,
+		);
+		assert.equal(new Set(alone).size, timesMs.length);
+
+		// Only the second pair shows the same moment of the same video.
+		const pairs = await call("compare_edits", {
+			before: source,
+			after: source,
+			timesMs: [300, 900, 1500],
+			afterTimesMs: [1200, 900, 2400],
+		});
+		const [first, second, third] = JSON.parse(pairs.content[0].text).changedPercent;
+		assert.ok(first > 0 && third > 0);
+		assert.equal(second, 0);
+		await assert.rejects(
+			call("get_frames", { source, timesMs: [0, 100, 3000, 200, 300, 400] }),
+			/outside the video/,
+		);
+	});
+
 	await t.test(
 		"before/after results compare rendered pixels and allow shifted cuts",
 		async () => {
