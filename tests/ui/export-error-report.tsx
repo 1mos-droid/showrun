@@ -11,6 +11,7 @@ import { useExportSettings } from "@/components/video-editor/export/useExportSet
 import { useExportStatusViewModel } from "@/components/video-editor/export/useExportStatusViewModel";
 import { EditorExportMenu } from "@/components/video-editor/layout/EditorExportMenu";
 import { I18nProvider, useI18n } from "@/contexts/I18nContext";
+import { ShortcutsProvider } from "@/contexts/ShortcutsContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { installFeedbackDiagnostics } from "@/lib/feedback/diagnostics";
 import { createExportDiagnostics } from "@/lib/feedback/exportDiagnostics";
@@ -112,22 +113,24 @@ function FailedExportMenu() {
 createRoot(document.getElementById("root")!).render(
 	<ThemeProvider>
 		<I18nProvider>
-			<AppErrorBoundary>
-				{scenario.has("menu") ? (
-					<FailedExportMenu />
-				) : scenario.has("toast") ? (
-					<ToastFailure />
-				) : scenario.has("crash") ? (
-					<BrokenView />
-				) : (
-					<main className="p-8">
-						<ExportErrorReportButton
-							format="mp4"
-							error="[VIDEO_DECODE_ENCODING_ERROR] private /Users/Alice/video.mp4 alice@example.com (sourceTimeSec=0.500, chunkIndex=25)"
-						/>
-					</main>
-				)}
-			</AppErrorBoundary>
+			<ShortcutsProvider>
+				<AppErrorBoundary>
+					{scenario.has("menu") ? (
+						<FailedExportMenu />
+					) : scenario.has("toast") ? (
+						<ToastFailure />
+					) : scenario.has("crash") ? (
+						<BrokenView />
+					) : (
+						<main className="p-8">
+							<ExportErrorReportButton
+								format="mp4"
+								error="[VIDEO_DECODE_ENCODING_ERROR] private /Users/Alice/video.mp4 alice@example.com (sourceTimeSec=0.500, chunkIndex=25)"
+							/>
+						</main>
+					)}
+				</AppErrorBoundary>
+			</ShortcutsProvider>
 		</I18nProvider>
 	</ThemeProvider>,
 );
