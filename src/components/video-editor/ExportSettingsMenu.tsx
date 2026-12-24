@@ -452,7 +452,7 @@ export function ExportSettingsMenu({
 					<Button
 						size="lg"
 						disabled={invalidCustom}
-						onClick={onExport}
+						onClick={() => onExport?.()}
 						className="w-full"
 					>
 						<Download />
