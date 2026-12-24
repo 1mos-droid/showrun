@@ -1,7 +1,7 @@
 import type { AgentStep, AgentStepBox, AgentStepPoint } from "../../../shared/agentSteps";
 import { describeStep, type Words } from "../../../shared/stepWords";
 import { activeMasks } from "../annotations/scene";
-import { shownAt, sourceSpan } from "../reshoot/mapClips";
+import { firstShown } from "../reshoot/mapClips";
 import { eventOf, isAct } from "../reshoot/matchSteps";
 import { placeOf, toRecording } from "../reshoot/places";
 import type { Span } from "../reshoot/spans";
@@ -49,19 +49,6 @@ const SAME_MS = 1500;
 const HIDDEN_SHARE = 0.2;
 
 type Shown = Span & { step: AgentStep };
-
-/** When the finished video shows a step for the first time, or null when it doesn't. */
-function whenShown(span: Span, clips: readonly ClipRegion[]): Span | null {
-	for (const clip of clips) {
-		const source = sourceSpan(clip);
-		if (span.startMs >= source.endMs || span.endMs < source.startMs) continue;
-		return {
-			startMs: shownAt(clip, Math.max(span.startMs, source.startMs)),
-			endMs: shownAt(clip, Math.min(span.endMs, source.endMs)),
-		};
-	}
-	return null;
-}
 
 /** Whether a blur covers a place in the recording at one of these moments. */
 function isHidden(
@@ -115,7 +102,7 @@ export function planGuide(input: Input): GuidePlan {
 		.filter(isAct)
 		.flatMap((step) => {
 			const event = eventOf(step);
-			const span = event && whenShown(event, clips);
+			const span = event && firstShown(event, clips);
 			return span ? [{ ...span, step }] : [];
 		})
 		.sort((a, b) => a.startMs - b.startMs);

@@ -10,11 +10,14 @@ import type { useEditorProjectController } from "../project/useEditorProjectCont
 import { normalizeProjectOverlayRegions } from "../projectOverlayRegionsNormalization";
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useTimelineState } from "../state/useTimelineState";
+import type { TakeSteps } from "../steps/useTakeSteps";
+import type { useWaitingTime } from "../steps/useWaitingTime";
 import { buildInteractionZoomSuggestions } from "../timeline/zoomSuggestionUtils";
 import { agentBatch } from "./agentBatch";
 import { agentCaptions } from "./agentCaptions";
 import { agentEffects } from "./agentEffects";
 import { changesProject, projectKey } from "./agentReview";
+import { agentSteps, countSteps, editedSteps } from "./agentSteps";
 import { agentTimeline, inspectAgentTimeline } from "./agentTimeline";
 import { agentWorkflow } from "./agentWorkflow";
 import type { useTimelineEditingController } from "./useTimelineEditingController";
@@ -40,6 +43,8 @@ interface Input {
 	busy: boolean;
 	/** Showrun still cuts waiting time out of a new recording. */
 	preparing?: boolean;
+	take: TakeSteps;
+	cutWaits: ReturnType<typeof useWaitingTime>["cutWaits"];
 	timeline: ReturnType<typeof useTimelineState>;
 	editing: ReturnType<typeof useTimelineEditingController>;
 	motion: ReturnType<typeof useAppearanceState>;
@@ -57,6 +62,8 @@ export function useEditorAgent({
 	ready,
 	busy,
 	preparing = false,
+	take,
+	cutWaits,
 	timeline: t,
 	editing,
 	motion,
@@ -85,6 +92,8 @@ export function useEditorAgent({
 	useLayoutEffect(
 		() =>
 			window.electronAPI.onAgentRequest?.(async (request, isActive) => {
+				if (request.kind === "steps")
+					return editedSteps(take.file, t.clipRegions, preparing || !take.isLoaded);
 				if (request.kind === "open") {
 					if (busy || importing)
 						return { error: "Wait for the editor to finish the current operation." };
@@ -118,6 +127,7 @@ export function useEditorAgent({
 						canUndo: controller.history.canUndo,
 						canRedo: controller.history.canRedo,
 						...inspectAgentTimeline(t, motion),
+						...countSteps(take.file, t.clipRegions),
 						sourceTracks: editing.audio.sourceAudioTrackMeta.map((track) => track.id),
 						clips,
 						playing,
@@ -313,6 +323,11 @@ export function useEditorAgent({
 					if (e.action === "timeline")
 						return agentTimeline(
 							{ t, editing, motion, nextLayer, addVideo, stillCurrent },
+							e,
+						);
+					if (e.action === "steps")
+						return agentSteps(
+							{ take, t, crop: motion.cropRegion, cutWaits, stillCurrent },
 							e,
 						);
 					if (e.action === "captions")
@@ -590,6 +605,8 @@ export function useEditorAgent({
 			revision,
 			busy,
 			preparing,
+			take,
+			cutWaits,
 			ready,
 			editing,
 			motion,

@@ -58,6 +58,7 @@ export function allowsEditorRequest(scope, { kind, edit }) {
 				if (edit.op === "export") return permissions.has("export");
 				if (["read", "suggest_cuts"].includes(edit.op)) return permissions.has("read");
 			}
+			if (edit?.action === "steps" && edit.op === "read") return permissions.has("read");
 			return permissions.has("edit");
 		default:
 			return false;

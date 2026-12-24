@@ -28,6 +28,7 @@ import {
 import { configurePicker, installPickerScript, PORTAL_RESTART_COMMAND } from "./sharePicker";
 import { guardSteps, registerShootTools, type ShootService } from "./shootTools";
 import { createStepLog, describeSteps, type StepDraft } from "./stepLog";
+import { findEditedSteps } from "./steps/editedSteps";
 
 // A local MCP server that lets an agent see and drive the desktop and record
 // what it does. It is off unless SHOWRUN_AGENT_CONTROL is set, listens only on
@@ -121,7 +122,11 @@ function createActionQueue() {
 type ControlState = {
 	monitor?: string;
 	screenshotEdge?: number;
+	/** When an agent last stopped a recording. The editor opens with it then. */
+	stoppedAt?: number;
 };
+/** So long after a recording was stopped, the editor may still be opening. */
+const OPENING_MS = 20_000;
 
 /**
  * The tools a lite connection offers: fewer, cheaper ones for free plans and
@@ -394,9 +399,19 @@ function createMcpServer(
 		"recording_steps",
 		{
 			description:
-				"What you did in the current or latest recording, with times, to check a demo or do it again. Text typed as secret is not included.",
+				"What you did in the current or latest recording, to check a demo, edit it or do it again. After the recording it waits until the editor has cut out the waiting time, and gives the times in the edited video. Text typed as secret is not included.",
 		},
-		() => Promise.resolve(text(describeSteps(steps.current()))),
+		async () => {
+			const file = steps.current();
+			if (!recording.editedSteps || recording.isRecording() || !file.steps.length)
+				return text(describeSteps(file));
+			const { stoppedAt = 0 } = state;
+			const edited = await findEditedSteps(file, {
+				ask: recording.editedSteps,
+				isOpening: Date.now() - stoppedAt < OPENING_MS,
+			});
+			return text(describeSteps(file, edited));
+		},
 	);
 
 	server.registerTool(
@@ -500,9 +515,14 @@ function createMcpServer(
 		{ description: "Stop the recording; the editor opens with the result." },
 		async () => {
 			if (!recording.isRecording()) return text("Not recording");
-			return (await control.stop())
-				? text("Recording stopped")
-				: failure("Recording did not stop in time");
+			if (!(await control.stop())) return failure("Recording did not stop in time");
+			state.stoppedAt = Date.now();
+			const hasTimes = !options.lite && recording.editedSteps && steps.current().steps.length;
+			return text(
+				hasTimes
+					? "Recording stopped. The editor opens with it and may cut out waiting time. Call recording_steps for the times in the edited video."
+					: "Recording stopped",
+			);
 		},
 	);
 

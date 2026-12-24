@@ -1,5 +1,6 @@
 import type { AgentStartOptions } from "../../src/shared/agentStart";
 import type { AgentStepsTarget } from "../../src/shared/agentSteps";
+import type { EditedSteps } from "../../src/shared/editedSteps";
 import type { RecordingChoice, ScreenPart } from "../../src/shared/shootAgain";
 import type { AgentDesktop } from "./electronDesktop";
 import { HyprlandDesktop } from "./hyprlandDesktop";
@@ -42,6 +43,8 @@ export type AgentRecordingControl = {
 	/** Withdraws a start request that did not lead to a recording. */
 	cancelStart?(): void;
 	requestStop(): void;
+	/** When the editor's video shows the steps of its recording. Null without an editor. */
+	editedSteps?(): Promise<EditedSteps | null>;
 };
 
 export type PickerContext = { scriptPath: string | null; env: NodeJS.ProcessEnv };

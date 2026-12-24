@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -80,6 +80,38 @@ test("GIF supports background rendering, status and cancellation by job ID", asy
 		{ kind: "status", jobId },
 		{ kind: "cancel", jobId },
 	]);
+});
+test("a guide and chapter GIFs come as a folder with the names of its files", async (t) => {
+	const path = await mkdtemp(join(tmpdir(), "showrun-guide-"));
+	t.after(() => rm(path, { recursive: true, force: true }));
+	const [revision, jobId] = [randomUUID(), randomUUID()];
+	const requests = [];
+	const api = tools({
+		send: async (command) => {
+			requests.push(command);
+			return command.kind === "export"
+				? { jobId, state: "running" }
+				: { jobId, state: "completed", path, isFolder: true };
+		},
+		rememberExport: () => assert.fail("Only a single file has an ID"),
+	});
+	await mkdir(join(path, "images"));
+	for (const name of ["guide.html", "guide.md"]) await writeFile(join(path, name), "");
+	assert.deepEqual((await api.export_guide({ revision })).files, [
+		"guide.html",
+		"guide.md",
+		"images",
+	]);
+	assert.deepEqual(requests.shift(), { kind: "export", revision, format: "guide" });
+
+	for (const name of ["10 Share.gif", "2 Name.gif", "1 Begin.gif"])
+		await writeFile(join(path, name), "");
+	const { files, exportId } = await api.export_status({ jobId });
+	assert.deepEqual(files.slice(0, 3), ["1 Begin.gif", "2 Name.gif", "10 Share.gif"]);
+	assert.equal(exportId, undefined);
+	requests.length = 0;
+	await api.export_gif({ revision, perChapter: true, wait: false });
+	assert.equal(requests[0].perChapter, true);
 });
 test("rejects a finished file from a different job", async () => {
 	const api = tools({

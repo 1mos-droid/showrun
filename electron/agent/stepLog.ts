@@ -8,6 +8,7 @@ import {
 	type AgentStepsTarget,
 	newStepId,
 } from "../../src/shared/agentSteps";
+import type { EditedSteps } from "../../src/shared/editedSteps";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
 import type { CursorTelemetryPoint } from "../ipc/types";
 import type { TextBox } from "./screenText";
@@ -228,13 +229,34 @@ export function createStepLog(options: {
 	};
 }
 
-/** The log as text for an agent, one line per step. */
-export function describeSteps(file: AgentStepsFile): string {
+/** Which times the lines have. */
+function explainTimes(steps: readonly AgentStep[], edited: EditedSteps | null | undefined) {
+	if (edited === undefined) return "";
+	if (!edited)
+		return "Times are in the recording, because the editor doesn't show this recording.";
+	const isCut = steps.some(({ id }) => !edited.shown[id]);
+	return [
+		"Times are in the edited video.",
+		...(isCut ? ['What says "cut" isn\'t in it.'] : []),
+		...(edited.isPreparing
+			? ["Showrun still cuts out waiting time, so call this again before you use them."]
+			: []),
+	].join(" ");
+}
+
+/**
+ * The log as text for an agent, one line per step. With what the editor says
+ * about them, the times are those of the edited video. Null means that the
+ * editor doesn't show this recording.
+ */
+export function describeSteps(file: AgentStepsFile, edited?: EditedSteps | null): string {
 	if (!file.steps.length) return "No steps were logged.";
 	const percent = (point?: AgentStepPoint) =>
 		point ? ` at ${Math.round(point.cx * 100)}%, ${Math.round(point.cy * 100)}%` : "";
 	const lines = file.steps.map((step) => {
-		const time = (step.startMs / 1000).toFixed(1).padStart(5);
+		const startMs = edited ? edited.shown[step.id]?.startMs : step.startMs;
+		const time =
+			startMs === undefined ? "   cut" : `${(startMs / 1000).toFixed(2).padStart(6)}s`;
 		const what = {
 			chapter: () => `== ${step.note}`,
 			move: () => `move${percent(step.at)}`,
@@ -249,14 +271,17 @@ export function describeSteps(file: AgentStepsFile): string {
 			select: () => `choose "${step.value ?? ""}"${percent(step.at)}`,
 			navigate: () => `open ${step.value ?? "a page"}`,
 		}[step.action]();
-		return `${time}s ${what}${step.action !== "chapter" && step.note ? ` (${step.note})` : ""}`;
+		return `${time} ${what}${step.action !== "chapter" && step.note ? ` (${step.note})` : ""}`;
 	});
 	const { target } = file;
-	if (!target) return lines.join("\n");
 	const recorded = {
-		screen: () => `screen ${target.kind === "screen" ? target.name : ""}`,
-		window: () => `window "${target.kind === "window" ? target.title : ""}"`,
-		web: () => `web page ${target.kind === "web" ? target.url : ""}`,
-	}[target.kind]();
-	return [`Recorded ${recorded}. Positions are fractions of it.`, ...lines].join("\n");
+		screen: () => `screen ${target?.kind === "screen" ? target.name : ""}`,
+		window: () => `window "${target?.kind === "window" ? target.title : ""}"`,
+		web: () => `web page ${target?.kind === "web" ? target.url : ""}`,
+	};
+	const heading = [
+		...(target ? [`Recorded ${recorded[target.kind]()}. Positions are fractions of it.`] : []),
+		explainTimes(file.steps, edited),
+	].filter(Boolean);
+	return [...(heading.length ? [heading.join(" ")] : []), ...lines].join("\n");
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { type AgentExportCommand, createAgentExports } from "../hooks/agentExport";
+import type { Chapter } from "../steps/chapters";
 
 const mp4 = {
 	kind: "export",
@@ -17,6 +18,7 @@ function setup() {
 		isExporting: false,
 		hasPendingExportSave: false,
 		exportProgress: null,
+		exportError: null,
 		exportRunIdRef: { current: 0 },
 		cancelledExportRunIdRef: { current: null },
 	};
@@ -29,13 +31,25 @@ function setup() {
 	});
 	const cancel = vi.fn();
 	const runAudio = vi.fn(run.getMockImplementation()!);
+	const makeGuide = vi.fn(run.getMockImplementation()!);
+	const take = { hasSteps: true, chapters: [] as Chapter[] };
 	const request = (command: AgentExportCommand) =>
-		jobs(command, { session, run, runAudio, cancel, canvas: { width: 1080, height: 1920 } });
+		jobs(command, {
+			session,
+			run,
+			runAudio,
+			makeGuide,
+			cancel,
+			canvas: { width: 1080, height: 1920 },
+			...take,
+		});
 	return {
 		request,
 		session,
+		take,
 		run,
 		runAudio,
+		makeGuide,
 		cancel,
 		finish: async (path?: string) => resolve(path),
 	};
@@ -147,6 +161,67 @@ describe("editor export jobs", () => {
 		expect(request({ kind: "status", jobId })).toMatchObject({
 			state: "failed",
 			path: undefined,
+		});
+	});
+	it("writes a guide into a folder and says why it couldn't", async () => {
+		const { request, session, take, makeGuide, finish } = setup();
+		const guide = {
+			kind: "export",
+			format: "guide",
+			revision: mp4.revision,
+			outputPath: "/tmp/Showrun-1",
+		} as const;
+		take.hasSteps = false;
+		expect(request(guide).error).toContain("no steps");
+		take.hasSteps = true;
+		const first = request(guide).jobId!;
+		expect(makeGuide).toHaveBeenCalledExactlyOnceWith("/tmp/Showrun-1");
+		await finish("/tmp/Showrun-1/guide.html");
+		await vi.waitFor(() =>
+			expect(request({ kind: "status", jobId: first })).toMatchObject({
+				state: "completed",
+				path: "/tmp/Showrun-1",
+				isFolder: true,
+			}),
+		);
+
+		const second = request(guide).jobId!;
+		await finish();
+		session.exportError = "The disk is full.";
+		await vi.waitFor(() =>
+			expect(request({ kind: "status", jobId: second })).toMatchObject({
+				state: "failed",
+				message: "The disk is full.",
+			}),
+		);
+		// Another export's trouble isn't this one's.
+		session.exportRunIdRef.current++;
+		expect(request({ kind: "status", jobId: second })).toMatchObject({
+			message: "Export failed. Check the editor for details.",
+		});
+	});
+	it("makes one GIF for every chapter", () => {
+		const { request, take, run } = setup();
+		const gifs = {
+			kind: "export",
+			format: "gif",
+			perChapter: true,
+			revision: mp4.revision,
+			outputPath: "/tmp/Showrun-2",
+			fps: 15,
+			loop: true,
+			optimize: false,
+			size: "medium",
+		} as const;
+		expect(request(gifs).error).toContain("no chapters");
+		expect(run).not.toHaveBeenCalled();
+		take.chapters = [{ id: "a", title: "Make a project", startMs: 0, endMs: 4000 }];
+		request(gifs);
+		expect(run).toHaveBeenCalledWith(expect.objectContaining({ format: "gif" }), {
+			parts: {
+				folder: "/tmp/Showrun-2",
+				files: [{ startMs: 0, endMs: 4000, fileName: "1 Make a project.gif" }],
+			},
 		});
 	});
 });

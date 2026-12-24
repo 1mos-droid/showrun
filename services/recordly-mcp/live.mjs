@@ -10,6 +10,7 @@ import { registerEffects } from "./effects.mjs";
 import { registerExports } from "./exports.mjs";
 import { registerPreview } from "./inspection.mjs";
 import { addOverlays, overlays } from "./media.mjs";
+import { registerSteps } from "./steps.mjs";
 import { registerTimeline } from "./timeline.mjs";
 import { registerWorkflow } from "./workflow.mjs";
 
@@ -41,7 +42,9 @@ export function registerLive({
 					: command.kind === "export" ||
 							["insert_video", "retake"].includes(command.edit?.op)
 						? 900000
-						: 30000,
+						: command.edit?.op === "cut_waiting"
+							? 300000
+							: 30000,
 				() => fail("Editor timed out. Inspect Showrun before retrying."),
 			);
 			client.on("error", () =>
@@ -243,5 +246,6 @@ export function registerLive({
 	});
 	registerExports(options);
 	registerCaptions(options);
+	registerSteps(options);
 	registerTimeline(options);
 }

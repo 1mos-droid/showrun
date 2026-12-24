@@ -153,6 +153,9 @@ export function registerEditorAgent(
 					}
 				}
 				if (request.kind === "preview") socket.setTimeout(29000);
+				// Names are read from the video the first time, and so is waiting time.
+				if (request.kind === "edit" && e?.action === "steps")
+					socket.setTimeout(e.op === "cut_waiting" ? 300000 : 29000);
 				if (
 					request.kind === "edit" &&
 					(e?.action === "timeline" || (e?.action === "batch" && e.op === "retake")) &&
@@ -264,12 +267,16 @@ export function registerEditorAgent(
 					return fail("Editor unavailable or busy");
 				const id = randomUUID();
 				if (request.kind === "export") {
-					if (!["mp4", "gif", "wav", "m4a"].includes(request.format))
+					if (!["mp4", "gif", "wav", "m4a", "guide"].includes(request.format))
 						return fail("Unknown export format");
 					socket.setTimeout(900000);
+					// A guide has pictures, and there can be a GIF for every chapter.
+					const isFolder =
+						request.format === "guide" ||
+						(request.format === "gif" && request.perChapter === true);
 					request.outputPath = path.join(
 						app.getPath("downloads"),
-						"Showrun-" + id + "." + request.format,
+						"Showrun-" + id + (isFolder ? "" : "." + request.format),
 					);
 				}
 				const authorized = () => connections.scopeFor(token) === scope;

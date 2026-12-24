@@ -15,6 +15,8 @@ export function changesProject(edit: Extract<EditorRequest, { kind: "edit" }>["e
 			return false;
 		case "captions":
 			return !["read", "suggest_cuts", "export"].includes(edit.op);
+		case "steps":
+			return edit.op !== "read";
 		case "batch":
 			return !("dryRun" in edit && edit.dryRun);
 		default:

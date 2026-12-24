@@ -29,6 +29,24 @@ export const sourceSpan = (clip: ClipRegion): Span => ({
 export const shownAt = (clip: ClipRegion, sourceMs: number) =>
 	clip.startMs + (sourceMs - getClipSourceStartMs(clip)) / clip.speed;
 
+/** Whether footage shows something that happens, be it only a moment. */
+export const shows = (source: Span, event: Span) =>
+	event.startMs < source.endMs &&
+	(lengthOf(event) > 0 ? event.endMs > source.startMs : event.startMs >= source.startMs);
+
+/** When the finished video shows a part of the recording for the first time, or null. */
+export function firstShown(span: Span, clips: readonly ClipRegion[]): Span | null {
+	for (const clip of clips) {
+		const source = sourceSpan(clip);
+		if (!shows(source, span)) continue;
+		return {
+			startMs: shownAt(clip, Math.max(span.startMs, source.startMs)),
+			endMs: shownAt(clip, Math.min(span.endMs, source.endMs)),
+		};
+	}
+	return null;
+}
+
 /** The clip that shows what only the new take has: the one it comes after, or else before. */
 function ownerOf(part: MapPart, clips: readonly ClipRegion[]) {
 	const { startMs } = part.from;

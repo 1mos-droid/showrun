@@ -380,6 +380,8 @@ function VideoEditorContent({
 	});
 	useEditorAgent({
 		preparing: waitingTime.isPreparing,
+		take: takeSteps,
+		cutWaits: waitingTime.cutWaits,
 		addVideo: library.addToTimeline,
 		importing: Boolean(library.importing),
 		controller: projectController,

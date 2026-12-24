@@ -116,6 +116,28 @@ export function placeStep(
 	return save(file, plan, [...chaptersOf(file).filter(({ id }) => id !== step.id), chapter]);
 }
 
+/** Takes these chapters in place of all others. Each begins with a step of this take. */
+export function setChapters(
+	file: AgentStepsFile,
+	chapters: readonly { title: string; startsWith: string }[],
+): TakeStepsChange {
+	const before = chaptersOf(file);
+	const plan = planNextTake(file).filter((step) => !isChapter(step));
+	const marks = chapters.flatMap(({ title, startsWith }) => {
+		const index = file.steps.findIndex(({ id }) => id === startsWith);
+		if (index < 0) return [];
+		const startMs = Math.round(file.steps[index].startMs);
+		const old = before.findIndex((chapter) => chapter.startMs === startMs);
+		const id = old < 0 ? newStepId() : before.splice(old, 1)[0].id;
+		// The next take may leave out the step that it begins with.
+		const rest = file.steps.slice(index).filter((step) => !isChapter(step));
+		const place = plan.findIndex((step) => rest.some((other) => other.id === step.id));
+		plan.splice(place < 0 ? plan.length : place, 0, { id, action: "chapter", note: title });
+		return [{ id, note: title, startMs }];
+	});
+	return save(file, plan, marks);
+}
+
 /** Puts a new step after another one, or first. */
 export function addStep(
 	file: AgentStepsFile,

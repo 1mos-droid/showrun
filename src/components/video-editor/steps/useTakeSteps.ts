@@ -71,19 +71,23 @@ export function useTakeSteps(videoPath: string | null) {
 		[videoPath],
 	);
 
+	/** Gives false when it couldn't be saved. */
 	const change = useCallback(
-		async (change: TakeStepsChange) => {
-			if (!api || !videoPath || !Object.keys(change).length) return;
+		async (change: TakeStepsChange): Promise<boolean> => {
+			if (!api || !videoPath) return false;
+			if (!Object.keys(change).length) return true;
 			const others = ({ changes }: Take) => changes.filter((other) => other !== change);
 			update(({ changes }) => ({ changes: [...changes, change] }));
 			try {
 				const saved = await api.change(videoPath, change);
 				update((now) => ({ saved, changes: others(now) }));
+				return true;
 			} catch (error) {
 				update((now) => ({ changes: others(now) }));
 				toast.error(translate("steps.notSaved", "That change couldn't be saved"), {
 					description: messageOf(error),
 				});
+				return false;
 			}
 		},
 		[api, videoPath, update],

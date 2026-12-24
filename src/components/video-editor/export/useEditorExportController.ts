@@ -10,9 +10,11 @@ import { getShareResolution } from "../cloud/shareResolution";
 import { useGuideExport } from "../guide/useGuideExport";
 import { type AgentExportCommand, createAgentExports } from "../hooks/agentExport";
 import { type AgentPreviewCommand, renderAgentPreview } from "../hooks/agentPreview";
+import { isAct } from "../reshoot/matchSteps";
 import type { getSmokeExportConfig } from "../smokeExportConfig";
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useTimelineState } from "../state/useTimelineState";
+import { chaptersOf } from "../steps/chapters";
 import type { TakeSteps } from "../steps/useTakeSteps";
 import type { CursorTelemetryPoint, SpeedRegion, ZoomRegion } from "../types";
 import type { VideoPlaybackRef } from "../VideoPlayback";
@@ -129,7 +131,7 @@ export function useEditorExportController(input: Input) {
 		videoSourcePath: input.videoSourcePath,
 		handleExport: runner.handleExport,
 	});
-	const { exportGuide } = useGuideExport(input, input.take);
+	const { makeGuide, exportGuide } = useGuideExport(input, input.take);
 	const status = useExportStatusViewModel({
 		t: input.t,
 		session: input.session,
@@ -137,11 +139,15 @@ export function useEditorExportController(input: Input) {
 		durationSeconds,
 	});
 	const [jobs] = useState(createAgentExports);
+	const steps = input.take.file?.steps ?? [];
 	const agentExport = (request: AgentExportCommand) =>
 		jobs(request, {
 			session: input.session,
 			run: runner.handleExport,
 			runAudio: (request) => runAgentAudioExport(request, input),
+			makeGuide,
+			chapters: chaptersOf(steps, input.timeline.clipRegions),
+			hasSteps: steps.some(isAct),
 			cancel: dialogActions.handleCancelExport,
 			canvas: input.dimensions.canvasDimensions,
 		});

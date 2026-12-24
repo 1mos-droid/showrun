@@ -1,6 +1,6 @@
 import type { AgentStep } from "../../../shared/agentSteps";
 import type { ClipRegion, CropRegion } from "../types";
-import { type NewCut, shownAt, sourceSpan } from "./mapClips";
+import { type NewCut, shownAt, shows, sourceSpan } from "./mapClips";
 import { follow, type MapPart } from "./mapTake";
 import { eventOf, isAct, type StepMatch } from "./matchSteps";
 import type { ReshootNote } from "./report";
@@ -47,11 +47,7 @@ export function shownSteps(
 		if (!event) return [];
 		return clips.flatMap((clip): ShownStep[] => {
 			const source = sourceSpan(clip);
-			const isShown =
-				lengthOf(event) > 0
-					? event.startMs < source.endMs && event.endMs > source.startMs
-					: event.startMs >= source.startMs && event.startMs < source.endMs;
-			if (!isShown) return [];
+			if (!shows(source, event)) return [];
 			const at = (ms: number) => shownAt(clip, clamp(ms, source.startMs, source.endMs));
 			const after = pairs.get(before) ?? moved.get(before);
 			return [

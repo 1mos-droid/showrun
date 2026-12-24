@@ -133,6 +133,31 @@ describe("step log", () => {
 			expect((await fs.stat(agentStepsPath(file))).mode & 0o777).toBe(0o600);
 	});
 
+	it("gives the times of the edited video when the editor knows them", async () => {
+		const { log } = setup();
+		log.begin();
+		log.chapter("Begin", "one");
+		await log.record("wait", undefined, async (draft) => {
+			draft.id = "pause";
+		});
+		await log.record("keys", undefined, async (draft) => {
+			Object.assign(draft, { id: "save", keys: "ctrl+s" });
+		});
+		log.end();
+		const file = log.current();
+		const at = (startMs: number) => ({ startMs, endMs: startMs });
+		const shown = { one: at(0), pause: null, save: at(2345) };
+		expect(describeSteps(file, { shown, isPreparing: false }).split("\n")).toEqual([
+			expect.stringContaining('Times are in the edited video. What says "cut" isn\'t in it.'),
+			"  0.00s == Begin",
+			"   cut wait 0 ms",
+			"  2.35s press ctrl+s",
+		]);
+		expect(describeSteps(file, { shown, isPreparing: true })).toContain("call this again");
+		expect(describeSteps(file, null)).toContain("Times are in the recording");
+		expect(describeSteps(file)).not.toContain("Times are");
+	});
+
 	it("takes places from the recorded pointer where the desktop doesn't tell what is recorded", async () => {
 		const file = await video();
 		let time = 0;

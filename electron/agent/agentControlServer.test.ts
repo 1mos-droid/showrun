@@ -265,6 +265,38 @@ describe("agent control server", () => {
 		expect(await use("recording_steps", {})).toContain("== Check out");
 	});
 
+	it("tells when the edited video shows the steps of a finished recording", async () => {
+		let isRecording = true;
+		const steps = createStepLog({ elapsedMs: () => 9000, area: () => null });
+		steps.begin();
+		steps.chapter("Begin", "one");
+		steps.end();
+		const { token } = await start({
+			steps,
+			isRecording: () => isRecording,
+			requestStart: () => false,
+			requestStop: () => {
+				isRecording = false;
+			},
+			editedSteps: async () => ({
+				shown: { one: { startMs: 2500, endMs: 2500 } },
+				isPreparing: false,
+			}),
+		} as Parameters<typeof start>[0]);
+		const use = async (name: string, path?: string) => {
+			const params = { name, arguments: {} };
+			const request = { jsonrpc: "2.0", id: 1, method: "tools/call", params };
+			const { result } = await (await call(token, request, path)).json();
+			return result.content[0].text as string;
+		};
+		expect(await use("recording_steps")).toContain("  9.00s == Begin");
+		expect(await use("stop_recording")).toContain("recording_steps");
+		expect(await use("recording_steps")).toContain("  2.50s == Begin");
+		// The lite tools don't have it, so they don't talk about it.
+		isRecording = true;
+		expect(await use("stop_recording", "/mcp/lite")).toBe("Recording stopped");
+	});
+
 	it("offers a lite tool set that runs several steps in one call", async () => {
 		const { token } = await start();
 		const config = JSON.parse(fs.readFileSync(path.join(dir, "agent-control.json"), "utf8"));

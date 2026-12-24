@@ -16,6 +16,7 @@ import {
 	systemPreferences,
 	Tray,
 } from "electron";
+import type { EditedSteps } from "../src/shared/editedSteps";
 import { hasCompletedOnboarding } from "../src/shared/onboarding";
 import { createDesktopControl } from "./agent/desktopControl";
 import { createHudStartRequests } from "./agent/hudStartRequests";
@@ -88,6 +89,7 @@ import {
 import { getOnboardingInstallStamp } from "./onboardingIntro";
 import { shouldGrantDisplayCapture, shouldGrantMediaPermission } from "./permissionPolicy";
 import { createReleaseVersionCatalog } from "./releaseVersions";
+import { askRenderer } from "./rendererRequests";
 import { ensurePackagedRendererServer, getPackagedRendererBaseUrl } from "./rendererServer";
 import { createSaveBeforeCloseController } from "./saveBeforeClose";
 import { registerShootAgain } from "./shootAgain";
@@ -1667,6 +1669,12 @@ app.whenReady().then(async () => {
 				cancelCountdown();
 			},
 			requestStop: requestStopRecording,
+			editedSteps: async () => {
+				const editor = getExistingEditorWindow();
+				return editor && !editor.isDestroyed()
+					? askRenderer<EditedSteps>(editor.webContents, { kind: "steps" }, 3000)
+					: null;
+			},
 		},
 		shoot,
 	});
