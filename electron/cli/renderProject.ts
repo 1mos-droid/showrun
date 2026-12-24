@@ -4,10 +4,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { BrowserWindow } from "electron";
 import { isLoadableProjectData } from "../../src/shared/projectVersion";
 import { readProjectFileWithRecovery } from "../ipc/project/atomicSave";
-import { resolveProjectMediaSources } from "../ipc/project/projectMedia";
+import { applyRelinkedProjectMedia, resolveProjectMediaSources } from "../ipc/project/projectMedia";
 import { parseJsonWithByteOrderMark } from "../ipc/utils";
 import { askRenderer } from "../rendererRequests";
 import type { Output } from "../script/outputs";
+import { checkNeededFiles } from "./neededFiles";
 import type { Terminal } from "./terminal";
 
 // Makes files from a project, in an editor that nobody sees. It asks the editor
@@ -42,8 +43,8 @@ const OPEN_MS = 120_000;
 const ANSWER_MS = 120_000;
 const SAVE_MS = 15_000;
 
-/** The project file and its recording, or why it can't be opened. */
-export async function checkProject(file: string): Promise<string> {
+/** The project file, or why these files can't be made from it. */
+export async function checkProject(file: string, outputs: Output[]): Promise<string> {
 	const projectPath = await fs.realpath(file).catch(() => {
 		throw new Error(`There is no project ${file}.`);
 	});
@@ -56,6 +57,8 @@ export async function checkProject(file: string): Promise<string> {
 		throw new Error(
 			`The recording of this project is gone: ${path.basename(project.videoPath)}`,
 		);
+	applyRelinkedProjectMedia(project, media);
+	await checkNeededFiles(project, outputs);
 	return projectPath;
 }
 

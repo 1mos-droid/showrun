@@ -2,6 +2,7 @@ import path from "node:path";
 import { app } from "electron";
 import { isOver } from "../../src/shared/shootAgain";
 import { type Command, HELP, readCommandLine } from "./commandLine";
+import { checkNeededFiles } from "./neededFiles";
 import {
 	checkProject,
 	createProjectEditor,
@@ -86,7 +87,7 @@ async function carryOut(
 	terminal: Terminal,
 ): Promise<void> {
 	if (command.do === "render") {
-		const projectPath = await checkProject(command.project);
+		const projectPath = await checkProject(command.project, command.outputs);
 		const base = path.resolve(command.folder ?? ".");
 		const outputs = command.outputs.map((output) => ({
 			...output,
@@ -98,6 +99,10 @@ async function carryOut(
 
 	const script = await loadScript(command.script);
 	const outputs = command.isCheck ? [] : outputsOf(script, command);
+	// A webcam isn't used again in a new take.
+	const { project } = script.last as { project?: { editor: object } };
+	if (project)
+		await checkNeededFiles({ editor: { ...project.editor, webcam: undefined } }, outputs);
 	const name = path.basename(script.path);
 	if (script.last.file.target?.kind !== "web")
 		terminal.say(`Playing ${name}. Leave the mouse and the keyboard alone.`);

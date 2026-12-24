@@ -163,6 +163,8 @@ function ignoreBrokenConsolePipe(stream: NodeJS.WritableStream | undefined) {
 }
 
 ipcMain.handle("show-onboarding-window", (_event, options?: { preview?: boolean }) => {
+	// Nobody waits for a welcome while a command runs.
+	if (command) return true;
 	showOnboardingWindow({ preview: !app.isPackaged && options?.preview === true });
 	return true;
 });
