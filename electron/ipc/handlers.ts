@@ -20,6 +20,7 @@ import { registerProjectHandlers } from "./register/project";
 import { registerRecordingHandlers } from "./register/recording";
 import { registerSettingsHandlers } from "./register/settings";
 import { registerSourceHandlers } from "./register/sources";
+import { registerTakeStepsHandlers } from "./register/takeSteps";
 import { registerVisionMaskHandlers } from "./register/visionMasks";
 import {
 	selectedSource,
@@ -82,6 +83,7 @@ export function registerIpcHandlers(
 	registerCapturePickerHandlers({ pickSourceList });
 	registerRecordingHandlers(onRecordingStateChange);
 	registerVisionMaskHandlers();
+	registerTakeStepsHandlers();
 	registerPermissionHandlers();
 	registerAuthStorageHandlers(authFlowStorageHooks, {
 		canRecoverUnreadableStore: usesPrimaryInstanceSession,

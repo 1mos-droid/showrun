@@ -1,12 +1,9 @@
 import { ipcRenderer } from "electron";
 import type { ShootAgainApi, ShootCommand, ShootStatus } from "../src/shared/shootAgain";
+import { unwrapResult } from "./ipc/plainResult";
 
-const invoke = async (command: ShootCommand) => {
-	const { error, value } = await ipcRenderer.invoke("shoot-again", command);
-	// Electron puts its own words around errors that are thrown in a handler.
-	if (error !== undefined) throw new Error(error);
-	return value;
-};
+const invoke = <T>(command: ShootCommand) =>
+	unwrapResult<T>(ipcRenderer.invoke("shoot-again", command));
 
 /** "Shoot again" for the editor and for the window with its questions. */
 export const shootAgainBridge: ShootAgainApi = {

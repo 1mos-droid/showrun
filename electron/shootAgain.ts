@@ -6,6 +6,7 @@ import type { ShootService } from "./agent/shootTools";
 import { createShootAgain, type ShootParts } from "./agent/steps/shootAgain";
 import { recordDemo } from "./agentDemo";
 import { demoFromPlan } from "./agentDemoSteps";
+import { plainResult } from "./ipc/plainResult";
 import { getProjectsDir } from "./ipc/project/manager";
 import { agentSteps, isTakePaused, recordedArea } from "./ipc/recording/agentSteps";
 import { updateSavedProjectLibrary } from "./ipc/register/project";
@@ -126,13 +127,9 @@ export function registerShootAgain(windows: Windows): ShootService {
 				return session.markSeen(command.version);
 		}
 	}
-	ipcMain.handle("shoot-again", async (event, command: ShootCommand) => {
+	ipcMain.handle("shoot-again", (event, command: ShootCommand) => {
 		if (!isTrustedRenderer(event)) throw new Error("Invalid renderer");
-		try {
-			return { value: await run(command) };
-		} catch (error) {
-			return { error: error instanceof Error ? error.message : String(error) };
-		}
+		return plainResult(() => run(command));
 	});
 	return { session, openProject };
 }
