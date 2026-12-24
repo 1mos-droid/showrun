@@ -80,6 +80,16 @@
 	"remove": "Entfernen",
 	"rightClick": "Rechtsklicken",
 	"rightClickLabel": "Auf „{{label}}“ rechtsklicken",
+	"script": {
+		"checkRecord": "Öffne es und prüfe zuerst „record“. Showrun weiß nicht, was diese Aufnahme zeigt.",
+		"choose": "Wähle, wo das Skript gespeichert wird",
+		"failed": "Das Skript konnte nicht gespeichert werden",
+		"how": "Neu aufnehmen mit: {{command}}",
+		"save": "Speichern…",
+		"saved": "{{file}} gespeichert",
+		"saving": "Wird gespeichert…",
+		"title": "Demo-Skript"
+	},
 	"scroll": "Scrollen",
 	"scrollDown": "Nach unten scrollen",
 	"scrollLeft": "Nach links scrollen",

@@ -80,6 +80,16 @@
 	"remove": "移除",
 	"rightClick": "按滑鼠右鍵",
 	"rightClickLabel": "用滑鼠右鍵點選「{{label}}」",
+	"script": {
+		"checkRecord": "請先開啟它並檢查「record」。Showrun 不知道這段錄製顯示的是什麼。",
+		"choose": "選擇儲存腳本的位置",
+		"failed": "無法儲存腳本",
+		"how": "重新錄製請執行：{{command}}",
+		"save": "儲存…",
+		"saved": "已儲存 {{file}}",
+		"saving": "正在儲存…",
+		"title": "示範腳本"
+	},
 	"scroll": "捲動",
 	"scrollDown": "向下捲動",
 	"scrollLeft": "向左捲動",

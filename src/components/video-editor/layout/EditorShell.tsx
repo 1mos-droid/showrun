@@ -34,6 +34,7 @@ import { resolveVideoUrl } from "../projectPersistence";
 import { isAct } from "../reshoot/matchSteps";
 import { SettingsPanel } from "../SettingsPanel";
 import { ShootAgainDialog } from "../shoot/ShootAgainDialog";
+import { useSaveScript } from "../shoot/useSaveScript";
 import { useShootAgain } from "../shoot/useShootAgain";
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useEditorUiState } from "../state/useEditorUiState";
@@ -353,21 +354,24 @@ export function EditorShell(props: Props) {
 		isOpen: ui.activeEffectSection === "steps",
 		cutWaits: props.cutWaits,
 	});
+	/** The main process works with the saved project. */
+	const prepare = useCallback(async () => {
+		videoPlaybackRef.current?.pause();
+		setIsPlaying(false);
+		return saveProject(false, {
+			remountPreviewAfterSave: false,
+			refreshLibraryAfterSave: false,
+		});
+	}, [videoPlaybackRef, setIsPlaying, saveProject]);
 	const shoot = useShootAgain({
 		steps: takeSteps.file,
 		projectPath: project.currentProjectPath,
 		isReady: !editorLoading && !project.projectBrowserOpen,
-		prepare: useCallback(async () => {
-			videoPlaybackRef.current?.pause();
-			setIsPlaying(false);
-			return saveProject(false, {
-				remountPreviewAfterSave: false,
-				refreshLibraryAfterSave: false,
-			});
-		}, [videoPlaybackRef, setIsPlaying, saveProject]),
+		prepare,
 		openProject: openActions.handleOpenProjectFromLibrary,
 		showSteps,
 	});
+	const script = useSaveScript({ steps: takeSteps.file, prepare, showSteps });
 	const beginShooting = useLatestCallback(() => void shoot.begin());
 	const showRecordingAt = useLatestCallback((ms: number) =>
 		editing.playback.handleTimelineSeek(
@@ -680,6 +684,10 @@ export function EditorShell(props: Props) {
 											endMs={ui.duration * 1000}
 											onShow={showRecordingAt}
 											onShoot={shoot.isPossible ? beginShooting : undefined}
+											onSaveScript={
+												shoot.isPossible ? script.save : undefined
+											}
+											isSavingScript={script.isSaving}
 											isExporting={exportSession.isExporting}
 											onMakeGuide={
 												canExportGuide

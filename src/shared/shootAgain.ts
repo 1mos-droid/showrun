@@ -1,4 +1,5 @@
 import type { AgentStepPoint, AgentStepsTarget, PlannedStep } from "./agentSteps";
+import type { SavedDemoScript } from "./demoScript";
 import type { ReshootReport } from "./reshootReport";
 import { describeStep, inEnglish, type Words } from "./stepWords";
 
@@ -140,6 +141,8 @@ export type ShootAgainApi = {
 	onStatus(callback: (status: ShootStatus) => void): () => void;
 	/** How high the small window with the question has to be. */
 	setQuestionHeight(height: number): void;
+	/** Saves the open project as a script. Asks where, and gives null when that was called off. */
+	saveScript(title: string): Promise<SavedDemoScript | null>;
 };
 
 /** What such a window asks the main process. */
@@ -150,7 +153,8 @@ export type ShootCommand =
 	| { do: "pointer" }
 	| { do: "stop" }
 	| { do: "status" }
-	| { do: "seen"; version: number };
+	| { do: "seen"; version: number }
+	| { do: "saveScript"; title: string };
 
 export const isOver = ({ phase }: Pick<ShootStatus, "phase">) =>
 	phase === "done" || phase === "stopped" || phase === "failed";

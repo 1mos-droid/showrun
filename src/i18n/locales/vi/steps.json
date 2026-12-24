@@ -80,6 +80,16 @@
 	"remove": "Bỏ",
 	"rightClick": "Bấm chuột phải",
 	"rightClickLabel": "Bấm chuột phải vào “{{label}}”",
+	"script": {
+		"checkRecord": "Hãy mở tệp và kiểm tra “record” trước. Showrun không biết bản ghi này cho thấy gì.",
+		"choose": "Chọn nơi lưu kịch bản",
+		"failed": "Không thể lưu kịch bản",
+		"how": "Ghi hình lại bằng: {{command}}",
+		"save": "Lưu…",
+		"saved": "Đã lưu {{file}}",
+		"saving": "Đang lưu…",
+		"title": "Kịch bản demo"
+	},
 	"scroll": "Cuộn",
 	"scrollDown": "Cuộn xuống",
 	"scrollLeft": "Cuộn sang trái",

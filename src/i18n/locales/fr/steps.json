@@ -80,6 +80,16 @@
 	"remove": "Retirer",
 	"rightClick": "Faire un clic droit",
 	"rightClickLabel": "Faire un clic droit sur « {{label}} »",
+	"script": {
+		"checkRecord": "Ouvrez-le et vérifiez d’abord « record ». Showrun ne sait pas ce que montre cet enregistrement.",
+		"choose": "Choisissez où enregistrer le script",
+		"failed": "Le script n’a pas pu être enregistré",
+		"how": "Refaites la prise avec : {{command}}",
+		"save": "Enregistrer…",
+		"saved": "{{file}} enregistré",
+		"saving": "Enregistrement…",
+		"title": "Script de la démo"
+	},
 	"scroll": "Faire défiler",
 	"scrollDown": "Défiler vers le bas",
 	"scrollLeft": "Défiler vers la gauche",

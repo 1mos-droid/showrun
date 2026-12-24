@@ -80,6 +80,16 @@
 	"remove": "제거",
 	"rightClick": "오른쪽 클릭",
 	"rightClickLabel": "“{{label}}” 오른쪽 클릭",
+	"script": {
+		"checkRecord": "먼저 파일을 열어 “record”를 확인하세요. Showrun은 이 녹화에 무엇이 나오는지 모릅니다.",
+		"choose": "스크립트를 저장할 위치 선택",
+		"failed": "스크립트를 저장하지 못했습니다",
+		"how": "다시 촬영하려면: {{command}}",
+		"save": "저장…",
+		"saved": "{{file}} 저장됨",
+		"saving": "저장 중…",
+		"title": "데모 스크립트"
+	},
 	"scroll": "스크롤",
 	"scrollDown": "아래로 스크롤",
 	"scrollLeft": "왼쪽으로 스크롤",

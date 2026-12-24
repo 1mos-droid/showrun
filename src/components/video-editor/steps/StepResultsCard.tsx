@@ -1,7 +1,7 @@
 import { Spinner } from "@heroui/react";
 import { type ComponentType, type ReactNode, useId } from "react";
 import { Button } from "@/components/ui/button";
-import { BookmarkSimple, ClosedCaptioning, File, TimerIcon } from "@/components/ui/icons";
+import { BookmarkSimple, ClosedCaptioning, CodeFile, File, TimerIcon } from "@/components/ui/icons";
 import { useI18n } from "@/contexts/I18nContext";
 import { sayDuration } from "./clock";
 import type { StepResults } from "./useStepResults";
@@ -50,11 +50,16 @@ export function StepResultsCard({
 	results,
 	isExporting,
 	onMakeGuide,
+	onSaveScript,
+	isSavingScript,
 }: {
 	results: StepResults;
 	/** One export at a time. */
 	isExporting?: boolean;
 	onMakeGuide?: () => void;
+	/** Saves the demo for the command line. */
+	onSaveScript?: () => void;
+	isSavingScript?: boolean;
 }) {
 	const { t, locale } = useI18n();
 	const { waitingMs, notes, areNotesShown, chapters } = results;
@@ -109,6 +114,21 @@ export function StepResultsCard({
 				onPress={onMakeGuide}
 			>
 				{t("guide.title", "Written guide")}
+			</Row>
+		),
+		onSaveScript && (
+			<Row
+				key="script"
+				icon={CodeFile}
+				action={
+					isSavingScript
+						? t("steps.script.saving", "Saving…")
+						: t("steps.script.save", "Save…")
+				}
+				isDisabled={isSavingScript}
+				onPress={onSaveScript}
+			>
+				{t("steps.script.title", "Demo script")}
 			</Row>
 		),
 	].filter(Boolean);

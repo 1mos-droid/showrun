@@ -80,6 +80,16 @@
 	"remove": "Remove",
 	"rightClick": "Right-click",
 	"rightClickLabel": "Right-click “{{label}}”",
+	"script": {
+		"checkRecord": "Open it and check “record” first. Showrun doesn't know what this recording shows.",
+		"choose": "Choose where to save the script",
+		"failed": "The script couldn't be saved",
+		"how": "Shoot it again with: {{command}}",
+		"save": "Save…",
+		"saved": "Saved {{file}}",
+		"saving": "Saving…",
+		"title": "Demo script"
+	},
 	"scroll": "Scroll",
 	"scrollDown": "Scroll down",
 	"scrollLeft": "Scroll left",

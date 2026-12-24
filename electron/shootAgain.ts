@@ -14,6 +14,8 @@ import { currentProjectPath } from "./ipc/state";
 import { getRecordingsDir } from "./ipc/utils";
 import { recordingHandover } from "./recordingHandover";
 import { askRenderer } from "./rendererRequests";
+import { chooseScriptFile } from "./script/chooseScriptFile";
+import { saveScript } from "./script/saveScript";
 import { createShootAgainWindow } from "./shootAgainWindow";
 import { isTrustedRenderer } from "./trustedRenderer";
 
@@ -117,7 +119,7 @@ export function registerShootAgain(windows: Windows): ShootService {
 		if (!projectPath) throw new Error("Save this project first.");
 		return { projectPath, isUnsaved };
 	}
-	async function run(command: ShootCommand): Promise<unknown> {
+	async function run(command: ShootCommand, sender: Electron.WebContents): Promise<unknown> {
 		switch (command.do) {
 			case "describe":
 				return session.describe(current().projectPath);
@@ -136,11 +138,16 @@ export function registerShootAgain(windows: Windows): ShootService {
 				return session.status();
 			case "seen":
 				return session.markSeen(command.version);
+			case "saveScript": {
+				const { projectPath } = current();
+				const file = await chooseScriptFile(sender, projectPath, command.title);
+				return file && saveScript(projectPath, file);
+			}
 		}
 	}
 	ipcMain.handle("shoot-again", (event, command: ShootCommand) => {
 		if (!isTrustedRenderer(event)) throw new Error("Invalid renderer");
-		return plainResult(() => run(command));
+		return plainResult(() => run(command, event.sender));
 	});
-	return { session, openProject };
+	return { session, openProject, saveScript };
 }

@@ -5,6 +5,7 @@ import type {
 	PlannedStep,
 	StepTarget,
 } from "../../src/shared/agentSteps";
+import type { SavedDemoScript } from "../../src/shared/demoScript";
 import type { TakeStepsChange } from "../../src/shared/takeSteps";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
@@ -20,6 +21,8 @@ declare global {
 			shot: number;
 			/** Lets the reading of labels end. */
 			finishReading(): void;
+			/** Ends saving a script, with a problem if it is a text. */
+			endSaving?(saved: SavedDemoScript | null | string): void;
 		};
 	}
 }
@@ -137,6 +140,13 @@ async function openEditor(page: Page, setup: Setup = {}) {
 					},
 					status: async () => null,
 					onStatus: () => () => undefined,
+					saveScript: () =>
+						new Promise((resolve, reject) => {
+							window.stepsFile.endSaving = (saved) =>
+								typeof saved === "string"
+									? reject(new Error(saved))
+									: resolve(saved);
+						}),
 				},
 			});
 		},
@@ -385,7 +395,8 @@ test("ticks off what there is to check in a new take", async ({ page }) => {
 });
 
 /** The last row of what the steps can do for the video. */
-const guideRow = "Written guideCreate…";
+/** What every demo can become. */
+const always = ["Written guideCreate…", "Demo scriptSave…"];
 
 test("makes captions of notes, and they follow the notes", async ({ page }) => {
 	const panel = await openSteps(page, {
@@ -398,12 +409,12 @@ test("makes captions of notes, and they follow the notes", async ({ page }) => {
 	});
 	const captions = page.locator('[data-variant="caption"]');
 	const offer = panel.getByRole("list", { name: "This video" });
-	await expect(offer.getByRole("listitem")).toHaveText(["1 noteShow as captions", guideRow]);
+	await expect(offer.getByRole("listitem")).toHaveText(["1 noteShow as captions", ...always]);
 	await offer.getByRole("button", { name: "Show as captions" }).click();
 	await expect(captions).toHaveCount(1);
 	await expect(captions).toContainText("Every project starts here.");
 	await expect(captions).toHaveAttribute("data-start-ms", "1200");
-	await expect(offer.getByRole("listitem")).toHaveText([guideRow]);
+	await expect(offer.getByRole("listitem")).toHaveText(always);
 
 	await step(panel, /^Click “New project”/)
 		.getByRole("button", { name: /^Click/ })
@@ -422,7 +433,7 @@ test("makes captions of notes, and they follow the notes", async ({ page }) => {
 	// The message still offers to take it back.
 	await page.getByRole("button", { name: "Undo", exact: true }).last().click();
 	await expect(captions).toHaveCount(0);
-	await expect(offer.getByRole("listitem")).toHaveText(["2 notesShow as captions", guideRow]);
+	await expect(offer.getByRole("listitem")).toHaveText(["2 notesShow as captions", ...always]);
 });
 
 test("gives the chapters with their times, and cuts out waiting time", async ({ page }) => {
@@ -439,7 +450,7 @@ test("gives the chapters with their times, and cuts out waiting time", async ({ 
 		still: [{ startMs: 800, endMs: 3800 }],
 	});
 	const offer = panel.getByRole("list", { name: "This video" });
-	await expect(offer.getByRole("listitem")).toHaveCount(3);
+	await expect(offer.getByRole("listitem")).toHaveCount(4);
 	await page.evaluate(() => {
 		Object.assign(window.electronAPI, {
 			writeClipboardText: async (text: string) => {
@@ -452,9 +463,57 @@ test("gives the chapters with their times, and cuts out waiting time", async ({ 
 	await offer.getByRole("button", { name: "Copy list" }).click();
 	await expect(copied).toHaveAttribute("data-copied", "0:00 Make a project\n0:03 Look at it");
 	await offer.getByRole("button", { name: "Cut out" }).click();
-	await expect(offer.getByRole("listitem")).toHaveText(["2 chaptersCopy list", guideRow]);
+	await expect(offer.getByRole("listitem")).toHaveText(["2 chaptersCopy list", ...always]);
 	await offer.getByRole("button", { name: "Copy list" }).click();
 	await expect(copied).toHaveAttribute("data-copied", "0:00 Make a project\n0:01 Look at it");
+});
+
+test("saves the demo as a script", async ({ page }) => {
+	const panel = await openSteps(page);
+	const save = panel.getByRole("button", { name: "Save…" });
+	const saving = panel.getByRole("button", { name: "Saving…" });
+	const end = (saved: SavedDemoScript | null | string) =>
+		page.evaluate((saved) => window.stepsFile.endSaving?.(saved), saved);
+	await page.evaluate(() => {
+		Object.assign(window.electronAPI, {
+			revealInFolder: async (path: string) => {
+				document.documentElement.dataset.shown = path;
+				return { success: true };
+			},
+		});
+	});
+	await expect(save).toHaveAccessibleDescription("Demo script");
+	await save.click();
+	await expect(saving).toBeDisabled();
+	await end(null);
+	await expect(save).toBeEnabled();
+
+	await save.click();
+	await expect(saving).toBeVisible();
+	const saved = {
+		path: "/code/app/demo.yaml",
+		command: "showrun shoot demo.yaml",
+		variables: [],
+		isTargetUnknown: false,
+	};
+	await end(saved);
+	await expect(page.getByText("Saved demo.yaml")).toBeVisible();
+	await expect(page.getByText("Shoot it again with: showrun shoot demo.yaml")).toBeVisible();
+	await page.getByRole("button", { name: "Show in folder" }).click();
+	await expect(page.locator("html")).toHaveAttribute("data-shown", saved.path);
+
+	await save.click();
+	await expect(saving).toBeVisible();
+	await end("demo.showrun is in that folder already.");
+	await expect(page.getByText("The script couldn't be saved")).toBeVisible();
+	await expect(page.getByText("demo.showrun is in that folder already.")).toBeVisible();
+
+	// Nobody could shoot one with a step that isn't finished.
+	await panel.getByRole("button", { name: "Add a step" }).click();
+	await page.getByRole("menuitem", { name: "Bring a window to the front" }).click();
+	await save.click();
+	await expect(page.getByText("Some steps still need something first")).toBeVisible();
+	await expect(saving).toBeHidden();
 });
 
 test("reads what was clicked before anything can change", async ({ page }) => {

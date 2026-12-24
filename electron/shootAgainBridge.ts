@@ -20,5 +20,6 @@ export const shootAgainBridge: ShootAgainApi = {
 		ipcRenderer.on("shoot-again-status", listener);
 		return () => ipcRenderer.removeListener("shoot-again-status", listener);
 	},
+	saveScript: (title) => invoke({ do: "saveScript", title }),
 	setQuestionHeight: (height) => ipcRenderer.send("shoot-again-question-height", height),
 };

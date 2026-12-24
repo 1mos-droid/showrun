@@ -64,6 +64,7 @@ import { ClapperboardIcon as ClapperboardBold } from "@solar-icons/react/bold/cl
 import { CloseIcon as CloseBold } from "@solar-icons/react/bold/close";
 import { CloudIcon as CloudBold } from "@solar-icons/react/bold/cloud";
 import { CloudUploadIcon as CloudUploadBold } from "@solar-icons/react/bold/cloud-upload";
+import { CodeFileIcon as CodeFileBold } from "@solar-icons/react/bold/code-file";
 import { CopyIcon as CopyBold } from "@solar-icons/react/bold/copy";
 import { CursorIcon as CursorBold } from "@solar-icons/react/bold/cursor";
 import { CursorSquareIcon as CursorSquareBold } from "@solar-icons/react/bold/cursor-square";
@@ -151,6 +152,7 @@ import { ClapperboardIcon as ClapperboardLinear } from "@solar-icons/react/linea
 import { CloseIcon as CloseLinear } from "@solar-icons/react/linear/close";
 import { CloudIcon as CloudLinear } from "@solar-icons/react/linear/cloud";
 import { CloudUploadIcon as CloudUploadLinear } from "@solar-icons/react/linear/cloud-upload";
+import { CodeFileIcon as CodeFileLinear } from "@solar-icons/react/linear/code-file";
 import { CopyIcon as CopyLinear } from "@solar-icons/react/linear/copy";
 import { CursorIcon as CursorLinear } from "@solar-icons/react/linear/cursor";
 import { CursorSquareIcon as CursorSquareLinear } from "@solar-icons/react/linear/cursor-square";
@@ -320,6 +322,7 @@ export const TextItalic = solar(TextItalicLinear, TextItalicBold);
 export const TextT = solar(TextFieldLinear, TextFieldBold);
 export const TextUnderline = solar(TextUnderlineLinear, TextUnderlineBold);
 export const TimerIcon = solar(StopwatchLinear, StopwatchBold);
+export const CodeFile = solar(CodeFileLinear, CodeFileBold);
 export const Trash = solar(TrashBinTrashLinear, TrashBinTrashBold);
 export const UploadSimple = solar(UploadLinear, UploadBold);
 export const User = solar(UserLinear, UserBold);

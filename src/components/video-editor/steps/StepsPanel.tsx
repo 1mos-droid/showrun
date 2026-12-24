@@ -46,6 +46,9 @@ type Props = {
 	/** Makes a written guide. Undefined when that isn't possible here. */
 	onMakeGuide?: () => void;
 	isExporting?: boolean;
+	/** Saves the demo as a script. Undefined when that isn't possible here. */
+	onSaveScript?: () => void;
+	isSavingScript?: boolean;
 };
 
 /** Where the keyboard goes once a change shows: to a step, or into its details. */
@@ -70,6 +73,8 @@ const Panel = memo(function StepsPanel({
 	onShoot,
 	onMakeGuide,
 	isExporting,
+	onSaveScript,
+	isSavingScript,
 }: Props) {
 	const { t } = useI18n();
 	const { read, isReading } = take;
@@ -202,6 +207,8 @@ const Panel = memo(function StepsPanel({
 					results={results}
 					isExporting={isExporting}
 					onMakeGuide={onMakeGuide}
+					onSaveScript={onSaveScript}
+					isSavingScript={isSavingScript}
 				/>
 				{file.clicksOnly && !file.next && (
 					<p className="px-2.5 pb-3 text-xs leading-relaxed text-muted-foreground">

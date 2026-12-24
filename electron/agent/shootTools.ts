@@ -1,5 +1,7 @@
+import { existsSync } from "node:fs";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import type { SavedDemoScript } from "../../src/shared/demoScript";
 import type { ReshootReport } from "../../src/shared/reshootReport";
 import {
 	describePlace,
@@ -24,6 +26,8 @@ export type ShootService = {
 	session: ShootAgain;
 	/** The project in the editor. */
 	openProject(): { path: string | null; isUnsaved: boolean };
+	/** Writes a project as a script that can be shot from the command line. */
+	saveScript(projectPath: string, file: string): Promise<SavedDemoScript>;
 };
 
 /** How long a call waits before it says how far things are. */
@@ -129,6 +133,20 @@ async function whatIsMissing(
 	return `Showrun doesn't know what this demo shows. Pass the screen or window to record.\n${await describeSources(desktop)}`;
 }
 
+function describeScript({ path, command, variables, isTargetUnknown }: SavedDemoScript) {
+	return [
+		`Saved ${path}. Shoot it again with: ${command}`,
+		...(variables.length
+			? [`Its private text comes from the environment: ${variables.join(", ")}.`]
+			: []),
+		...(isTargetUnknown
+			? [
+					'Showrun doesn\'t know what this recording shows. Set "record" in it, like "window: My App".',
+				]
+			: []),
+	].join("\n");
+}
+
 const text = (value: string) => ({ content: [{ type: "text" as const, text: value }] });
 
 async function reply(work: () => Promise<string>) {
@@ -142,7 +160,7 @@ async function reply(work: () => Promise<string>) {
 export function registerShootTools(
 	server: McpServer,
 	{
-		service: { session, openProject },
+		service: { session, openProject, saveScript },
 		desktop,
 		toDesktop,
 		waitMs = WAIT_MS,
@@ -155,6 +173,14 @@ export function registerShootTools(
 	},
 ) {
 	const settled = async () => describeShoot(await session.settled(waitMs));
+	/** The given project, or the open one. */
+	const chosen = (project: string | undefined) => {
+		const { path: open, isUnsaved } = openProject();
+		const projectPath = project ?? open;
+		if (!projectPath) throw new Error("No project is open. Pass the path of one as project.");
+		return { projectPath, isUnsaved, isOpen: projectPath === open };
+	};
+	const UNSAVED = "The project in the editor has changes that aren't saved. Save them first.";
 
 	server.registerTool(
 		"shoot_again",
@@ -185,15 +211,9 @@ export function registerShootTools(
 		},
 		({ project, private_texts = {}, new_labels, screen, window }) =>
 			reply(async () => {
-				const open = openProject();
-				const projectPath = project ?? open.path;
-				if (!projectPath)
-					throw new Error("No project is open. Pass the path of one as project.");
+				const { projectPath, isUnsaved } = chosen(project);
 				// Its window makes room for the recording, and shows the new take afterwards.
-				if (open.isUnsaved)
-					throw new Error(
-						"The project in the editor has changes that aren't saved. Save them first.",
-					);
+				if (isUnsaved) throw new Error(UNSAVED);
 				if (screen && window) throw new Error("Give either screen or window, not both.");
 				const missing = await whatIsMissing(
 					await session.describe(projectPath),
@@ -264,6 +284,37 @@ export function registerShootTools(
 						`Question ${question} isn't open any more. ${describeShoot(session.status())}`,
 					);
 				return settled();
+			}),
+	);
+
+	server.registerTool(
+		"save_as_script",
+		{
+			description:
+				'Save a demo as files that belong into the repository of the app it shows: a readable script (demo.yaml) with its steps, the project with its edits (demo.showrun) and a small copy of the recording (demo-take/). "showrun shoot demo.yaml" then makes the video again from the command line, also in CI. Private text is not in it.',
+			inputSchema: {
+				file: z
+					.string()
+					.describe(
+						"Absolute path of the script, ending with .yaml. Its folder has to be there",
+					),
+				project: z
+					.string()
+					.optional()
+					.describe("Path of a .showrun project; defaults to the one open in the editor"),
+				overwrite: z
+					.boolean()
+					.default(false)
+					.describe("Replace the script that is there, but keep the outputs it names"),
+			},
+		},
+		({ file, project, overwrite }) =>
+			reply(async () => {
+				const { projectPath, isUnsaved, isOpen } = chosen(project);
+				if (isOpen && isUnsaved) throw new Error(UNSAVED);
+				if (!overwrite && existsSync(file))
+					throw new Error(`${file} is there already. Pass overwrite to replace it.`);
+				return describeScript(await saveScript(projectPath, file));
 			}),
 	);
 

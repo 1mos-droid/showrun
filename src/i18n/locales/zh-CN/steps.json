@@ -80,6 +80,16 @@
 	"remove": "移除",
 	"rightClick": "右键点击",
 	"rightClickLabel": "右键点击“{{label}}”",
+	"script": {
+		"checkRecord": "请先打开它并检查“record”。Showrun 不知道这段录制显示的是什么。",
+		"choose": "选择保存脚本的位置",
+		"failed": "无法保存脚本",
+		"how": "重新录制请运行：{{command}}",
+		"save": "保存…",
+		"saved": "已保存 {{file}}",
+		"saving": "正在保存…",
+		"title": "演示脚本"
+	},
 	"scroll": "滚动",
 	"scrollDown": "向下滚动",
 	"scrollLeft": "向左滚动",

@@ -80,6 +80,16 @@
 	"remove": "Verwijderen",
 	"rightClick": "Rechtsklikken",
 	"rightClickLabel": "Op “{{label}}” rechtsklikken",
+	"script": {
+		"checkRecord": "Open het en controleer eerst “record”. Showrun weet niet wat deze opname laat zien.",
+		"choose": "Kies waar je het script opslaat",
+		"failed": "Het script kon niet worden opgeslagen",
+		"how": "Neem opnieuw op met: {{command}}",
+		"save": "Opslaan…",
+		"saved": "{{file}} opgeslagen",
+		"saving": "Opslaan…",
+		"title": "Demoscript"
+	},
 	"scroll": "Scrollen",
 	"scrollDown": "Omlaag scrollen",
 	"scrollLeft": "Naar links scrollen",

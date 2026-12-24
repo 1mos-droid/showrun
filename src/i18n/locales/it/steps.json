@@ -80,6 +80,16 @@
 	"remove": "Rimuovi",
 	"rightClick": "Fare clic destro",
 	"rightClickLabel": "Fare clic destro su “{{label}}”",
+	"script": {
+		"checkRecord": "Aprilo e controlla prima “record”. Showrun non sa cosa mostra questa registrazione.",
+		"choose": "Scegli dove salvare lo script",
+		"failed": "Impossibile salvare lo script",
+		"how": "Registrala di nuovo con: {{command}}",
+		"save": "Salva…",
+		"saved": "{{file}} salvato",
+		"saving": "Salvataggio…",
+		"title": "Script della demo"
+	},
 	"scroll": "Scorrere",
 	"scrollDown": "Scorrere in basso",
 	"scrollLeft": "Scorrere a sinistra",

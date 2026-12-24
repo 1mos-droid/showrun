@@ -80,6 +80,16 @@
 	"remove": "Quitar",
 	"rightClick": "Hacer clic derecho",
 	"rightClickLabel": "Hacer clic derecho en “{{label}}”",
+	"script": {
+		"checkRecord": "Ábrelo y revisa primero “record”. Showrun no sabe qué muestra esta grabación.",
+		"choose": "Elige dónde guardar el guion",
+		"failed": "No se pudo guardar el guion",
+		"how": "Grábala de nuevo con: {{command}}",
+		"save": "Guardar…",
+		"saved": "{{file}} guardado",
+		"saving": "Guardando…",
+		"title": "Guion de la demo"
+	},
 	"scroll": "Desplazarse",
 	"scrollDown": "Desplazarse hacia abajo",
 	"scrollLeft": "Desplazarse a la izquierda",

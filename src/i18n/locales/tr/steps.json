@@ -80,6 +80,16 @@
 	"remove": "Kaldır",
 	"rightClick": "Sağ tıkla",
 	"rightClickLabel": "“{{label}}” ögesine sağ tıkla",
+	"script": {
+		"checkRecord": "Önce açıp “record” satırını kontrol edin. Showrun bu kaydın neyi gösterdiğini bilmiyor.",
+		"choose": "Betiğin kaydedileceği yeri seçin",
+		"failed": "Betik kaydedilemedi",
+		"how": "Yeniden çekmek için: {{command}}",
+		"save": "Kaydet…",
+		"saved": "{{file}} kaydedildi",
+		"saving": "Kaydediliyor…",
+		"title": "Demo betiği"
+	},
 	"scroll": "Kaydır",
 	"scrollDown": "Aşağı kaydır",
 	"scrollLeft": "Sola kaydır",

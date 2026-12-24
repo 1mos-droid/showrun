@@ -1,7 +1,11 @@
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { describe, expect, it, vi } from "vitest";
+import type { SavedDemoScript } from "../../src/shared/demoScript";
 import type { ShootPlan, ShootRequest, ShootStatus } from "../../src/shared/shootAgain";
 import type { AgentDesktop } from "./electronDesktop";
 import { describeShoot, guardSteps, registerShootTools } from "./shootTools";
@@ -81,9 +85,21 @@ async function connect(
 		monitors: async () => [{ name: "one", focused: true }],
 		windows: async () => [{ address: "9", title: "Editor", appClass: "code" }],
 	} as unknown as AgentDesktop;
+	const saveScript = vi.fn(
+		async (_projectPath: string, file: string): Promise<SavedDemoScript> => ({
+			path: file,
+			command: "showrun shoot demo.yaml",
+			variables: [],
+			isTargetUnknown: false,
+		}),
+	);
 	const server = new McpServer({ name: "test", version: "1" });
 	registerShootTools(server, {
-		service: { session: session as unknown as ShootAgain, openProject: () => open },
+		service: {
+			session: session as unknown as ShootAgain,
+			openProject: () => open,
+			saveScript,
+		},
 		desktop,
 		toDesktop: async (_monitor, { x, y }) => ({ x: x - 10, y }),
 	});
@@ -94,7 +110,7 @@ async function connect(
 		const result = await client.callTool({ name, arguments: args });
 		return (result.content as { text: string }[])[0].text;
 	};
-	return { call, session };
+	return { call, session, saveScript };
 }
 
 describe("shooting a demo again for an agent", () => {
@@ -164,6 +180,37 @@ describe("shooting a demo again for an agent", () => {
 		});
 		await web.call("shoot_again");
 		expect(web.session.start).toHaveBeenCalled();
+	});
+
+	it("saves a demo as a script", async () => {
+		const file = path.join(os.tmpdir(), "nothing-here", "demo.yaml");
+		const { call, saveScript } = await connect();
+		expect(await call("save_as_script", { file })).toBe(
+			`Saved ${file}. Shoot it again with: showrun shoot demo.yaml`,
+		);
+		expect(saveScript).toHaveBeenLastCalledWith("/projects/Demo.showrun", file);
+
+		saveScript.mockResolvedValueOnce({
+			path: file,
+			command: "showrun shoot demo.yaml",
+			variables: ["SHOWRUN_TEXT_PASSWORD"],
+			isTargetUnknown: true,
+		});
+		const said = await call("save_as_script", { file, project: "/projects/Other.showrun" });
+		expect(said).toContain("SHOWRUN_TEXT_PASSWORD");
+		expect(said).toContain('Set "record" in it');
+
+		const there = fileURLToPath(import.meta.url);
+		expect(await call("save_as_script", { file: there })).toContain("Pass overwrite");
+		expect(saveScript).toHaveBeenCalledTimes(2);
+		await call("save_as_script", { file: there, overwrite: true });
+		expect(saveScript).toHaveBeenCalledTimes(3);
+
+		const unsaved = await connect({}, { path: "/projects/Demo.showrun", isUnsaved: true });
+		expect(await unsaved.call("save_as_script", { file })).toContain("aren't saved");
+		expect(await unsaved.call("save_as_script", { file, project: "/other" })).toContain(
+			"Saved",
+		);
 	});
 
 	it("can be stopped", async () => {

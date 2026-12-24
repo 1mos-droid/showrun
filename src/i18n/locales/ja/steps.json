@@ -80,6 +80,16 @@
 	"remove": "削除",
 	"rightClick": "右クリック",
 	"rightClickLabel": "「{{label}}」を右クリック",
+	"script": {
+		"checkRecord": "まずファイルを開いて「record」を確認してください。この録画に何が映っているか、Showrun にはわかりません。",
+		"choose": "スクリプトの保存先を選択",
+		"failed": "スクリプトを保存できませんでした",
+		"how": "撮り直すには: {{command}}",
+		"save": "保存…",
+		"saved": "{{file}} を保存しました",
+		"saving": "保存中…",
+		"title": "デモのスクリプト"
+	},
 	"scroll": "スクロール",
 	"scrollDown": "下にスクロール",
 	"scrollLeft": "左にスクロール",
