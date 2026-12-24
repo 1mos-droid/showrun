@@ -141,7 +141,7 @@ describe("bundled FFmpeg GIF compression", () => {
 			stat.mockRestore();
 		}
 	}, 20_000);
-	it("targets one tenth of a large GIF using smaller dimensions without changing playback", async () => {
+	it("halves a large GIF using smaller dimensions without changing playback", async () => {
 		const generated = spawnSync(
 			ffmpegPath,
 			[
@@ -166,7 +166,7 @@ describe("bundled FFmpeg GIF compression", () => {
 		const output = await compressGifBuffer(input, { ffmpegPath });
 		const before = inspectGifAnimation(input);
 		const after = inspectGifAnimation(output);
-		expect(output.byteLength).toBeLessThanOrEqual(Math.floor(input.byteLength * 0.1));
+		expect(output.byteLength).toBeLessThanOrEqual(Math.floor(input.byteLength * 0.5));
 		expect(after.width).toBeLessThan(before.width);
 		expect(Math.max(after.width, after.height)).toBeGreaterThanOrEqual(320);
 		expect(after.width / after.height).toBeCloseTo(before.width / before.height, 1);

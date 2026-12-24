@@ -256,7 +256,7 @@ export type ExportFormat = "mp4" | "gif";
 
 export type GifFrameRate = 15 | 20 | 25 | 30;
 
-export type GifSizePreset = "medium" | "large" | "original";
+export type GifSizePreset = "small" | "medium" | "large" | "original";
 
 export interface GifExportConfig {
 	optimizeSize?: boolean;
@@ -287,6 +287,7 @@ export function isValidMp4FrameRate(rate: number): rate is ExportMp4FrameRate {
 }
 
 export const GIF_SIZE_PRESETS: Record<GifSizePreset, { maxHeight: number; label: string }> = {
+	small: { maxHeight: 480, label: "Small (480p)" },
 	medium: { maxHeight: 720, label: "Medium (720p)" },
 	large: { maxHeight: 1080, label: "Large (1080p)" },
 	original: { maxHeight: Infinity, label: "Original" },

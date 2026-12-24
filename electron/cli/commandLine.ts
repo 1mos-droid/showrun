@@ -40,7 +40,7 @@ Files
   guide/            A written guide
 
 Options
-  --size <size>     Videos: 720p, 1080p, 1440p, 4k or source. GIFs: medium, large or original
+  --size <size>     Videos: 720p, 1080p, 1440p, 4k or source. GIFs: small, medium, large or original
   --fps <number>    Videos: 24, 30 or 60. GIFs: 15, 20, 25 or 30
   --title <text>    The title of a guide
   --out <folder>    Puts the files there

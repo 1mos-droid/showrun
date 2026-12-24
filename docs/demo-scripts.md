@@ -101,7 +101,7 @@ Any step can have a `note`, which becomes a sentence in the guide. `near: Budget
 | File | Makes |
 | --- | --- |
 | `demo.mp4` | A video. `size` is `720p`, `1080p`, `1440p`, `4k` or `source`, and `fps` is `24`, `30` or `60`. |
-| `demo.gif` | A GIF. `size` is `medium`, `large` or `original`, and `fps` is `15`, `20`, `25` or `30`. |
+| `demo.gif` | A GIF. `size` is `small`, `medium`, `large` or `original`, and `fps` is `15`, `20`, `25` or `30`. |
 | `chapters/*.gif` | One GIF for every chapter. |
 | `guide/` | A written guide with pictures, as Markdown and as a web page. |
 
@@ -113,7 +113,7 @@ outputs:
     size: 720p
 ```
 
-GitHub shows pictures up to 10 MB in a README. If a GIF is larger, make it shorter or use a video.
+GitHub shows pictures up to 10 MB in a README. If a GIF is larger, use `size: small`, make it shorter or use a video.
 
 ## On GitHub
 

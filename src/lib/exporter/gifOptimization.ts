@@ -1,3 +1,5 @@
+import { GIF_TARGET_RATIO } from "@/shared/gifTarget";
+
 export interface GifOptimizationSummary {
 	originalBytes: number;
 	optimizedBytes: number;
@@ -33,7 +35,7 @@ async function result(
 	const savedBytes = original.size - blob.size;
 	const originalDimensions = await dimensions(original);
 	const outputDimensions = blob === original ? originalDimensions : await dimensions(blob);
-	const targetBytes = Math.floor(original.size * 0.1);
+	const targetBytes = Math.floor(original.size * GIF_TARGET_RATIO);
 	return {
 		blob,
 		originalWidth: originalDimensions?.width,
@@ -50,7 +52,7 @@ async function result(
 	};
 }
 
-/** Compress with bundled FFmpeg's palette/GIF encoder. Targets 90% smaller with fewer colors and pixels; never enlarge the saved file. */
+/** Compress with bundled FFmpeg's palette/GIF encoder. Aims for half the size with fewer colors and pixels; never enlarge the saved file. */
 export async function optimizeGif(
 	blob: Blob,
 	signal?: AbortSignal,

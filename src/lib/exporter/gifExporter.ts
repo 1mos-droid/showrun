@@ -24,6 +24,19 @@ import { StreamingGifEncoder } from "./streamingGifEncoder";
 import type { ExportResult } from "./types";
 
 const PROGRESS_SAMPLE_WINDOW_MS = 1_000;
+const ESTIMATE_FRAMES = 60;
+/** Frames in a zoom are large and those in between tiny, so one place alone says little. */
+const ESTIMATE_PLACES = 3;
+
+/** Which frames to encode for an estimate: some at the start, in the middle and at the end. */
+function framesToSample(totalFrames: number): { start: number; count: number }[] {
+	if (totalFrames <= ESTIMATE_FRAMES) return [{ start: 0, count: totalFrames }];
+	const count = ESTIMATE_FRAMES / ESTIMATE_PLACES;
+	return Array.from({ length: ESTIMATE_PLACES }, (_, place) => ({
+		start: Math.round(((totalFrames - count) * place) / (ESTIMATE_PLACES - 1)),
+		count,
+	}));
+}
 
 function createGifEncoder(config: GifExporterConfig): StreamingGifEncoder {
 	return new StreamingGifEncoder({
@@ -55,7 +68,7 @@ export class GifExporter {
 		return this.estimateCleanup;
 	}
 
-	/** Encode and optimize a centered 60-frame sample, then extrapolate to the edited duration. */
+	/** Encode and optimize 60 frames, then extrapolate to the edited duration. */
 	async estimateSize(signal?: AbortSignal): Promise<GifSizeEstimate> {
 		this.cancelEstimate?.();
 		const controller = new AbortController();
@@ -94,8 +107,6 @@ export class GifExporter {
 					) * this.config.frameRate,
 				);
 				if (totalFrames <= 0) throw new Error("No frames available to estimate");
-				const sampleLimit = Math.min(totalFrames, 60);
-				const sampleStart = Math.floor((totalFrames - sampleLimit) / 2);
 				renderer = new FrameRenderer({
 					...buildGifFrameRendererConfig(this.config, videoInfo),
 					preferMediaElementSampling: true,
@@ -105,42 +116,51 @@ export class GifExporter {
 				gif = createGifEncoder(this.config);
 				let sampleFrames = 0;
 				const frameDurationUs = 1_000_000 / this.config.frameRate;
-				await decoder.decodeSampleWindow(
-					this.config.frameRate,
-					this.config.trimRegions,
-					this.config.speedRegions,
-					async (frame, timestamp, sourceMs, cursorMs) => {
-						checkAbort();
-						if (sampleFrames >= sampleLimit) return;
-						await renderer!.renderFrame(
-							frame,
-							sourceMs * 1000,
-							cursorMs * 1000,
-							frameDurationUs,
-							timestamp,
-						);
-						checkAbort();
-						await gif!.addFrame(
-							renderer!.getCanvas(),
-							Math.round(1000 / this.config.frameRate),
-						);
-						sampleFrames++;
-					},
-					this.config.clipRegions,
-					sampleStart,
-					sampleLimit,
-				);
-				checkAbort();
-				if (sampleFrames !== sampleLimit) throw new Error("Incomplete GIF size sample");
+				const firstOfPlace = new Set<number>();
+				for (const { start, count } of framesToSample(totalFrames)) {
+					firstOfPlace.add(sampleFrames);
+					const end = sampleFrames + count;
+					await decoder.decodeSampleWindow(
+						this.config.frameRate,
+						this.config.trimRegions,
+						this.config.speedRegions,
+						async (frame, timestamp, sourceMs, cursorMs) => {
+							checkAbort();
+							if (sampleFrames >= end) return;
+							await renderer!.renderFrame(
+								frame,
+								sourceMs * 1000,
+								cursorMs * 1000,
+								frameDurationUs,
+								timestamp,
+							);
+							checkAbort();
+							await gif!.addFrame(
+								renderer!.getCanvas(),
+								Math.round(1000 / this.config.frameRate),
+							);
+							sampleFrames++;
+						},
+						this.config.clipRegions,
+						start,
+						count,
+					);
+					checkAbort();
+					if (sampleFrames !== end) throw new Error("Incomplete GIF size sample");
+				}
 				const blob = await gif.finish();
 				checkAbort();
 				const optimized = await optimizeGif(blob, controller.signal);
 				checkAbort();
 				if (optimized.status === "failed") throw new Error("GIF size estimation failed");
-				const scale = totalFrames / sampleFrames;
+				// The first frame of each place is new as a whole, which happens only once in a GIF.
+				const usual = gif.frameBytes.filter((_, index) => !firstOfPlace.has(index));
+				const usualBytes =
+					usual.reduce((sum, bytes) => sum + bytes, 0) / (usual.length || 1);
+				const bytes = gif.frameBytes[0] + usualBytes * (totalFrames - 1);
 				return {
-					originalBytes: Math.round(blob.size * scale),
-					optimizedBytes: Math.round(optimized.blob.size * scale),
+					originalBytes: Math.round(bytes),
+					optimizedBytes: Math.round((bytes * optimized.blob.size) / blob.size),
 					reductionPercent: optimized.reductionPercent,
 					sampleFrames,
 					totalFrames,

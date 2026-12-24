@@ -585,9 +585,12 @@ vi.mock("./streamingDecoder", () => ({
 }));
 vi.mock("./streamingGifEncoder", () => ({
 	StreamingGifEncoder: class {
+		frameBytes: number[] = [];
 		rejectEncoding?: (error: Error) => void;
 		constructor(private config: { onFrameEncoded?: (completed: number) => void }) {}
 		async addFrame() {
+			// The first frame of a place is large, as nothing of it is on the screen.
+			this.frameBytes.push(estimateMocks.frames % 20 === 0 ? 40 : 2);
 			estimateMocks.frames++;
 			this.config.onFrameEncoded?.(estimateMocks.frames);
 		}
@@ -677,23 +680,23 @@ describe("GIF pre-export size estimation", () => {
 		expect(estimateMocks.frames).toBe(0);
 	});
 
-	it("encodes 60 centered frames and scales the real sample's byte sizes to the edited duration", async () => {
+	it("encodes frames from three places and counts one whole picture and the rest by their changes", async () => {
 		const estimate = await new GifExporter(config).estimateSize();
 		expect(estimate).toEqual({
-			originalBytes: 500,
-			optimizedBytes: 200,
+			originalBytes: 40 + 299 * 2,
+			optimizedBytes: Math.round((40 + 299 * 2) * 0.4),
 			reductionPercent: 60,
 			sampleFrames: 60,
 			totalFrames: 300,
 		});
 		expect(estimateMocks.frames).toBe(60);
-		expect(estimateMocks.renderFrame.mock.calls[0]).toEqual([
-			null,
-			4_000_000,
-			4_000_000,
-			1_000_000 / 30,
-			4_000_000,
+		const times = (estimateMocks.renderFrame.mock.calls as unknown[][]).map((call) => call[4]);
+		expect([times[0], times[20], times[40]]).toEqual([
+			0,
+			(140 * 1_000_000) / 30,
+			(280 * 1_000_000) / 30,
 		]);
+		expect(times[59]).toBe((299 * 1_000_000) / 30);
 		expect(estimateMocks.optimize).toHaveBeenCalledWith(
 			expect.objectContaining({ size: 100 }),
 			expect.any(AbortSignal),
@@ -710,8 +713,8 @@ describe("GIF pre-export size estimation", () => {
 	it("samples the entire very short export without extrapolating extra frames", async () => {
 		estimateMocks.duration = 0.1;
 		await expect(new GifExporter(config).estimateSize()).resolves.toMatchObject({
-			originalBytes: 100,
-			optimizedBytes: 40,
+			originalBytes: 44,
+			optimizedBytes: 18,
 			sampleFrames: 3,
 			totalFrames: 3,
 		});

@@ -5,7 +5,7 @@ import { ScriptError } from "./scriptValues";
 
 const VIDEO_SIZES = ["720p", "1080p", "1440p", "4k", "source"] as const;
 const VIDEO_FPS = [24, 30, 60] as const;
-const GIF_SIZES = ["medium", "large", "original"] as const;
+const GIF_SIZES = ["small", "medium", "large", "original"] as const;
 const GIF_FPS = [15, 20, 25, 30] as const;
 
 type VideoSize = (typeof VIDEO_SIZES)[number];
@@ -68,6 +68,13 @@ export function readOutput({ file, ...options }: OutputWords): Output {
 				`"${name}" doesn't fit "${file}". It can have ${OPTIONS[kind].join(", ")}.`,
 			);
 	const { size, fps, loop, title } = options;
+	const gifLook = (): GifLook => ({
+		size: choose("GIF size", size, GIF_SIZES, "medium"),
+		fps: choose("frame rate for GIFs", fps, GIF_FPS, 15),
+		loop:
+			choose("yes or no", loop, ["yes", "no", "true", "false"], "yes").match(/yes|true/) !==
+			null,
+	});
 	switch (kind) {
 		case "video":
 			return {
@@ -78,17 +85,10 @@ export function readOutput({ file, ...options }: OutputWords): Output {
 			};
 		case "guide":
 			return { kind, file: file.replace(/[\\/]+$/, ""), ...(title ? { title } : {}) };
-		default:
-			return {
-				kind,
-				file: kind === "chapters" ? path.dirname(file) : file,
-				size: choose("GIF size", size, GIF_SIZES, "medium"),
-				fps: choose("frame rate for GIFs", fps, GIF_FPS, 15),
-				loop:
-					choose("yes or no", loop, ["yes", "no", "true", "false"], "yes").match(
-						/yes|true/,
-					) !== null,
-			};
+		case "chapters":
+			return { kind, file: path.dirname(file), ...gifLook() };
+		case "gif":
+			return { kind, file, ...gifLook() };
 	}
 }
 

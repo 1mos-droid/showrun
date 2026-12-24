@@ -8,7 +8,7 @@ import { z } from "zod";
 
 const run = promisify(execFile);
 const jobId = z.string().uuid();
-const gifSizes = { "720p": "medium", "1080p": "large", source: "original" };
+const gifSizes = { "480p": "small", "720p": "medium", "1080p": "large", source: "original" };
 /** "10 Share it.gif" comes after "9 Name it.gif". */
 const byNumber = new Intl.Collator("en", { numeric: true });
 
@@ -82,7 +82,7 @@ export function registerExports({
 		"Save a silent GIF locally. The size limits canvas height without upscaling. Short clips are recommended. With perChapter=true it makes a folder with one GIF for every chapter that read_steps lists. Use wait=false and export_status for long renders.",
 		{
 			...common,
-			size: z.enum(["720p", "1080p", "source"]).default("720p"),
+			size: z.enum(["480p", "720p", "1080p", "source"]).default("720p"),
 			fps: z.union([z.literal(15), z.literal(20), z.literal(25), z.literal(30)]).default(15),
 			loop: z.boolean().default(true),
 			optimize: z.boolean().default(false),
