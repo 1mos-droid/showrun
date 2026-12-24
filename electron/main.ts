@@ -21,6 +21,7 @@ import { hasCompletedOnboarding } from "../src/shared/onboarding";
 import { createDesktopControl } from "./agent/desktopControl";
 import { createHudStartRequests } from "./agent/hudStartRequests";
 import { createAgentDesktop, selectAgentRecordingSource } from "./agent/platformDesktop";
+import type { AgentRecordingControl } from "./agent/recordingControl";
 import {
 	configurePicker,
 	installPickerScript,
@@ -34,6 +35,7 @@ import { createAppLinkRelay, findActivationLink, shouldForwardPlainLaunch } from
 import { initializeInstanceSession, RECORDINGS_DIR, usesPrimaryInstanceSession } from "./appPaths";
 import { readAppSetting, writeAppSetting } from "./appSettingsStore";
 import { createAuthCallbackController } from "./authCallback";
+import { runCommand, takeCommand } from "./cli/runCommand";
 import { showCursor } from "./cursorHider";
 import {
 	desktopPresenceNeedsTray,
@@ -77,7 +79,7 @@ import {
 	isLikelyLinuxWaylandSession,
 	resolveDisplayMediaSource,
 } from "./ipc/register/sourceMapping";
-import { beginPortalPicker, selectedSource } from "./ipc/state";
+import { beginPortalPicker, selectedSource, setCurrentProjectPath } from "./ipc/state";
 import { validateAppLocaleRequest } from "./localeIpc";
 import { ensureMediaServer } from "./mediaServer";
 import { nativeT, setNativeLocale } from "./nativeI18n";
@@ -144,6 +146,8 @@ import {
 
 const electronMainDir = path.dirname(fileURLToPath(import.meta.url));
 const IS_SMOKE_EXPORT = process.env.RECORDLY_SMOKE_EXPORT === "1";
+/** Showrun was started in a terminal to do one thing, and ends after it. */
+const command = takeCommand();
 let startupWindowsReady = false;
 let firstRunIntroStarted = false;
 let devOnboardingShown = false;
@@ -378,7 +382,7 @@ async function forwardActivationLink(): Promise<boolean> {
 		shouldForwardPlainLaunch({
 			platform: process.platform,
 			isPackaged: app.isPackaged,
-			smokeExport: IS_SMOKE_EXPORT,
+			smokeExport: IS_SMOKE_EXPORT || command !== null,
 		})
 	) {
 		if (await appLinks.forward()) return true;
@@ -1391,10 +1395,15 @@ app.on("quit", () => {
 	void appLinks.close();
 });
 
+/** What a command tells the terminal when it ends. */
+let exitCode = 0;
 let quitCleanupState: "idle" | "waiting" | "ready" = "idle";
 app.on("will-quit", (event) => {
 	setRecordingZoomShortcutActive(false);
-	if (quitCleanupState === "ready") return;
+	if (quitCleanupState === "ready") {
+		if (exitCode) app.exit(exitCode);
+		return;
+	}
 	if (quitCleanupState === "waiting") {
 		event.preventDefault();
 		return;
@@ -1403,7 +1412,7 @@ app.on("will-quit", (event) => {
 	const diagnosticWrites = drainAppProcessDiagnostics();
 	// A cancelled before-quit must leave completed outputs available for Save Again.
 	const streams = cleanupAllExportStreams();
-	if (!cleanup && !diagnosticWrites && !streams) return;
+	if (!cleanup && !diagnosticWrites && !streams && !exitCode) return;
 	event.preventDefault();
 	quitCleanupState = "waiting";
 	let timeout: NodeJS.Timeout | undefined;
@@ -1420,6 +1429,7 @@ app.on("will-quit", (event) => {
 });
 
 app.on("window-all-closed", () => {
+	if (command) return;
 	if (IS_SMOKE_EXPORT || process.platform !== "darwin") {
 		app.quit();
 	}
@@ -1445,8 +1455,10 @@ app.on("second-instance", async (_event, commandLine, _workingDirectory, additio
 // Register all IPC handlers when app is ready
 app.whenReady().then(async () => {
 	setNativeLocale(String(readAppSetting("recordly.locale") || app.getLocale()));
-	authCallbacks.startDevServer();
-	if (process.defaultApp && process.argv[1]) {
+	if (!command) authCallbacks.startDevServer();
+	if (command) {
+		// The app that opens Showrun's links stays the one that it is.
+	} else if (process.defaultApp && process.argv[1]) {
 		app.setAsDefaultProtocolClient(authCallbacks.protocol, process.execPath, [
 			path.resolve(process.argv[1]),
 		]);
@@ -1461,6 +1473,11 @@ app.whenReady().then(async () => {
 	}
 	const routedStartupAuth = await authCallbacks.routeStartup(startupAuthCallback);
 	if (isAppQuitting) return;
+	if (command && deferForUpdate) {
+		process.stderr.write("Showrun is being updated. Try again in a minute.\n");
+		app.exit(1);
+		return;
+	}
 	if (routedStartupAuth === "forwarded" || deferForUpdate) {
 		// An undelivered browser return cannot outlive this launcher. Give
 		// recovery guidance without opening a session in the updating bundle.
@@ -1605,6 +1622,7 @@ app.whenReady().then(async () => {
 	const { showRecordingHud, leaveRecordingHud } = registerIpcHandlers(
 		() => {
 			if (getOnboardingWindow()) focusOnboardingWindow();
+			else if (command) createEditorWindowWrapper(true, true);
 			else createEditorWindowWrapper();
 		},
 		createSourceSelectorWindowWrapper,
@@ -1648,34 +1666,35 @@ app.whenReady().then(async () => {
 	ipcMain.handle("agent-start-listener-ready", (event) =>
 		agentHudStarts.listenerReady(event.sender),
 	);
+	const recordingControl: AgentRecordingControl = {
+		selectSource: (target) => selectAgentRecordingSource(target),
+		steps: agentSteps,
+		isRecording: () => desktopRecordingActive,
+		requestStart: (options) => {
+			// On Hyprland the system picker chooses the screen; without a source
+			// the recorder would block on an alert. Elsewhere the agent chose one.
+			if (!selectedSource && process.platform === "linux") selectLinuxPortalSource();
+			agentHudStarts.request(options);
+			return true;
+		},
+		cancelStart: () => {
+			agentHudStarts.cancel();
+			cancelCountdown();
+		},
+		requestStop: requestStopRecording,
+		editedSteps: async () => {
+			const editor = getExistingEditorWindow();
+			return editor && !editor.isDestroyed()
+				? askRenderer<EditedSteps>(editor.webContents, { kind: "steps" }, 3000)
+				: null;
+		},
+	};
 	const desktopControl = createDesktopControl({
 		configPath: path.join(app.getPath("userData"), "agent-control.json"),
 		readSetting: readAppSetting,
 		writeSetting: (key, value) => writeAppSetting(key, value),
 		createDesktop: () => createAgentDesktop(),
-		recording: {
-			selectSource: (target) => selectAgentRecordingSource(target),
-			steps: agentSteps,
-			isRecording: () => desktopRecordingActive,
-			requestStart: (options) => {
-				// On Hyprland the system picker chooses the screen; without a source
-				// the recorder would block on an alert. Elsewhere the agent chose one.
-				if (!selectedSource && process.platform === "linux") selectLinuxPortalSource();
-				agentHudStarts.request(options);
-				return true;
-			},
-			cancelStart: () => {
-				agentHudStarts.cancel();
-				cancelCountdown();
-			},
-			requestStop: requestStopRecording,
-			editedSteps: async () => {
-				const editor = getExistingEditorWindow();
-				return editor && !editor.isDestroyed()
-					? askRenderer<EditedSteps>(editor.webContents, { kind: "steps" }, 3000)
-					: null;
-			},
-		},
+		recording: recordingControl,
 		shoot,
 	});
 	// Close the control server and any input helper with the app, so the port
@@ -1687,10 +1706,11 @@ app.whenReady().then(async () => {
 		if (!isTrustedRenderer(event)) throw new Error("Invalid renderer");
 		return desktopControl.apply(typeof enabled === "boolean" ? enabled : undefined);
 	});
-	void desktopControl
-		.init()
-		.catch((error) => console.error("[agent-control] Could not start:", error));
-	if (process.platform !== "darwin") {
+	if (!command)
+		void desktopControl
+			.init()
+			.catch((error) => console.error("[agent-control] Could not start:", error));
+	if (process.platform !== "darwin" && !command) {
 		void appLinks.listen(bringAppForward);
 		app.on("browser-window-focus", () => void appLinks.markFocused());
 	}
@@ -1712,12 +1732,13 @@ app.whenReady().then(async () => {
 		return;
 	}
 
-	createWindow();
+	if (!command) createWindow();
 	// Older builds may have trashed projects without knowing about their WebP cache.
 	// Keep disk maintenance off the Home critical path, even with multiple instances.
 	if (usesPrimaryInstanceSession())
 		setTimeout(() => void pruneOrphanProjectThumbnails(), 5000).unref();
-	setupAutoUpdates(getUpdateDialogWindow, sendUpdateToastToWindows, canRestartForUpdate);
+	if (!command)
+		setupAutoUpdates(getUpdateDialogWindow, sendUpdateToastToWindows, canRestartForUpdate);
 	if (IS_DEV && process.env.RECORDLY_DEV_PREVIEW_UPDATE === "1") {
 		setTimeout(() => {
 			if (process.platform === "darwin") {
@@ -1836,5 +1857,29 @@ app.whenReady().then(async () => {
 	const currentToastPayload = getCurrentUpdateToastPayload();
 	if (currentToastPayload) {
 		sendUpdateToastToWindows("update-toast-state", currentToastPayload);
+	}
+
+	if (command) {
+		exitCode = await runCommand(command, {
+			shoot: {
+				session: shoot.session,
+				recording: recordingControl,
+				createDesktop: () => createAgentDesktop(),
+				pickerScript: hyprlandPickerConfigured()
+					? pickerScriptPath(app.getPath("userData"))
+					: null,
+			},
+			editor: {
+				find: getExistingEditorWindow,
+				open(projectPath) {
+					setCurrentProjectPath(projectPath);
+					createEditorWindowWrapper(true, true);
+				},
+				isSaved: () => !editorHasUnsavedChanges,
+			},
+		});
+		// Closed the usual way, an editor could still ask something.
+		for (const window of BrowserWindow.getAllWindows()) window.destroy();
+		app.quit();
 	}
 });

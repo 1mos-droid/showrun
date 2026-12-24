@@ -37,9 +37,9 @@ const OPTIONS: Record<Output["kind"], readonly string[]> = {
 
 function kindOf(file: string): Output["kind"] | null {
 	if (/[\\/]$/.test(file)) return "guide";
-	if (/(^|[\\/])\*\.gif$/i.test(file)) return "chapters";
-	if (/\.mp4$/i.test(file)) return "video";
-	return /\.gif$/i.test(file) ? "gif" : null;
+	if (/(^|[\\/])\*\.gif$/.test(file)) return "chapters";
+	if (/\.mp4$/.test(file)) return "video";
+	return /\.gif$/.test(file) ? "gif" : null;
 }
 
 function choose<T extends string | number>(

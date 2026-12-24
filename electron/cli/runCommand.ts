@@ -1,0 +1,129 @@
+import path from "node:path";
+import { app } from "electron";
+import { isOver } from "../../src/shared/shootAgain";
+import { type Command, HELP, readCommandLine } from "./commandLine";
+import {
+	checkProject,
+	createProjectEditor,
+	type EditorParts,
+	makeFiles,
+	type ProjectEditor,
+} from "./renderProject";
+import { loadScript, outputsOf, type ShootParts, shootScript } from "./shootScript";
+import { createTerminal, type Terminal } from "./terminal";
+
+// "showrun shoot demo.yaml" and the other commands, for terminals and for
+// computers that build an app. The windows stay hidden, except those that a
+// recording needs.
+
+/** A command that needs the app to run. */
+export type AppCommand = Extract<Command, { do: "shoot" | "render" }>;
+
+const [WORKED, FAILED, WRONG_USE] = [0, 1, 2];
+
+/**
+ * The command this program was started with, or null when it was only opened.
+ * What needs no window is answered right here, and the program ends.
+ */
+export function takeCommand(): AppCommand | null {
+	const args = process.argv.slice(1);
+	// In development the app itself comes first.
+	if (process.defaultApp)
+		args.splice(
+			args.findIndex((arg) => !arg.startsWith("-")),
+			1,
+		);
+	const command = readCommandLine(args);
+	if (!command) return null;
+	switch (command.do) {
+		case "help":
+			process.stdout.write(HELP);
+			return process.exit(WORKED);
+		case "version":
+			process.stdout.write(`${app.getVersion()}\n`);
+			return process.exit(WORKED);
+		case "nothing":
+			process.stderr.write(`${command.why}\nTry: showrun help\n`);
+			return process.exit(WRONG_USE);
+	}
+	if (!command.isVerbose) {
+		for (const kind of ["log", "info", "debug", "warn", "error"] as const)
+			console[kind] = () => undefined;
+		app.commandLine.appendSwitch("log-level", "3");
+	}
+	return command;
+}
+
+type CommandParts = { shoot: ShootParts; editor: EditorParts };
+
+/** Does what the command says. Gives the exit code of the program. */
+export async function runCommand(command: AppCommand, parts: CommandParts): Promise<number> {
+	const terminal = createTerminal();
+	const { session } = parts.shoot;
+	const interrupted = new Promise<never>((_, reject) => {
+		let isStopping = false;
+		const interrupt = () => {
+			const status = session.status();
+			// A recording ends by itself after that. Asked twice, nothing is waited for.
+			if (!isStopping && status && !isOver(status)) session.stop();
+			else reject(new Error("Stopped."));
+			isStopping = true;
+		};
+		for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, interrupt);
+	});
+	try {
+		await Promise.race([carryOut(command, parts, terminal), interrupted]);
+		return WORKED;
+	} catch (error) {
+		terminal.say(error instanceof Error ? error.message : String(error));
+		return FAILED;
+	}
+}
+
+async function carryOut(
+	command: AppCommand,
+	{ shoot, editor }: CommandParts,
+	terminal: Terminal,
+): Promise<void> {
+	if (command.do === "render") {
+		const projectPath = await checkProject(command.project);
+		const base = path.resolve(command.folder ?? ".");
+		const outputs = command.outputs.map((output) => ({
+			...output,
+			file: path.resolve(base, output.file),
+		}));
+		await makeFiles(createProjectEditor(projectPath, editor), outputs, terminal);
+		return;
+	}
+
+	const script = await loadScript(command.script);
+	const outputs = command.isCheck ? [] : outputsOf(script, command);
+	const name = path.basename(script.path);
+	if (script.last.file.target?.kind !== "web")
+		terminal.say(`Playing ${name}. Leave the mouse and the keyboard alone.`);
+	const projectPath = await shootScript(script, shoot, {
+		isCheck: command.isCheck,
+		isWatched: process.stdout.isTTY === true && !process.env.CI,
+		problemPicture: path.resolve(
+			command.folder ?? path.dirname(script.path),
+			`${name.replace(/\.ya?ml$/i, "")}-problem.png`,
+		),
+		terminal,
+	});
+	if (!projectPath) {
+		terminal.say(`${name} still works.`);
+		return;
+	}
+	const open = createProjectEditor(projectPath, editor);
+	if (!script.look) await dressUp(open);
+	await makeFiles(open, outputs, terminal);
+	await open.saved();
+	terminal.say(`To edit it: ${projectPath}`);
+}
+
+/** What the editor does by itself with a new recording: it cuts the waiting, and zooms. */
+async function dressUp(editor: ProjectEditor) {
+	// A video without clicks has nothing to zoom to.
+	for (const edit of [{ action: "steps", op: "cut_waiting" }, { action: "auto_zoom" }])
+		await editor.edit(edit).catch((error) => console.warn("Left out:", edit, error));
+}

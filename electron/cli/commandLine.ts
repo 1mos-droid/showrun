@@ -1,0 +1,131 @@
+import { type Output, readOutput } from "../script/outputs";
+import { ScriptError } from "../script/scriptValues";
+
+// What someone typed after "showrun" in a terminal.
+
+export type Command = { isVerbose: boolean } & (
+	| {
+			do: "shoot";
+			script: string;
+			/** Only plays it, to see whether it still works. */
+			isCheck: boolean;
+			/** What to make, in place of what the script says. */
+			outputs: Output[];
+			/** Where that goes, in place of the script's folder. */
+			folder?: string;
+	  }
+	| { do: "render"; project: string; outputs: Output[]; folder?: string }
+	| { do: "help" }
+	| { do: "version" }
+	/** Showrun doesn't understand it. */
+	| { do: "nothing"; why: string }
+);
+
+export const HELP = `Showrun makes demos of your app from a script.
+
+  showrun shoot <script.yaml> [files…]   Plays a script, records it, and makes its files
+  showrun shoot <script.yaml> --check    Only plays it, to see whether it still works
+  showrun render <project.showrun> <files…>   Makes files from a project
+  showrun guide <project.showrun> <folder>    Writes a guide with pictures
+
+Files
+  demo.mp4          A video
+  demo.gif          A GIF
+  chapters/*.gif    One GIF for every chapter
+  guide/            A written guide
+
+Options
+  --size <size>     Videos: 720p, 1080p, 1440p, 4k or source. GIFs: medium, large or original
+  --fps <number>    Videos: 24, 30 or 60. GIFs: 15, 20, 25 or 30
+  --title <text>    The title of a guide
+  --out <folder>    Puts the files there
+  --verbose         Shows everything that Showrun logs
+
+A script moves your mouse and types, so leave both alone while it plays. Shoot
+only scripts that you trust. Text that nobody should read stays out of it:
+"type private: password" types what the variable SHOWRUN_TEXT_PASSWORD holds.
+`;
+
+const COMMANDS = ["shoot", "render", "guide", "help", "version"];
+const OPTIONS = ["--size", "--fps", "--title", "--out"];
+
+/**
+ * The command in the arguments of the program, or null when it was only
+ * opened. Chromium's own switches can come before it.
+ */
+export function readCommandLine(args: readonly string[]): Command | null {
+	const start = args.findIndex((arg) => !arg.startsWith("-"));
+	const before = start < 0 ? args : args.slice(0, start);
+	if (before.includes("--help")) return { do: "help", isVerbose: false };
+	if (before.includes("--version")) return { do: "version", isVerbose: false };
+	const [name] = start < 0 ? [] : args.slice(start);
+	if (!name || !COMMANDS.includes(name)) return null;
+
+	const words: string[] = [];
+	const options: Record<string, string> = {};
+	let [isCheck, isVerbose] = [false, false];
+	const nothing = (why: string): Command => ({ do: "nothing", why, isVerbose });
+	const rest = args.slice(start + 1);
+	for (let index = 0; index < rest.length; index++) {
+		const arg = rest[index];
+		const [option, value] = arg.split(/=(.*)/s);
+		if (!arg.startsWith("-")) words.push(arg);
+		else if (arg === "--help" || arg === "-h") return { do: "help", isVerbose };
+		else if (arg === "--check") isCheck = true;
+		else if (arg === "--verbose") isVerbose = true;
+		else if (OPTIONS.includes(option)) {
+			const text = value ?? rest[++index];
+			if (!text) return nothing(`${option} needs a value.`);
+			options[option.slice(2)] = text;
+		} else return nothing(`Showrun doesn't know the option ${option}.`);
+	}
+
+	const { out: folder, ...look } = options;
+	const [file, ...files] = words;
+	/** An option can fit some of the files only, but not none. */
+	const outputs = () => {
+		const fitting = new Set<string>();
+		const list = files.map((output) => {
+			const kind = readOutput({ file: output }).kind;
+			const fits = Object.entries(look).filter(([option]) =>
+				kind === "guide" ? option === "title" : option !== "title",
+			);
+			for (const [option] of fits) fitting.add(option);
+			return readOutput({ file: output, ...Object.fromEntries(fits) });
+		});
+		const useless = Object.keys(look).find((option) => !fitting.has(option));
+		if (useless) throw new ScriptError(`--${useless} fits none of the files.`);
+		return list;
+	};
+	const place = folder ? { folder } : {};
+	if (isCheck && (name !== "shoot" || files.length || folder))
+		return nothing("--check only plays a script. It makes no files.");
+	try {
+		switch (name) {
+			case "shoot":
+				if (!file) return nothing("Which script? For example: showrun shoot demo.yaml");
+				return { do: name, script: file, isCheck, outputs: outputs(), ...place, isVerbose };
+			case "render":
+				if (!files.length)
+					return nothing(
+						"Which project, and which files? For example: showrun render demo.showrun demo.mp4",
+					);
+				return { do: name, project: file, outputs: outputs(), ...place, isVerbose };
+			case "guide": {
+				if (files.length !== 1)
+					return nothing(
+						"Which project, and which folder? For example: showrun guide demo.showrun guide",
+					);
+				files[0] = `${files[0].replace(/[\\/]+$/, "")}/`;
+				return { do: "render", project: file, outputs: outputs(), ...place, isVerbose };
+			}
+			case "version":
+				return { do: name, isVerbose };
+			default:
+				return { do: "help", isVerbose };
+		}
+	} catch (error) {
+		if (error instanceof ScriptError) return nothing(error.message);
+		throw error;
+	}
+}
