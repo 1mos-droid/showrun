@@ -299,6 +299,8 @@ test("a web page is recorded behind the dialog, and opens when it is ready", asy
 	expect(await page.evaluate(() => window.take.opened)).toEqual([
 		"/projects/demo (take 2).showrun",
 	]);
+	await page.getByRole("button", { name: "Show", exact: true }).click();
+	await expect(page.getByRole("region", { name: "Steps" })).toBeVisible();
 });
 
 test("whoever goes on working opens the new take themselves", async ({ page }) => {

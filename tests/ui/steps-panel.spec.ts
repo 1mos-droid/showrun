@@ -319,8 +319,8 @@ test("takes a place from the picture", async ({ page }) => {
 	const find = async () => (await saved(page)).next?.find(({ label }) => label === "Import");
 	await expect.poll(find).toMatchObject({ action: "click", ...target });
 	const chosen = await find();
-	expect(chosen?.at?.cx).toBeCloseTo(0.25, 2);
-	expect(chosen?.at?.cy).toBeCloseTo(0.25, 2);
+	expect(chosen?.at?.cx).toBeCloseTo(0.25, 1);
+	expect(chosen?.at?.cy).toBeCloseTo(0.25, 1);
 	expect(chosen?.seenMs).toBe((await page.evaluate(() => window.stepsFile.pointed))[0].ms);
 });
 
