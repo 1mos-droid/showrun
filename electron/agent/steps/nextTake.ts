@@ -17,6 +17,7 @@ import {
 	isLoadableProjectData,
 } from "../../../src/shared/projectVersion";
 import type { ReshootReport } from "../../../src/shared/reshootReport";
+import { splitTakeName } from "../../../src/shared/takeName";
 import { createProject } from "../../ipc/project/createUntitledProject";
 import { resolveRecordingSession } from "../../ipc/project/session";
 import { normalizeVideoSourcePath } from "../../ipc/utils";
@@ -37,10 +38,10 @@ const PLATFORM = process.platform === "darwin" ? "MacIntel" : process.platform;
 
 /** "Demo", "Demo (take 2)", "Demo (take 3)", and so on until one is free. */
 export function nextTakeName(name: string, attempt: number): string {
-	const take = /^(.*\S) \(take (\d{1,4})\)$/.exec(name);
+	const { demo, take } = splitTakeName(name);
 	// File names can't be endless.
-	const base = (take ? take[1] : name).slice(0, 180).trim() || "Demo";
-	return `${base} (take ${(take ? Number(take[2]) : 1) + 1 + attempt})`;
+	const base = demo.slice(0, 180).trim() || "Demo";
+	return `${base} (take ${take + 1 + attempt})`;
 }
 
 /** What is to be known about a take before edits can move to it or from it. */

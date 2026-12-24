@@ -34,6 +34,9 @@ export type PlayQuestion = ShootProblem & {
 	index: number;
 };
 
+/** Thrown when nobody is there to answer a question. */
+export class PlayUnanswered extends Error {}
+
 /** Thrown when the answer to a question was to stop. */
 export class PlayStopped extends Error {
 	constructor() {
@@ -494,7 +497,12 @@ export async function playSteps(options: PlayerOptions): Promise<void> {
 				);
 			} catch (error) {
 				if (error instanceof Skipped) return;
-				if (signal.aborted || error instanceof PlayStopped) throw error;
+				if (
+					signal.aborted ||
+					error instanceof PlayStopped ||
+					error instanceof PlayUnanswered
+				)
+					throw error;
 				const message = error instanceof Error ? error.message : String(error);
 				const answer = await ask(step, index, { kind: "failed", message });
 				if (answer.do === "skip") return;

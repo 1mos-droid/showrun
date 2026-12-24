@@ -57,6 +57,17 @@ export function takeCommand(): AppCommand | null {
 
 type CommandParts = { shoot: ShootParts; editor: EditorParts };
 
+/**
+ * Electron takes these signals when the app gets ready, also from listeners that
+ * a package set before. Only a first listener takes them back.
+ */
+function listenFor(signal: NodeJS.Signals, listener: () => void) {
+	const others = process.rawListeners(signal);
+	process.removeAllListeners(signal);
+	process.on(signal, listener);
+	for (const other of others) process.on(signal, other as () => void);
+}
+
 /** Does what the command says. Gives the exit code of the program. */
 export async function runCommand(command: AppCommand, parts: CommandParts): Promise<number> {
 	const terminal = createTerminal();
@@ -70,7 +81,7 @@ export async function runCommand(command: AppCommand, parts: CommandParts): Prom
 			else reject(new Error("Stopped."));
 			isStopping = true;
 		};
-		for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, interrupt);
+		for (const signal of ["SIGINT", "SIGTERM"] as const) listenFor(signal, interrupt);
 	});
 	try {
 		await Promise.race([carryOut(command, parts, terminal), interrupted]);
@@ -98,12 +109,15 @@ async function carryOut(
 	}
 
 	const script = await loadScript(command.script);
-	const outputs = command.isCheck ? [] : outputsOf(script, command);
+	const name = path.basename(script.path);
+	const demo = name.replace(/\.ya?ml$/i, "");
+	const outputs = (command.isCheck ? [] : outputsOf(script, command)).map((output) =>
+		output.kind === "guide" ? { title: demo, ...output } : output,
+	);
 	// A webcam isn't used again in a new take.
 	const { project } = script.last as { project?: { editor: object } };
 	if (project)
 		await checkNeededFiles({ editor: { ...project.editor, webcam: undefined } }, outputs);
-	const name = path.basename(script.path);
 	if (script.last.file.target?.kind !== "web")
 		terminal.say(`Playing ${name}. Leave the mouse and the keyboard alone.`);
 	const projectPath = await shootScript(script, shoot, {
@@ -111,7 +125,7 @@ async function carryOut(
 		isWatched: process.stdout.isTTY === true && !process.env.CI,
 		problemPicture: path.resolve(
 			command.folder ?? path.dirname(script.path),
-			`${name.replace(/\.ya?ml$/i, "")}-problem.png`,
+			`${demo}-problem.png`,
 		),
 		terminal,
 	});

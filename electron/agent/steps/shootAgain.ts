@@ -34,7 +34,7 @@ import {
 	warmUp,
 } from "./lastTake";
 import { createFirstProject, createNextTake } from "./nextTake";
-import { type PlayQuestion, PlayStopped, playSteps } from "./player";
+import { type PlayQuestion, PlayStopped, PlayUnanswered, playSteps } from "./player";
 import { lookAtScreen } from "./screenNow";
 import { checkStart, firstStep } from "./startCheck";
 import { createTakeClock } from "./takeClock";
@@ -192,7 +192,7 @@ export function createShootAgain(parts: ShootParts) {
 			await of.script
 				?.onProblem?.(problem)
 				.catch((error) => console.warn("Could not show the problem:", error));
-			throw new Error(sayUnanswered(of.last.plan, problem));
+			throw new PlayUnanswered(sayUnanswered(of.last.plan, problem));
 		}
 		const id = ++questions;
 		// Where the system hides the pointer from apps, nobody can point at something.

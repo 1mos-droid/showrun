@@ -9,7 +9,7 @@ import { createStepLog, type StepRecorder } from "../stepLog";
 import { boxOf, type Drawn, ICON, paint, readDrawn } from "./drawnScreen";
 import { edgesOf } from "./looks";
 import { readOldTake } from "./oldTake";
-import { type PlayQuestion, PlayStopped, playSteps } from "./player";
+import { type PlayQuestion, PlayStopped, PlayUnanswered, playSteps } from "./player";
 import type { Seen } from "./screenNow";
 import type { GrayPicture } from "./videoPictures";
 
@@ -353,6 +353,17 @@ describe("playing a demo again", () => {
 		expect(again.questions).toMatchObject([{ kind: "nothing happened", index: 2 }]);
 		expect(again.error).toBeInstanceOf(PlayStopped);
 		expect(again.app.log).toEqual(["click New project"]);
+	});
+
+	it("ends at a question that nobody answers", async () => {
+		const take = await createProject();
+		const broken = { ...taskbook, rules: { "main/New project": { view: "main" } } };
+		const nobody = () => {
+			throw new PlayUnanswered("Nobody is here.");
+		};
+		const again = await shootAgain(take, broken, { answers: [nobody, nobody] });
+		expect(again.questions).toHaveLength(1);
+		expect(again.error).toBeInstanceOf(PlayUnanswered);
 	});
 
 	describe("when a button has another name", () => {
