@@ -250,7 +250,9 @@ test(
 			taskbook.stop();
 			await wait(500);
 			taskbook = await startTaskbook(path.join(work, "taskbook-2"), NEW_VERSION);
+			const startedAt = Date.now();
 			shot = await shootAgain(t, call, project);
+			t.diagnostic(`Shot again in ${Math.round((Date.now() - startedAt) / 1000)} seconds`);
 			second = await readTake(shot.projectPath);
 			t.diagnostic(`Before: ${timesOf(first)}\nNow: ${timesOf(second)}`);
 			const editor = await showrun.window("windowType=editor");
@@ -259,7 +261,7 @@ test(
 		} catch (error) {
 			const words = await call("read_screen").catch(String);
 			t.diagnostic(
-				`On the screen then:\n${words}\nShowrun said:\n${showrun.log().slice(-4000)}`,
+				`On the screen then:\n${words}\nShowrun said:\n${showrun.log().slice(-8000)}`,
 			);
 			throw error;
 		}
