@@ -6,7 +6,7 @@ import { type AgentStep, agentStepsPath, type PlannedStep } from "../../../src/s
 
 vi.mock("electron", () => ({ app: { getPath: () => "/tmp", getAppPath: () => "/tmp" } }));
 
-import { loadLastTake, placeInPlan, privateTexts } from "./lastTake";
+import { firstTake, loadLastTake, placeInPlan, privateTexts, readLastTake } from "./lastTake";
 
 const plan: PlannedStep[] = [
 	{ id: "a", action: "chapter", note: "Sign in" },
@@ -31,6 +31,23 @@ describe("the last take", () => {
 	it("counts without chapters", () => {
 		expect(placeInPlan(plan, 1)).toEqual({ index: 1, count: 4 });
 		expect(placeInPlan(plan, 5)).toEqual({ index: 4, count: 4 });
+	});
+
+	it("can be only a script, which says all there is to know", async () => {
+		const target = { kind: "window", title: "App", size: { width: 800, height: 600 } } as const;
+		const last = firstTake("/repo/My demo.yaml", target, [
+			{ id: "1", action: "click", label: "Open", nearText: "Budget" },
+			{ id: "2", action: "keys", keys: "Escape" },
+			{ id: "3", action: "click", at: { cx: 0.5, cy: 0.25 } },
+		]);
+		expect(last).toMatchObject({ name: "My demo", file: { target } });
+		const read = await readLastTake(last, () => undefined);
+		expect(read.size).toEqual({ width: 800, height: 600 });
+		expect(read.picture).toBeUndefined();
+		const { steps } = await read.look({ width: 800, height: 600 });
+		expect([...steps.keys()]).toEqual(["1", "3"]);
+		expect(steps.get("1")?.target).toMatchObject({ label: "Open", nearText: "Budget" });
+		expect(steps.get("3")?.target?.at).toEqual({ x: 400, y: 150 });
 	});
 
 	describe("of a project", () => {
@@ -59,6 +76,25 @@ describe("the last take", () => {
 				videoPath: path.join(dir, "My demo.mp4"),
 				plan: [{ id: "b", action: "click" }],
 			});
+		});
+
+		it("finds its recording again when both moved together", async () => {
+			const project = save("Moved", [click]);
+			const copy = path.join(dir, "copy");
+			fs.mkdirSync(copy);
+			for (const name of fs.readdirSync(dir).filter((file) => file.startsWith("Moved")))
+				fs.renameSync(path.join(dir, name), path.join(copy, name));
+			const last = await loadLastTake(path.join(copy, path.basename(project)));
+			expect(last.videoPath).toBe(path.join(copy, "Moved.mp4"));
+			expect(last.project).toMatchObject({ videoPath: last.videoPath });
+		});
+
+		it("does what a script says instead", async () => {
+			const last = await loadLastTake(save("Script", [click]), [
+				{ id: "script-1", action: "keys", keys: "Escape" },
+				{ id: "script-2", action: "click", label: "Save" },
+			]);
+			expect(last.plan.map(({ id }) => id)).toEqual(["script-1", "b"]);
 		});
 
 		it("says why it can't be shot again", async () => {

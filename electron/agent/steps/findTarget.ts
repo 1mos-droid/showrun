@@ -19,6 +19,8 @@ export type Target = {
 	box?: TextBox;
 	/** Text beside it, like the name of its row. */
 	near?: NamedBox;
+	/** The same for a step that was written down: where that text is isn't known. */
+	nearText?: string;
 	/** How it looked, when that showed anything. */
 	looks: Look[];
 	nearLook?: Look;
@@ -135,13 +137,20 @@ function onLabel(target: Target, found: NamedBox): Found {
 
 /** Finds its label again: around its place first, and then anywhere. */
 async function findByLabel(target: Target, screen: ScreenNow, place?: ScreenPoint) {
-	const { at, label, box, near } = target;
+	const { at, label, box, near, nearText } = target;
 	if (!label) return null;
 	const by = at && place ? minus(place, at) : { x: 0, y: 0 };
 	const query = {
 		text: label,
 		...(box ? { box: shift(box, by) } : {}),
 		...(near ? { near: shift(near, by) } : {}),
+		...(nearText ? { nearText } : {}),
+	};
+	/** What is beside it now belongs to the new take. */
+	const withNear = (found: Found | null, lines: readonly ScreenLine[]): Found | null => {
+		const beside =
+			nearText && found?.box && findLabel(lines, { text: nearText, box: found.box });
+		return beside && found ? { ...found, near: beside } : found;
 	};
 	const says = (lines: readonly ScreenLine[], text: string) =>
 		findLabel(lines, { text }) !== null;
@@ -149,11 +158,13 @@ async function findByLabel(target: Target, screen: ScreenNow, place?: ScreenPoin
 		const lines = await screen.read(stripAround(place));
 		const found = findLabel(lines, query);
 		const isHere = found && query.box && distance(centerOf(found), centerOf(query.box)) < 6;
-		if (found && (isHere || !near || says(lines, near.text))) return onLabel(target, found);
+		const beside = near?.text ?? nearText;
+		if (found && (isHere || !beside || says(lines, beside)))
+			return withNear(onLabel(target, found), lines);
 	}
 	const lines = await screen.read();
 	const found = findLabel(lines, query) ?? findLabel(lines, { ...query, almost: true });
-	return found && onLabel(target, found);
+	return found && withNear(onLabel(target, found), lines);
 }
 
 /** Finds something without a label by how it looked, in its row or anywhere. */
@@ -232,9 +243,10 @@ export function targetFrom({ at, label, box }: Found, { edges }: ScreenNow): Tar
 }
 
 /** A target that has another name now, so that it doesn't look as it did. */
-export const withName = ({ at, near, size }: Target, label: string): Target => ({
+export const withName = ({ at, near, nearText, size }: Target, label: string): Target => ({
 	label,
 	looks: [],
 	...(at && size ? { at, size } : {}),
 	...(near ? { near } : {}),
+	...(nearText ? { nearText } : {}),
 });

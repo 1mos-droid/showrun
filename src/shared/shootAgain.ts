@@ -107,8 +107,8 @@ export type ShootStatus = {
 	/** Counts up with every change. */
 	version: number;
 	phase: ShootPhase;
-	/** Who started it, and answers its questions. */
-	asks: "person" | "agent";
+	/** Who started it, and answers its questions. With nobody there, a question ends it. */
+	asks: "person" | "agent" | "nobody";
 	projectPath: string;
 	name: string;
 	/** It records a web page in its own browser, so the editor stays open. */

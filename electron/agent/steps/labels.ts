@@ -93,6 +93,8 @@ export type LabelQuery = {
 	text: string;
 	box?: TextBox;
 	near?: Label;
+	/** Text on its row, when nobody knows where exactly. */
+	nearText?: string;
 	/** Also accept a label that is a few letters off. */
 	almost?: boolean;
 };
@@ -104,17 +106,30 @@ export type LabelQuery = {
  */
 export function findLabel(
 	lines: readonly ScreenLine[],
-	{ text, box, near, almost }: LabelQuery,
+	{ text, box, near, nearText, almost }: LabelQuery,
 ): Label | null {
-	const wanted = normalizeText(text);
-	if (!wanted) return null;
-	const found = findText([...lines], text).filter((match) => match.exact);
-	// A button that says just this beats a sentence with these words in it.
-	const whole = found.filter((match) => match.whole);
-	let matches: Label[] = whole.length ? whole : found;
-	if (!matches.length && almost)
-		matches = lines.filter((line) => almostSame(normalizeText(line.text), wanted));
+	if (!normalizeText(text)) return null;
+	const saying = (words: string): Label[] => {
+		const found = findText([...lines], words).filter((match) => match.exact);
+		// A button that says just this beats a sentence with these words in it.
+		const whole = found.filter((match) => match.whole);
+		if (found.length || !almost) return whole.length ? whole : found;
+		return lines.filter((line) => almostSame(normalizeText(line.text), normalizeText(words)));
+	};
+	const matches = saying(text);
 	const pick = () => {
+		if (nearText && !near) {
+			const names = saying(nearText);
+			if (!names.length) return null;
+			return best(matches, (match) =>
+				Math.min(
+					...names.map((line) => {
+						const { x, y } = apart(line, match);
+						return Math.abs(x) + 10 * Math.abs(y);
+					}),
+				),
+			);
+		}
 		if (!box) return matches[0];
 		const beside = near ? lines.filter((line) => sameText(line, near)) : [];
 		if (near && beside.length) {

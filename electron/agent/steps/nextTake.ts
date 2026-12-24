@@ -121,6 +121,45 @@ export type NextTake = {
 	onProgress?: (done: number) => void;
 };
 
+/** The project of a first take, in the look that new recordings have. */
+export async function createFirstProject({
+	name,
+	directory,
+	videoPath,
+	onProgress,
+}: Omit<NextTake, "project">): Promise<{ projectPath: string; report: ReshootReport }> {
+	const [{ durationMs }, hasPointer] = await Promise.all([
+		probeTake(videoPath),
+		hasPointerInPicture(videoPath),
+		readTakeTargets(videoPath, (done, total) => onProgress?.(total > 0 ? done / total : 1)),
+	]);
+	const clip = { id: "clip-1", startMs: 0, endMs: Math.round(durationMs), speed: 1 };
+	const projectPath = await createProject(
+		directory,
+		JSON.stringify(
+			{
+				version: 2,
+				projectId: randomUUID(),
+				videoPath,
+				editor: {
+					showCursor: !hasPointer,
+					clipRegions: [clip],
+					autoFullTrackClipId: clip.id,
+					autoFullTrackClipEndMs: clip.endMs,
+				},
+			},
+			null,
+			2,
+		),
+		(attempt) => (attempt ? nextTakeName(name, attempt - 1) : name.slice(0, 180)),
+	);
+	// No edits were there to move.
+	return {
+		projectPath,
+		report: { notes: [], lengthMs: { before: durationMs, after: durationMs } },
+	};
+}
+
 /** Builds the project for a new take. The new recording needs its steps file already. */
 export async function createNextTake({
 	project,

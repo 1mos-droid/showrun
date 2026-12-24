@@ -63,7 +63,7 @@ const inPoints = (box: AgentStepBox, size: Size): TextBox => ({
  * it looked. A label only belongs to where a step begins.
  */
 export function targetOf(step: PlannedStep, size?: Size, withLabel = true): Target {
-	const { at, box, near, label } = step;
+	const { at, box, near, nearText, label } = step;
 	return {
 		...(at && size ? { at: { x: at.cx * size.width, y: at.cy * size.height } } : {}),
 		...(withLabel && label ? { label } : {}),
@@ -71,6 +71,7 @@ export function targetOf(step: PlannedStep, size?: Size, withLabel = true): Targ
 		...(withLabel && near && size
 			? { near: { text: near.text, ...inPoints(near.box, size) } }
 			: {}),
+		...(withLabel && nearText ? { nearText } : {}),
 		looks: [],
 		...(size ? { size } : {}),
 	};

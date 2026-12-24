@@ -143,4 +143,14 @@ describe("finding a target again", () => {
 		});
 		expect(await find({ label: "Export", looks: [] }, toolbar)).toBeNull();
 	});
+
+	it("finds the row that was only written down, and remembers where its name is", async () => {
+		const target = { label: "Open", nearText: names[1], looks: [] };
+		expect(await find(target, list(names))).toMatchObject({
+			at: { y: 137 },
+			near: { text: names[1], x: 40 },
+		});
+		// Without that row there is nothing to be sure about.
+		expect(await find({ ...target, nearText: "Budget" }, list(names))).toBeNull();
+	});
 });

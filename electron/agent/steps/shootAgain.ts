@@ -1,8 +1,14 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { AgentStepPoint, PlannedStep } from "../../../src/shared/agentSteps";
 import {
+	type AgentStepPoint,
+	agentStepsPath,
+	type PlannedStep,
+} from "../../../src/shared/agentSteps";
+import {
+	describePlace,
+	describeProblem,
 	isOver,
 	type RecordingChoice,
 	type ShootAnswer,
@@ -27,7 +33,7 @@ import {
 	readLastTake,
 	warmUp,
 } from "./lastTake";
-import { createNextTake } from "./nextTake";
+import { createFirstProject, createNextTake } from "./nextTake";
 import { type PlayQuestion, PlayStopped, playSteps } from "./player";
 import { lookAtScreen } from "./screenNow";
 import { checkStart, firstStep } from "./startCheck";
@@ -60,11 +66,11 @@ export type ShootParts = {
 		pause(): Promise<void>;
 		resume(): Promise<void>;
 	};
-	/** Records a demo of a web page and returns its video. */
+	/** Records a demo of a web page and returns its video, which is next to this one if given. */
 	recordWebPage(
 		url: string,
 		plan: PlannedStep[],
-		old: LastTake,
+		beside: string | undefined,
 		signal: AbortSignal,
 	): Promise<string>;
 	/** Where projects go when the old one's folder can't be written to. */
@@ -81,9 +87,21 @@ const work = {
 	lookAtScreen,
 	playSteps,
 	createNextTake,
+	createFirstProject,
 	probeTake,
 	/** How long the app has to look right before it asks. */
 	patienceMs: 5000,
+};
+
+/** How a script is played. Nobody chooses this in a window. */
+export type ScriptSettings = {
+	last: LastTake;
+	/** Plays it without recording it, to see whether it still works. */
+	isRehearsal?: boolean;
+	/** For an app that starts at the same time, on a slow computer. */
+	patience?: { startMs: number; stepMs: number };
+	/** Nobody can answer this, so it ends here. The screen still shows it. */
+	onProblem?(question: ShootProblem): Promise<void>;
 };
 
 /** The window with the question is gone after this. */
@@ -107,6 +125,7 @@ const ANSWERS: Record<ShootProblem["kind"], ShootAnswer["do"][]> = {
 
 type Session = {
 	last: LastTake;
+	script?: ScriptSettings;
 	request: ShootRequest;
 	abort: AbortController;
 	signal: AbortSignal;
@@ -126,6 +145,17 @@ type Session = {
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+/** Which step can't be done and why, for someone who wasn't there. */
+function sayUnanswered(
+	plan: readonly PlannedStep[],
+	problem: ShootProblem & { step: PlannedStep; window?: string },
+): string {
+	const { step } = problem;
+	const index = plan.findIndex(({ id }) => id === step.id);
+	const place = index < 0 ? "" : `${describePlace({ ...placeInPlan(plan, index), step })}\n`;
+	return `${place}${describeProblem({ ...problem, id: 0, answers: [] })}`;
+}
+
 export function createShootAgain(parts: ShootParts) {
 	const {
 		loadLastTake,
@@ -134,6 +164,7 @@ export function createShootAgain(parts: ShootParts) {
 		lookAtScreen,
 		playSteps,
 		createNextTake,
+		createFirstProject,
 		probeTake,
 		patienceMs,
 	} = { ...work, ...parts.work };
@@ -157,6 +188,12 @@ export function createShootAgain(parts: ShootParts) {
 		{ answers = ANSWERS[problem.kind], picture }: Partial<Asking> = {},
 	): Promise<ShootAnswer> {
 		of.signal.throwIfAborted();
+		if (status?.asks === "nobody") {
+			await of.script
+				?.onProblem?.(problem)
+				.catch((error) => console.warn("Could not show the problem:", error));
+			throw new Error(sayUnanswered(of.last.plan, problem));
+		}
 		const id = ++questions;
 		// Where the system hides the pointer from apps, nobody can point at something.
 		const canPoint = status?.asks === "agent" || connection?.desktop.sourcePicker !== "system";
@@ -205,6 +242,8 @@ export function createShootAgain(parts: ShootParts) {
 	): Promise<RecordingChoice> {
 		const { target } = of.last.file;
 		const { record } = of.request;
+		/** The app may be starting right now. */
+		const deadline = Date.now() + (of.script?.patience?.startMs ?? 0);
 		for (;;) {
 			const { match, windows } = await findSources(desktop, target, read.videoSize);
 			const choice = record ?? match;
@@ -216,6 +255,10 @@ export function createShootAgain(parts: ShootParts) {
 						? "The window to record isn't open any more."
 						: "Showrun doesn't know what this demo recorded. Choose a screen or a window.",
 				);
+			if (Date.now() < deadline) {
+				await sleep(500, undefined, { signal: of.signal });
+				continue;
+			}
 			await ask(
 				of,
 				{ kind: "window", window: target.title, step },
@@ -267,7 +310,7 @@ export function createShootAgain(parts: ShootParts) {
 
 	/** Everything up to the last step. Throws when it was stopped or can't go on. */
 	async function shoot(of: Session, { desktop, control }: ShootConnection) {
-		const { last, request, signal } = of;
+		const { last, request, signal, script } = of;
 		const read = await readLastTake(
 			last,
 			(share) => change(of, { progress: share * 0.7 }),
@@ -276,13 +319,16 @@ export function createShootAgain(parts: ShootParts) {
 		const choice = await choose(of, desktop, read, firstStep(read.plan) ?? read.plan[0]);
 		const window = "window" in choice ? choice.window : undefined;
 		const place = await placeOfChoice(desktop, choice);
-		const size = read.size ?? guessSize(read.videoSize, place, await desktop.monitors());
+		const monitors = await desktop.monitors();
+		const size =
+			read.size ??
+			(read.videoSize ? guessSize(read.videoSize, place, monitors) : (place ?? monitors[0]));
 		const old = await read.look(size, (share) => change(of, { progress: 0.7 + share * 0.3 }));
 		signal.throwIfAborted();
 
 		change(of, { phase: "starting", progress: undefined });
 		of.isOnDesktop = true;
-		await parts.bar.open();
+		if (!script?.isRehearsal) await parts.bar.open();
 		if (window) {
 			await desktop.focusWindow(window);
 			await giveSize(desktop, window, size);
@@ -295,7 +341,8 @@ export function createShootAgain(parts: ShootParts) {
 		if (await placeNow())
 			play = await checkStart({
 				...play,
-				...{ newLabels, renamed, desktop, patienceMs, signal },
+				...{ newLabels, renamed, desktop, signal },
+				patienceMs: script?.patience?.startMs ?? patienceMs,
 				async look() {
 					const area = await placeNow();
 					if (!area) throw new Error("The window to record isn't open any more.");
@@ -312,12 +359,15 @@ export function createShootAgain(parts: ShootParts) {
 				y: from.y + read.start.cy * from.height,
 			});
 
-		await record(of, control, choice);
-		await waitFor(() => parts.recordedArea() !== null, 3000, signal);
+		if (!script?.isRehearsal) {
+			await record(of, control, choice);
+			await waitFor(() => parts.recordedArea() !== null, 3000, signal);
+		}
 		change(of, { phase: "playing" });
 		const clock = createTakeClock(signal);
 		let isAsking = false;
 		const watch = setInterval(() => {
+			if (script?.isRehearsal) return;
 			if (!parts.isRecording()) of.abort.abort(new RecordingEnded());
 			// Someone paused the recording themselves.
 			clock.hold(parts.isPaused() && !isAsking);
@@ -332,19 +382,24 @@ export function createShootAgain(parts: ShootParts) {
 				newLabels,
 				renamed,
 				desktop,
-				look: () => {
-					const area = parts.recordedArea() ?? from;
+				patienceMs: script?.patience?.stepMs,
+				look: async () => {
+					const area = script?.isRehearsal
+						? await placeNow()
+						: (parts.recordedArea() ?? from);
 					if (!area) throw new Error("Showrun doesn't know which part is recorded.");
 					return lookAtScreen({ desktop }, area);
 				},
 				window,
 				steps: parts.steps,
 				async pause() {
+					if (script?.isRehearsal) return;
 					isAsking = true;
 					// Without it the waiting is only cut out later.
 					await parts.bar.pause().catch((error) => console.warn(messageOf(error)));
 				},
 				async resume() {
+					if (script?.isRehearsal) return;
 					await parts.bar.resume().catch((error) => console.warn(messageOf(error)));
 					isAsking = false;
 				},
@@ -366,13 +421,13 @@ export function createShootAgain(parts: ShootParts) {
 
 	type Asking = { answers: ShootAnswer["do"][]; picture(): Promise<string> };
 
-	function askingFor({ kind, step }: PlayQuestion, read: ReadTake): Partial<Asking> {
+	function askingFor({ kind, step }: PlayQuestion, { picture }: ReadTake): Partial<Asking> {
 		const canBeThere = step.at !== undefined || kind !== "missing";
 		return {
 			answers: ANSWERS[kind].filter((answer) => canBeThere || answer !== "same place"),
-			...(kind === "mouse" || kind === "window" || kind === "failed"
+			...(!picture || kind === "mouse" || kind === "window" || kind === "failed"
 				? {}
-				: { picture: () => read.picture(step) }),
+				: { picture: () => picture(step) }),
 		};
 	}
 
@@ -389,10 +444,12 @@ export function createShootAgain(parts: ShootParts) {
 		const isWhole = problem === undefined;
 		if (isWhole) change(of, { phase: "saving", progress: 0, step: undefined });
 		of.settle(isWhole);
+		if (isWhole && of.script?.isRehearsal)
+			return change(of, { phase: "done", progress: undefined });
 		if (parts.isRecording() && of.isRecorded) {
 			const isStopped = await connected.control.stop();
 			if (!isStopped) problem ??= new Error("The recording didn't stop.");
-		} else if (of.isOnDesktop && !of.isRecorded) parts.bar.close();
+		} else if (of.isOnDesktop && !of.isRecorded && !of.script?.isRehearsal) parts.bar.close();
 		if (problem !== undefined) return end(of, problem);
 		if (!(await waitFor(() => !of.isRecorded || isOver(statusOf(of)), HAND_OVER_MS)))
 			end(of, new Error("The new recording didn't arrive."));
@@ -417,21 +474,30 @@ export function createShootAgain(parts: ShootParts) {
 	async function build(of: Session, videoPath: string): Promise<string> {
 		const { project, name, projectPath: from } = of.last;
 		const own = path.dirname(from);
-		const canWrite = await fs.access(own, fs.constants.W_OK).then(
-			() => true,
-			() => false,
-		);
-		const { projectPath, report } = await createNextTake({
-			project,
+		// The files of a script stay as they are.
+		const canWrite =
+			!of.script &&
+			(await fs.access(own, fs.constants.W_OK).then(
+				() => true,
+				() => false,
+			));
+		const next = {
 			name,
 			directory: canWrite ? own : await parts.projectsDir(),
 			videoPath,
-			onProgress: (progress) => change(of, { progress }),
-		});
+			onProgress: (progress: number) => change(of, { progress }),
+		};
+		const { projectPath, report } = await (project === undefined
+			? createFirstProject(next)
+			: createNextTake({ project, ...next }));
 		await parts
 			.addToLibrary(projectPath)
 			.catch((error) => console.warn("Could not add the new take to the library:", error));
-		change(of, { phase: "done", progress: undefined, result: { projectPath, report } });
+		change(of, {
+			phase: "done",
+			progress: undefined,
+			result: { projectPath, report },
+		});
 		return projectPath;
 	}
 
@@ -443,8 +509,15 @@ export function createShootAgain(parts: ShootParts) {
 			const plan = of.last.plan
 				.map((step) => (texts[step.id] ? { ...step, text: texts[step.id] } : step))
 				.filter(({ action, text }) => action !== "type" || text);
-			const videoPath = await parts.recordWebPage(url, plan, of.last, of.signal);
+			const { script, last } = of;
+			const beside = script ? undefined : last.videoPath;
+			const videoPath = await parts.recordWebPage(url, plan, beside, of.signal);
 			of.signal.throwIfAborted();
+			if (script?.isRehearsal) {
+				for (const file of [videoPath, agentStepsPath(videoPath)])
+					await fs.rm(file, { force: true });
+				return change(of, { phase: "done" });
+			}
 			change(of, { phase: "saving", progress: 0 });
 			await build(of, videoPath);
 		} catch (error) {
@@ -502,7 +575,11 @@ export function createShootAgain(parts: ShootParts) {
 		},
 
 		/** Begins. The rest shows in the status. */
-		async start(request: ShootRequest, asks: ShootStatus["asks"]): Promise<ShootStatus> {
+		async start(
+			request: ShootRequest,
+			asks: ShootStatus["asks"],
+			script?: ScriptSettings,
+		): Promise<ShootStatus> {
 			if (isStarting || (status && !isOver(status)))
 				throw new Error("A demo is already being shot again.");
 			if (parts.isRecording())
@@ -512,7 +589,7 @@ export function createShootAgain(parts: ShootParts) {
 				const before = session;
 				// The recording of one that was stopped may still be on its way.
 				if (before?.isRecorded) await waitFor(() => !before.isRecorded, 10_000);
-				const last = await loadLastTake(request.projectPath);
+				const last = script?.last ?? (await loadLastTake(request.projectPath));
 				const { target } = last.file;
 				const url = target?.kind === "web" ? target.url : undefined;
 				const connected = connection;
@@ -527,6 +604,7 @@ export function createShootAgain(parts: ShootParts) {
 				});
 				const of: Session = {
 					last,
+					...(script ? { script } : {}),
 					request,
 					abort,
 					signal: abort.signal,
@@ -617,7 +695,8 @@ export function createShootAgain(parts: ShootParts) {
 			if (!of?.isRecorded) return null;
 			const isWhole = await of.played;
 			try {
-				if (!isWhole) return problem ? null : of.last.projectPath;
+				// A first take has no project to go back to.
+				if (!isWhole) return problem || !of.last.project ? null : of.last.projectPath;
 				if (problem || !videoPath)
 					throw new Error(problem ?? "The new recording is missing.");
 				return await build(of, videoPath);

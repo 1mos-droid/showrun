@@ -10,7 +10,7 @@ import type { LastTake, ReadTake } from "./lastTake";
 import { edgesOf } from "./looks";
 import type { PlayerOptions } from "./player";
 import type { Seen } from "./screenNow";
-import { createShootAgain, type ShootParts } from "./shootAgain";
+import { createShootAgain, type ScriptSettings, type ShootParts } from "./shootAgain";
 
 vi.mock("electron", () => ({ app: { getPath: () => "/tmp", getAppPath: () => "/tmp" } }));
 
@@ -147,6 +147,10 @@ function setUp({
 				log.push(`build ${videoPath}`);
 				return { projectPath: path.join(directory, "Demo (take 2).showrun"), report };
 			},
+			createFirstProject: async ({ directory, name }) => ({
+				projectPath: path.join(directory, `first ${name}.showrun`),
+				report,
+			}),
 			probeTake: async () => ({
 				ffmpeg: "",
 				durationMs: 1000,
@@ -532,5 +536,67 @@ describe.concurrent("shooting a demo again", () => {
 		});
 		disconnect();
 		expect((await shoot.describe(oldProject)).sources).toBeUndefined();
+	});
+});
+
+const nobody = (setup: ReturnType<typeof setUp>, script: Partial<ScriptSettings> = {}) =>
+	setup.shoot.start({ projectPath: oldProject }, "nobody", { last: setup.last, ...script });
+
+describe.concurrent("shooting a script", () => {
+	it("says which step can't be done when nobody is there to answer", async () => {
+		const problems: unknown[] = [];
+		const setup = setUp({
+			play: async ({ ask }) =>
+				void (await ask({ kind: "missing", maybe: "Add", step: plan[1], index: 1 })),
+		});
+		await nobody(setup, { onProblem: async ({ kind }) => void problems.push(kind) });
+		const { message, question } = await setup.until(({ phase }) => phase === "failed");
+		expect(message).toBe(
+			"Step 1 of 3: Click “New project”\n“New project” isn't on the screen. Is it called “Add” now?",
+		);
+		expect(question).toBeUndefined();
+		expect(problems).toEqual(["missing"]);
+		expect(setup.log).toContain("stop");
+	});
+
+	it("waits for an app that is still starting", async () => {
+		const setup = setUp({ isThere: false });
+		setup.world.windows = [];
+		await nobody(setup, { patience: { startMs: 4000, stepMs: 1000 } });
+		setTimeout(() => {
+			setup.world.windows = [theWindow];
+		}, 300);
+		setTimeout(() => {
+			setup.world.isThere = true;
+		}, 900);
+		await setup.until(({ phase }) => phase === "saving");
+		expect(setup.log).toContain("record");
+	});
+
+	it("only plays a rehearsal", async () => {
+		const setup = setUp();
+		await nobody(setup, { isRehearsal: true });
+		await setup.until(({ phase }) => phase === "done");
+		expect(setup.log).toEqual(["focus 7", "resize 800x600", "move 440,360", "play", "played"]);
+		expect(setup.shoot.status()).not.toHaveProperty("result");
+	});
+
+	it("builds the project of a first take, away from the script", async () => {
+		const setup = setUp();
+		const { project: _, videoPath: __, ...last } = setup.last;
+		await nobody(setup, { last });
+		await setup.until(({ phase }) => phase === "saving");
+		const next = await setup.shoot.takeOver("/videos/new.mp4");
+		expect(next).toBe("/projects/first Demo.showrun");
+	});
+
+	it("opens nothing else when a first take was ended early", async () => {
+		const setup = setUp({ play: forever });
+		const { project: _, videoPath: __, ...last } = setup.last;
+		await nobody(setup, { last });
+		await setup.until(({ phase }) => phase === "playing");
+		setup.shoot.stop();
+		await setup.until(isOver);
+		expect(await setup.shoot.takeOver("/videos/new.mp4")).toBeNull();
 	});
 });

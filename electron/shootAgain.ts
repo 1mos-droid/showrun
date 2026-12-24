@@ -11,6 +11,7 @@ import { getProjectsDir } from "./ipc/project/manager";
 import { agentSteps, isTakePaused, recordedArea } from "./ipc/recording/agentSteps";
 import { updateSavedProjectLibrary } from "./ipc/register/project";
 import { currentProjectPath } from "./ipc/state";
+import { getRecordingsDir } from "./ipc/utils";
 import { recordingHandover } from "./recordingHandover";
 import { askRenderer } from "./rendererRequests";
 import { createShootAgainWindow } from "./shootAgainWindow";
@@ -73,8 +74,8 @@ export function registerShootAgain(windows: Windows): ShootService {
 		isPaused: isTakePaused,
 		recordedArea,
 		bar: recordingBar(windows),
-		async recordWebPage(url, plan, { videoPath }, signal) {
-			const folder = path.dirname(videoPath);
+		async recordWebPage(url, plan, beside, signal) {
+			const folder = beside ? path.dirname(beside) : await getRecordingsDir();
 			const result = await recordDemo(demoFromPlan(url, plan), folder, signal, plan);
 			if ("error" in result) throw new Error(result.error);
 			return path.join(folder, result.file);

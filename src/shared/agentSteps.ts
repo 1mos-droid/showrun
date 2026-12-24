@@ -80,6 +80,8 @@ export type PlannedStep = Omit<AgentStep, "startMs" | "endMs" | "pressMs"> & {
 	durationMs?: number;
 	/** When this take shows what the step is on, if someone pointed at that in a picture. */
 	seenMs?: number;
+	/** Text beside it, for a step that was written down and never done, so that where isn't known. */
+	nearText?: string;
 };
 
 /** What was recorded. */

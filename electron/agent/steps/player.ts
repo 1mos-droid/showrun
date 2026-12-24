@@ -77,6 +77,8 @@ export type PlayerOptions = {
 	pause(): Promise<void>;
 	resume(): Promise<void>;
 	ask(question: PlayQuestion): Promise<ShootAnswer>;
+	/** How long it waits for something to appear before it asks. */
+	patienceMs?: number;
 	onStep?(step: PlannedStep, index: number): void;
 	/** Every step is done. It only waits for what the last one did. */
 	onDone?(): void;
@@ -127,6 +129,7 @@ function isDone(
 
 export async function playSteps(options: PlayerOptions): Promise<void> {
 	const { plan, old, size, pace, desktop, steps, signal, renamed = new Map() } = options;
+	const { patienceMs = PATIENCE_MS } = options;
 	const clock = options.clock ?? {
 		now: () => performance.now(),
 		wait: (ms: number) => sleep(ms, undefined, { signal }),
@@ -314,7 +317,7 @@ export async function playSteps(options: PlayerOptions): Promise<void> {
 					await clock.wait(Math.max(0, early));
 					return { seen: now, ...(found ? { at: found } : {}) };
 				}
-			} else if (clock.now() - sinceMs >= PATIENCE_MS) {
+			} else if (clock.now() - sinceMs >= patienceMs) {
 				const missing = async (): Promise<ShootProblem> => {
 					const maybe = await newNameOf(target ?? undefined, old, step.id, now);
 					return { kind: "missing", ...(maybe ? { maybe } : {}) };
