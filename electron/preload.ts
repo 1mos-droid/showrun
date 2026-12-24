@@ -3,6 +3,7 @@ import type { HudMenuRequest, HudMenuResult } from "../src/lib/hudMenu";
 import type { PreviewProxyProfile } from "../src/lib/preview-proxy/profile";
 import type { CaptionModelDownloadProgress, CaptionModelId } from "../src/shared/captionModels";
 import type { CloudBillingInput } from "../src/types/cloudBilling";
+import { exportFolderBridge } from "./exportFolderBridge";
 import type { HudOverlayRegion } from "./hudOverlayBounds";
 import type { RecordingSessionData } from "./ipc/types";
 import { invokeWithDiagnostics, sendOperationDiagnostic } from "./preloadDiagnostics";
@@ -1238,6 +1239,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	desktopControl: (enabled?: boolean) => ipcRenderer.invoke("desktop-control", enabled),
 	shootAgain: shootAgainBridge,
 	takeSteps: takeStepsBridge,
+	exportFolder: exportFolderBridge,
 	agentSettings: (action?: import("../src/shared/editorAgent").AgentAction) =>
 		ipcRenderer.invoke("agent-settings", action),
 	agentCaptureReceipt: (receipt: { recordingId: string; fileName: string }) =>

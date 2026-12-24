@@ -574,6 +574,32 @@ export function clipsToTrims(clips: ClipRegion[], totalDurationMs: number): Trim
 	return trims;
 }
 
+/** The speeds of clips on the recording's clock, next to speeds that were set there. */
+export function clipsToSpeeds(
+	clips: readonly ClipRegion[],
+	speedRegions: SpeedRegion[],
+): SpeedRegion[] {
+	const own = clips
+		.filter(({ speed }) => speed !== 1)
+		.map((clip) => ({
+			id: `clip-speed-${clip.id}`,
+			startMs: getClipSourceStartMs(clip),
+			endMs: getClipSourceEndMs(clip),
+			speed: clip.speed as SpeedRegion["speed"],
+		}));
+	if (own.length === 0) return speedRegions;
+	return [
+		...speedRegions,
+		...own.filter(
+			(candidate) =>
+				!speedRegions.some(
+					(region) =>
+						region.endMs > candidate.startMs && region.startMs < candidate.endMs,
+				),
+		),
+	];
+}
+
 /** Convert legacy trim regions to clip regions (complement). */
 export function trimsToClips(trims: TrimRegion[], totalDurationMs: number): ClipRegion[] {
 	if (trims.length === 0) return [{ id: "clip-1", startMs: 0, endMs: totalDurationMs, speed: 1 }];

@@ -1,12 +1,13 @@
-export function getExportFileName(projectName: string | undefined, format: "mp4" | "gif") {
-	// Preserve readable titles, while keeping the suggested name valid on both platforms.
+/** A readable name for a file or a folder that is valid on every system. */
+export function safeFileName(name: string | undefined) {
 	const title =
-		(projectName ?? "")
+		(name ?? "")
 			.replace(/[<>:"/\\|?*\p{Cc}]/gu, "-")
 			.trim()
 			.replace(/[. ]+$/, "") || "Untitled Project";
-	const safeTitle = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(title)
-		? `_${title}`
-		: title;
-	return `${safeTitle}.${format}`;
+	return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(title) ? `_${title}` : title;
+}
+
+export function getExportFileName(projectName: string | undefined, format: "mp4" | "gif") {
+	return `${safeFileName(projectName)}.${format}`;
 }

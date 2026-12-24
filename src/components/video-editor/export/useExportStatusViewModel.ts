@@ -15,7 +15,7 @@ export function useExportStatusViewModel({ t, session, settings, durationSeconds
 	const status = resolveExportStatusModel({
 		isExporting: session.isExporting,
 		exportProgress: session.exportProgress,
-		exportFormat: settings.exportFormat,
+		exportFormat: session.output,
 		exportPipelineModel: settings.exportPipelineModel,
 	});
 	const exportRenderSpeedLabel = status.renderSpeedFps
@@ -25,11 +25,23 @@ export function useExportStatusViewModel({ t, session, settings, durationSeconds
 		: null;
 	let exportPhaseLabel = t("editor.exportStatus.exporting", "Exporting");
 	let exportHeadlines: readonly ExportLoadingMessage[] | undefined;
-	if (session.isOptimizingGif) {
+	const { exportProgress, part } = session;
+	let { exportDisplayProgress } = status;
+	if (session.output === "guide") {
+		if (status.isExportSaving) exportPhaseLabel = t("guide.saving", "Saving the guide…");
+		else if (exportProgress) exportPhaseLabel = t("guide.pictures", "Taking the pictures…");
+		else exportPhaseLabel = t("guide.reading", "Reading the steps…");
+	} else if (part) {
+		exportPhaseLabel = t("guide.gif", "GIF {{number}} of {{total}}", {
+			number: part.number,
+			total: part.count,
+		});
+		exportDisplayProgress = (100 * (part.number - 1) + exportDisplayProgress) / part.count;
+	} else if (session.isOptimizingGif) {
 		exportPhaseLabel = t("editor.exportStatus.optimizingGif", "Optimizing GIF…");
 	} else if (status.isExportSaving) {
 		exportPhaseLabel =
-			settings.exportFormat === "gif"
+			session.output === "gif"
 				? t("editor.exportStatus.savingGif", "Saving GIF…")
 				: t("editor.exportStatus.savingVideo", "Saving video…");
 	} else if (status.isExportFinalizing) {
@@ -41,6 +53,7 @@ export function useExportStatusViewModel({ t, session, settings, durationSeconds
 	}
 	return {
 		...status,
+		exportDisplayProgress,
 		exportRenderSpeedLabel,
 		exportPhaseLabel,
 		exportHeadlines,

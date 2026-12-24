@@ -23,6 +23,7 @@ import type { useExportSession } from "../export/useExportSession";
 import type { useExportSettings } from "../export/useExportSettings";
 import type { useExportStatusViewModel } from "../export/useExportStatusViewModel";
 import type { ShareEvent } from "../hooks/agentWorkflow";
+import type { Chapter } from "../steps/chapters";
 import type { VideoPlaybackRef } from "../VideoPlayback";
 import { EditorExportCard } from "./EditorExportCard";
 import { PublishLinkIcon, PublishSaveIcon } from "./PublishDestinationIcons";
@@ -46,7 +47,11 @@ type Props = {
 	handleExportDropdownClose: () => void;
 	handleCancelExport: () => void;
 	handleRetrySaveExport: () => void;
-	handleStartExportFromDropdown: () => void;
+	handleStartExportFromDropdown: (chapters?: readonly Chapter[]) => void;
+	/** Missing when nobody knows the steps of this recording. */
+	onExportGuide?: () => void;
+	/** The chapters of the finished video, if there are several. */
+	chapters?: readonly Chapter[];
 	revealExportedFile: () => void;
 	onRecordNew?: () => void;
 	projectTitle: string;
@@ -111,9 +116,13 @@ export function EditorExportMenu(props: Props) {
 		setShareBusy(busy);
 		if (busy) setHasStartedShare(true);
 	}, []);
-	const localExportInProgress = destination === "local" && isExporting;
+	const [isGuideChosen, setGuideChosen] = useState(false);
+	const [isGifPerChapter, setGifPerChapter] = useState(false);
+	// A guide is always saved on this computer, also when videos become a link.
+	const isLocal = destination === "local" || props.exportSession.output === "guide";
+	const localExportInProgress = isLocal && isExporting;
 	const showLocalExportCard =
-		destination === "local" && (isExporting || Boolean(exportError || exportedFilePath));
+		isLocal && (isExporting || Boolean(exportError || exportedFilePath));
 	// The export cancel handler closes the dropdown; keep the share visible until cleanup settles.
 	const publishMenuOpen =
 		(showExportDropdown || (destination === "link" && shareBusy)) && !showLocalExportCard;
@@ -229,6 +238,7 @@ export function EditorExportMenu(props: Props) {
 		handleRetrySaveExport,
 		handleStartExportFromDropdown,
 		revealExportedFile,
+		chapters,
 	} = props;
 	const {
 		exportQuality,
@@ -289,9 +299,20 @@ export function EditorExportMenu(props: Props) {
 			includeCaptionSidecar={includeCaptionSidecar}
 			onIncludeCaptionSidecarChange={setIncludeCaptionSidecar}
 			mp4OutputDimensions={mp4OutputDimensions}
+			guide={props.onExportGuide && { isChosen: isGuideChosen, onChoose: setGuideChosen }}
+			chapterGifs={
+				chapters && {
+					count: chapters.length,
+					isChosen: isGifPerChapter,
+					onChoose: setGifPerChapter,
+				}
+			}
 			onExport={() => {
 				captureThumbnail();
-				handleStartExportFromDropdown();
+				if (isGuideChosen && props.onExportGuide) props.onExportGuide();
+				else if (isGifPerChapter && exportFormat === "gif")
+					handleStartExportFromDropdown(chapters);
+				else handleStartExportFromDropdown();
 			}}
 			hideHeading
 			hideAction={destination === "link"}
@@ -446,7 +467,7 @@ export function EditorExportMenu(props: Props) {
 					t={t}
 					session={exportSession}
 					status={exportStatus}
-					format={exportFormat}
+					format={exportSession.output}
 					projectTitle={props.projectTitle}
 					thumbnail={thumbnail}
 					onCancel={handleCancelExport}

@@ -1,9 +1,9 @@
 import { Card, Checkbox, Description, Input, Label } from "@heroui/react";
 import { useOptionalBilling } from "@/components/billing/BillingProvider";
 import { Button } from "@/components/ui/button";
-import { DownloadSimple as Download, FilmSlate as Film, Image } from "@/components/ui/icons";
+import { DownloadSimple as Download, File, FilmSlate as Film, Image } from "@/components/ui/icons";
 import { Switch } from "@/components/ui/switch";
-import { useScopedT } from "@/contexts/I18nContext";
+import { useI18n, useScopedT } from "@/contexts/I18nContext";
 import type {
 	ExportEncodingMode,
 	ExportFormat,
@@ -19,6 +19,8 @@ import type { GifSizeEstimateState } from "./export/useGifSizeEstimate";
 import { isValidCustomExportResolution } from "./exportDimensions";
 import { GifOptimizeSizeCheckbox } from "./GifOptimizeSizeCheckbox";
 import { ExportChoices } from "./settings/ExportChoices";
+
+type Choice = { isChosen: boolean; onChoose: (isChosen: boolean) => void };
 
 interface ExportSettingsMenuProps {
 	advancedExportSettings?: boolean;
@@ -53,6 +55,10 @@ interface ExportSettingsMenuProps {
 	onGifLoopChange?: (loop: boolean) => void;
 	gifSizePreset: GifSizePreset;
 	onGifSizePresetChange?: (preset: GifSizePreset) => void;
+	/** A written guide in place of a video. Missing when nobody knows the steps. */
+	guide?: Choice;
+	/** One GIF for every chapter. Missing when there aren't several. */
+	chapterGifs?: Choice & { count: number };
 	onExport?: () => void;
 	className?: string;
 	hideHeading?: boolean;
@@ -91,18 +97,22 @@ export function ExportSettingsMenu({
 	onGifLoopChange,
 	gifSizePreset,
 	onGifSizePresetChange,
+	guide,
+	chapterGifs,
 	onExport,
 	className,
 	hideHeading = false,
 	hideAction = false,
 	linkMode = false,
 }: ExportSettingsMenuProps) {
+	const { t } = useI18n();
 	const tSettings = useScopedT("settings");
 	const tBilling = useScopedT("billing");
 	const billing = useOptionalBilling();
 	const isLegacyModel = exportPipelineModel === "legacy";
+	const output = guide?.isChosen && !linkMode ? "guide" : exportFormat;
 	const invalidCustom =
-		exportFormat === "mp4" &&
+		output === "mp4" &&
 		exportQuality === "custom" &&
 		!isValidCustomExportResolution(customExportResolution);
 	const toggleAdvanced = (enabled: boolean) => {
@@ -138,8 +148,11 @@ export function ExportSettingsMenu({
 				{!linkMode && (
 					<ExportChoices
 						label={tSettings("export.format", "Format")}
-						value={exportFormat}
-						onChange={onExportFormatChange}
+						value={output}
+						onChange={(chosen) => {
+							guide?.onChoose(chosen === "guide");
+							if (chosen !== "guide") onExportFormatChange?.(chosen);
+						}}
 						options={[
 							{
 								value: "mp4",
@@ -161,10 +174,31 @@ export function ExportSettingsMenu({
 									</span>
 								),
 							},
+							...(guide
+								? [
+										{
+											value: "guide" as const,
+											textValue: t("guide.short", "Guide"),
+											label: (
+												<span className="flex items-center gap-2">
+													<File />
+													{t("guide.short", "Guide")}
+												</span>
+											),
+										},
+									]
+								: []),
 						]}
 					/>
 				)}
-				{exportFormat === "mp4" ? (
+				{output === "guide" ? (
+					<Description>
+						{t(
+							"guide.about",
+							"Every step with its picture and your notes, as a web page and as Markdown.",
+						)}
+					</Description>
+				) : output === "mp4" ? (
 					<>
 						<ExportChoices
 							label={tSettings("export.resolutionTitle", "Resolution")}
@@ -369,9 +403,17 @@ export function ExportSettingsMenu({
 						<Switch checked={gifLoop} onCheckedChange={onGifLoopChange}>
 							<Label>{tSettings("export.loop")}</Label>
 						</Switch>
+						{chapterGifs && (
+							<Switch
+								checked={chapterGifs.isChosen}
+								onCheckedChange={chapterGifs.onChoose}
+							>
+								<Label>{t("guide.gifPerChapter", "One GIF per chapter")}</Label>
+							</Switch>
+						)}
 					</>
 				)}
-				{exportFormat === "gif" && (
+				{output === "gif" && (
 					<div className="space-y-1 border-t border-foreground/10 pt-3">
 						<GifOptimizeSizeCheckbox
 							selected={gifOptimizeSize}
@@ -416,9 +458,15 @@ export function ExportSettingsMenu({
 						className="w-full"
 					>
 						<Download />
-						{tSettings("export.exportVideo", undefined, {
-							format: exportFormat === "gif" ? "GIF" : "Video",
-						})}
+						{output === "guide"
+							? t("guide.export", "Export guide")
+							: output === "gif" && chapterGifs?.isChosen
+								? t("guide.exportGifs", "Export {{number}} GIFs", {
+										number: chapterGifs.count,
+									})
+								: tSettings("export.exportVideo", undefined, {
+										format: output === "gif" ? "GIF" : "Video",
+									})}
 					</Button>
 				</Card.Footer>
 			)}

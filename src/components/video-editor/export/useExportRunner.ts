@@ -8,7 +8,7 @@ import { createExportDiagnostics } from "@/lib/feedback/exportDiagnostics";
 import { type LibraryExportIdentity, recordLibraryExport } from "../dashboard/libraryExportHistory";
 import { fromFileUrl } from "../projectMediaPaths";
 import { createSmokeExportProgressSampler } from "../smokeExportProgress";
-import type { ExportBranchContext } from "./exportBranchContext";
+import type { ExportBranchContext, ExportOptions } from "./exportBranchContext";
 import { getExportFileName } from "./exportFileName";
 import { type PendingExportSave, writeSmokeExportReport } from "./exportPersistence";
 import { type ExportRunnerInput, showExportErrorToast } from "./exportRunnerSupport";
@@ -16,6 +16,7 @@ import { stopGifSizeEstimates } from "./gifEstimateCache";
 import { runGifExport } from "./runGifExport";
 import { runMp4Export } from "./runMp4Export";
 import { useGifSizeEstimate } from "./useGifSizeEstimate";
+import { partOfVideo } from "./videoPart";
 
 export function useExportRunner(input: ExportRunnerInput) {
 	useGifSizeEstimate(input);
@@ -32,10 +33,7 @@ export function useExportRunner(input: ExportRunnerInput) {
 	}, []);
 
 	const handleExport = useCallback(
-		async (
-			settings: ExportSettings,
-			options?: { destination?: "download" | "share"; agentOutputPath?: string },
-		): Promise<string | undefined> => {
+		async (settings: ExportSettings, options?: ExportOptions): Promise<string | undefined> => {
 			const operation = beginAppOperation("export.run");
 			const diagnostics = createExportDiagnostics(
 				settings,
@@ -94,13 +92,17 @@ export function useExportRunner(input: ExportRunnerInput) {
 			};
 
 			setIsExporting(true);
+			exportSession.setOutput(settings.format);
+			exportSession.setPart(null);
 			setExportProgress(null);
 			exportSession.setGifOptimization(null);
 			exportSession.setIsOptimizingGif(false);
 			setExportError(null);
 			clearPendingExportSave();
 			if (options?.destination !== "share") {
-				const fileName = getExportFileName(runInput.projectName, settings.format);
+				const fileName = options?.parts
+					? (options.parts.folder.split(/[\\/]/).pop() ?? "")
+					: getExportFileName(runInput.projectName, settings.format);
 				exportSession.setSuggestedFileName(fileName);
 				const sidecarFormat =
 					settings.format === "mp4" && settings.includeCaptionSidecar
@@ -156,6 +158,22 @@ export function useExportRunner(input: ExportRunnerInput) {
 					discardCancelledTemp,
 					recordSuccessfulExport: () => recordSuccessfulExport(exportIdentity),
 				};
+				if (options?.parts && settings.format === "gif") {
+					const { folder, files } = options.parts;
+					for (const [index, part] of files.entries()) {
+						exportSession.setPart({ number: index + 1, count: files.length });
+						setExportProgress(null);
+						const outcome = await runGifExport({
+							...branchContext,
+							input: { ...partOfVideo(runInput, part), videoPath },
+							options: { agentOutputPath: `${folder}/${part.fileName}` },
+							recordSuccessfulExport: () => undefined,
+						});
+						if (!outcome.exit || !outcome.path || exportWasCancelled()) return;
+					}
+					recordSuccessfulExport(exportIdentity);
+					return folder;
+				}
 				const outcome =
 					settings.format === "gif" && settings.gifConfig
 						? await runGifExport(branchContext)

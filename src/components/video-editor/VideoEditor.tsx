@@ -326,6 +326,7 @@ function VideoEditorContent({
 	} = editing;
 	const { effectiveSpeedRegions, effectiveZoomRegions } = projection;
 
+	const takeSteps = useTakeSteps(videoSourcePath);
 	const exportController = useEditorExportController({
 		t,
 		projectName: projectController.snapshot.projectDisplayName,
@@ -357,9 +358,9 @@ function VideoEditorContent({
 		captionSidecarPayload,
 		experimentalNvidiaCudaExport,
 		nvidiaCudaExportAvailable,
+		take: takeSteps,
 	});
 	const library = useRecordingLibrary(project, timeline, ui, appearance);
-	const takeSteps = useTakeSteps(videoSourcePath);
 	const [zoomsSettledFor, setZoomsSettledFor] = useState<string | null>(null);
 	const waitingTime = useWaitingTime({
 		take: takeSteps,

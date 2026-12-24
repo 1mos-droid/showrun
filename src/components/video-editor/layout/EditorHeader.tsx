@@ -17,6 +17,7 @@ import type { useExportStatusViewModel } from "../export/useExportStatusViewMode
 import { ShootAgainButton } from "../shoot/ShootAgainButton";
 import type { ShootAgainControls } from "../shoot/useShootAgain";
 import type { useProjectState } from "../state/useProjectState";
+import type { Chapter } from "../steps/chapters";
 import type { VideoPlaybackRef } from "../VideoPlayback";
 import { AppFrameHeader } from "./AppFrameHeader";
 import { AppUpdateButton } from "./AppUpdateButton";
@@ -54,7 +55,9 @@ type Props = {
 	handleExportDropdownClose: () => void;
 	handleCancelExport: () => void;
 	handleRetrySaveExport: () => void;
-	handleStartExportFromDropdown: () => void;
+	handleStartExportFromDropdown: (chapters?: readonly Chapter[]) => void;
+	onExportGuide?: () => void;
+	chapters?: readonly Chapter[];
 	revealExportedFile: () => void;
 	prepareExportForShare: () => Promise<string | undefined>;
 	onRequestShareSignIn: () => void;
@@ -95,6 +98,8 @@ export function EditorHeader(props: Props) {
 		handleCancelExport,
 		handleRetrySaveExport,
 		handleStartExportFromDropdown,
+		onExportGuide,
+		chapters,
 		revealExportedFile,
 	} = props;
 	const {
@@ -259,6 +264,8 @@ export function EditorHeader(props: Props) {
 					handleCancelExport={handleCancelExport}
 					handleRetrySaveExport={handleRetrySaveExport}
 					handleStartExportFromDropdown={handleStartExportFromDropdown}
+					onExportGuide={onExportGuide}
+					chapters={chapters}
 					revealExportedFile={revealExportedFile}
 					onRecordNew={
 						project.projectBrowserOpen || recordingUnavailable

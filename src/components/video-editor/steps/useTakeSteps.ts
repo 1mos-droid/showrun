@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/toast";
+import { useLatestCallback } from "@/hooks/useLatestCallback";
 import { translate } from "@/i18n/runtime";
 import {
 	type AgentStepPoint,
@@ -29,8 +30,10 @@ export function useTakeSteps(videoPath: string | null) {
 	/** The recording that is known to have steps, or none. */
 	const [loadedFor, setLoadedFor] = useState<string | null>(null);
 	const [reading, setReading] = useState<string | null>(null);
-	/** The same, for a second look at the list while it still reads. */
-	const underWay = useRef<string | null>(null);
+	/** The same, for whoever asks while it still reads. */
+	const underWay = useRef<{ videoPath: string; done: Promise<AgentStepsFile | null> } | null>(
+		null,
+	);
 	const pictures = useRef(new Map<string, Promise<string>>());
 
 	useEffect(() => {
@@ -87,33 +90,42 @@ export function useTakeSteps(videoPath: string | null) {
 	);
 
 	const isUnread = file !== null && !file.labelsRead && file.steps.some(lacksTarget);
-	const read = useCallback(async () => {
-		if (!api || !videoPath || !isUnread || underWay.current === videoPath) return;
-		underWay.current = videoPath;
+	const known = useLatestCallback(() => file);
+	/** The steps with the names of what they were on. */
+	const read = useCallback(async (): Promise<AgentStepsFile | null> => {
+		if (!api || !videoPath || !isUnread) return known();
+		if (underWay.current?.videoPath === videoPath) return underWay.current.done;
 		setReading(videoPath);
-		try {
-			const saved = await api.read(videoPath);
-			if (saved) update(() => ({ saved }));
-		} catch (error) {
-			// The steps are of use without names, too.
-			console.warn("Could not read what the steps were on:", error);
-		} finally {
-			if (underWay.current === videoPath) underWay.current = null;
-			setReading((now) => (now === videoPath ? null : now));
-		}
-	}, [api, videoPath, isUnread, update]);
+		const done = api
+			.read(videoPath)
+			.then((saved) => {
+				if (saved) update(() => ({ saved }));
+				return saved ?? known();
+			})
+			.catch((error) => {
+				// The steps are of use without names, too.
+				console.warn("Could not read what the steps were on:", error);
+				return known();
+			})
+			.finally(() => {
+				if (underWay.current?.videoPath === videoPath) underWay.current = null;
+				setReading((now) => (now === videoPath ? null : now));
+			});
+		underWay.current = { videoPath, done };
+		return done;
+	}, [api, videoPath, isUnread, known, update]);
 
-	const known = file?.still;
+	const still = file?.still;
 	/** When nothing moved and nothing was heard. Empty when that can't be told. */
 	const findStill = useCallback(async (): Promise<StillParts> => {
-		if (known || !api || !videoPath) return known ?? [];
-		const still = await api.still(videoPath).catch((error) => {
+		if (still || !api || !videoPath) return still ?? [];
+		const found = await api.still(videoPath).catch((error) => {
 			console.warn("Could not look for waiting time:", error);
 			return [];
 		});
-		update(({ saved }) => ({ saved: { ...saved, still } }));
-		return still;
-	}, [api, videoPath, known, update]);
+		update(({ saved }) => ({ saved: { ...saved, still: found } }));
+		return found;
+	}, [api, videoPath, still, update]);
 
 	/** How the take looked at a moment, as a data URL. */
 	const picture = useCallback(

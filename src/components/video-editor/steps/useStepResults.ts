@@ -39,8 +39,8 @@ export function useStepResults({ take, timeline, isOpen, cutWaits }: Input) {
 		return sum(findWaits({ steps, still }, edit, captions).map(lengthOf));
 	}, [isOpen, steps, still, clipRegions, annotationRegions, audioRegions, captions]);
 	const chapters = useMemo(
-		() => (isOpen && steps ? chaptersOf(steps, clipRegions) : []),
-		[isOpen, steps, clipRegions],
+		() => (steps ? chaptersOf(steps, clipRegions) : []),
+		[steps, clipRegions],
 	);
 	const notes = useMemo(
 		() => (isOpen && steps ? captionsFromNotes(steps, clipRegions).length : 0),

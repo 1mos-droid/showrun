@@ -32,6 +32,8 @@ function setup(isPlaying: boolean) {
 	};
 	const exportSession = {
 		setIsExporting: vi.fn(),
+		setOutput: vi.fn(),
+		setPart: vi.fn(),
 		setExportProgress: vi.fn(),
 		setExportError: vi.fn(),
 		setGifOptimization: vi.fn(),

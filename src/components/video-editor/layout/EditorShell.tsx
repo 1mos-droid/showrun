@@ -31,6 +31,7 @@ import type { useVideoEditorPresets } from "../presets/useVideoEditorPresets";
 import { isMissingProjectRecording } from "../project/projectLoadError";
 import type { useEditorProjectController } from "../project/useEditorProjectController";
 import { resolveVideoUrl } from "../projectPersistence";
+import { isAct } from "../reshoot/matchSteps";
 import { SettingsPanel } from "../SettingsPanel";
 import { ShootAgainDialog } from "../shoot/ShootAgainDialog";
 import { useShootAgain } from "../shoot/useShootAgain";
@@ -403,6 +404,7 @@ export function EditorShell(props: Props) {
 		handleSelectAnnotation,
 	} = editing;
 	const { dialogActions, status: exportStatus } = exportController;
+	const canExportGuide = Boolean(takeSteps.file?.steps.some(isAct) && ui.isPreviewReady);
 	const { timelineRef } = ui;
 	const clearAllZooms = useCallback(() => timelineRef.current?.clearAllZooms(), [timelineRef]);
 	const dashboardSettingsContent = useMemo(
@@ -577,6 +579,10 @@ export function EditorShell(props: Props) {
 						handleCancelExport={dialogActions.handleCancelExport}
 						handleRetrySaveExport={dialogActions.handleRetrySaveExport}
 						handleStartExportFromDropdown={dialogActions.handleStartExportFromDropdown}
+						onExportGuide={canExportGuide ? exportController.exportGuide : undefined}
+						chapters={
+							stepResults.chapters.length > 1 ? stepResults.chapters : undefined
+						}
 						prepareExportForShare={dialogActions.prepareExportForShare}
 						onRequestShareSignIn={() =>
 							requestSignIn(auth.user ? "reauthenticate" : "share", "share")
@@ -667,6 +673,11 @@ export function EditorShell(props: Props) {
 											endMs={ui.duration * 1000}
 											onShow={showRecordingAt}
 											onShoot={shoot.isPossible ? beginShooting : undefined}
+											onMakeGuide={
+												canExportGuide && !exportSession.isExporting
+													? exportController.exportGuide
+													: undefined
+											}
 										/>
 									)
 								}

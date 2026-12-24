@@ -1,7 +1,7 @@
 import { Spinner } from "@heroui/react";
 import { type ComponentType, type ReactNode, useId } from "react";
 import { Button } from "@/components/ui/button";
-import { BookmarkSimple, ClosedCaptioning, TimerIcon } from "@/components/ui/icons";
+import { BookmarkSimple, ClosedCaptioning, File, TimerIcon } from "@/components/ui/icons";
 import { useI18n } from "@/contexts/I18nContext";
 import { sayDuration } from "./clock";
 import type { StepResults } from "./useStepResults";
@@ -38,7 +38,13 @@ function Row({
 }
 
 /** What the steps can do for this video. Whatever is done, or isn't there, is left out. */
-export function StepResultsCard({ results }: { results: StepResults }) {
+export function StepResultsCard({
+	results,
+	onMakeGuide,
+}: {
+	results: StepResults;
+	onMakeGuide?: () => void;
+}) {
 	const { t, locale } = useI18n();
 	const { waitingMs, notes, areNotesShown, chapters } = results;
 	const rows = [
@@ -81,6 +87,16 @@ export function StepResultsCard({ results }: { results: StepResults }) {
 				onPress={() => void results.copyChapters()}
 			>
 				{t("steps.chapters.count", "{{count}} chapters", { count: chapters.length })}
+			</Row>
+		),
+		onMakeGuide && (
+			<Row
+				key="guide"
+				icon={File}
+				action={t("guide.create", "Create…")}
+				onPress={onMakeGuide}
+			>
+				{t("guide.title", "Written guide")}
 			</Row>
 		),
 	].filter(Boolean);

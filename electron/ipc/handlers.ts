@@ -13,6 +13,7 @@ import { registerCloudShareHandlers } from "./register/cloudShare";
 import { registerDesktopLicenseHandlers } from "./register/desktopLicense";
 import { registerExportHandlers } from "./register/export";
 import { registerExportDiagnosticHandlers } from "./register/exportDiagnostics";
+import { registerExportFolderHandlers } from "./register/exportFolder";
 import { registerGifOptimizationHandlers } from "./register/gifOptimization";
 import { registerPermissionHandlers } from "./register/permissions";
 import { registerPreviewProxyHandlers } from "./register/previewProxy";
@@ -84,6 +85,7 @@ export function registerIpcHandlers(
 	registerRecordingHandlers(onRecordingStateChange);
 	registerVisionMaskHandlers();
 	registerTakeStepsHandlers();
+	registerExportFolderHandlers();
 	registerPermissionHandlers();
 	registerAuthStorageHandlers(authFlowStorageHooks, {
 		canRecoverUnreadableStore: usesPrimaryInstanceSession,

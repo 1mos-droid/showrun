@@ -1,41 +1,18 @@
-import { getRenderableVideoUrl } from "@/lib/assetPath";
 import type { FrameRenderer } from "@/lib/exporter/modernFrameRenderer";
-import { buildExportRenderOptions } from "../export/buildExportRenderOptions";
-import type { useEditorExportController } from "../export/useEditorExportController";
 import {
-	findClipAtTimelineTime,
-	getTimelineDurationMs,
-	mapTimelineTimeToSourceTime,
-} from "../types";
+	type FinishedFrames,
+	type FinishedVideo,
+	finishedScene,
+	InaccurateSeek,
+	openFinishedFrames,
+} from "../export/finishedFrames";
+import { getTimelineDurationMs } from "../types";
 import { evenSamples, reviewBounds, reviewTimeline } from "./agentPreviewReview";
 
-type Input = Parameters<typeof useEditorExportController>[0];
 export type AgentPreviewCommand = { kind: "preview"; revision: string } & (
 	| { mode: "frames"; timesMs: number[] }
 	| { mode: "sheet" | "review"; startMs?: number; endMs?: number; count: number }
 );
-
-function waitFor(video: HTMLVideoElement, event: "loadeddata" | "seeked", signal: AbortSignal) {
-	signal.throwIfAborted();
-	return new Promise<void>((resolve, reject) => {
-		const finish = () => {
-			video.removeEventListener(event, ready);
-			video.removeEventListener("error", fail);
-			signal.removeEventListener("abort", fail);
-		};
-		const ready = () => {
-			finish();
-			resolve();
-		};
-		const fail = () => {
-			finish();
-			reject(new Error("Preview unavailable"));
-		};
-		video.addEventListener(event, ready);
-		video.addEventListener("error", fail);
-		signal.addEventListener("abort", fail);
-	});
-}
 
 function visibleBoxes(renderer: FrameRenderer) {
 	const boxes = [];
@@ -56,23 +33,13 @@ function visibleBoxes(renderer: FrameRenderer) {
 }
 
 export async function renderAgentPreview(
-	input: Input,
+	input: FinishedVideo,
 	request: AgentPreviewCommand,
 	stillCurrent: () => boolean,
 ) {
-	const { videoPath, timeline, appearance } = input;
-	const clips = timeline.clipRegions;
-	const durationMs = getTimelineDurationMs(clips, 0);
-	if (!videoPath || !durationMs || !stillCurrent())
+	const durationMs = getTimelineDurationMs(input.timeline.clipRegions, 0);
+	if (!input.videoPath || !durationMs || !stillCurrent())
 		return { error: "Preview unavailable. Inspect the editor again." };
-	const container = input.videoPlaybackRef.current?.containerRef?.current;
-	const scene = buildExportRenderOptions({
-		...input,
-		previewWidth: container?.clientWidth || 1920,
-		previewHeight: container?.clientHeight || 1080,
-		shadowIntensity: appearance.shadowIntensity,
-		onProgress: () => undefined,
-	});
 	let timesMs: number[];
 	let review: ReturnType<typeof reviewTimeline> | undefined;
 	if (request.mode === "frames") {
@@ -102,101 +69,46 @@ export async function renderAgentPreview(
 		)
 			return { error: "Choose 2–12 samples inside the edited timeline." };
 		const range = { startMs, endMs, count };
-		if (request.mode === "review") review = reviewTimeline(scene, durationMs, range);
+		if (request.mode === "review")
+			review = reviewTimeline(finishedScene(input), durationMs, range);
 		timesMs = review?.timesMs ?? evenSamples(range);
 	} else return { error: "Unknown preview mode." };
 
 	const sheet = request.mode !== "frames";
-	const size = input.dimensions.canvasDimensions;
-	const scale = (sheet ? 400 : 960) / Math.max(size.width, size.height);
-	const width = Math.max(1, Math.round(size.width * scale)),
-		height = Math.max(1, Math.round(size.height * scale));
-	const columns = sheet ? Math.ceil(Math.sqrt(timesMs.length)) : 1;
-	const tileHeight = height + (sheet ? 24 : 0);
-	const canvas = document.createElement("canvas");
-	canvas.width = columns * width;
-	canvas.height = tileHeight * (sheet ? Math.ceil(timesMs.length / columns) : 1);
-	const ctx = canvas.getContext("2d", { alpha: false });
-	if (!ctx) return { error: "Canvas unavailable." };
-	ctx.font = "14px monospace";
-	ctx.fillStyle = "#ffffff";
-	const jpeg = () => canvas.toDataURL("image/jpeg", 0.86).split(",")[1];
-
-	// Use a separate media element. Never seek or pause the editor's own video.
-	const video = document.createElement("video");
-	video.muted = true;
-	video.preload = "auto";
-	video.crossOrigin = "anonymous";
 	const abort = new AbortController();
-	let renderer: FrameRenderer | undefined;
-	const timeout = setTimeout(() => {
-		abort.abort();
-		renderer?.cancelPendingMedia();
-	}, 25000);
-	const sourceAt = (ms: number) => mapTimelineTimeToSourceTime(ms, clips);
+	const timeout = setTimeout(() => abort.abort(), 25000);
+	let frames: FinishedFrames | undefined;
 	try {
-		const [{ FrameRenderer }, url] = await Promise.all([
-			import("@/lib/exporter/modernFrameRenderer"),
-			getRenderableVideoUrl(videoPath),
-		]);
-		const loaded = waitFor(video, "loadeddata", abort.signal);
-		video.src = url;
-		await loaded;
-		if (!stillCurrent()) return { error: "Editor changed during preview." };
-		renderer = new FrameRenderer({
-			...scene,
-			timelineEffects: true,
-			width,
-			height,
-			videoWidth: video.videoWidth,
-			videoHeight: video.videoHeight,
-			sampleSourceTimeMs: sourceAt,
+		frames = await openFinishedFrames(input, {
+			longSide: sheet ? 400 : 960,
+			signal: abort.signal,
 		});
-		await renderer.initialize();
+		if (!stillCurrent()) return { error: "Editor changed during preview." };
+		const { width, height, renderer } = frames;
+		const columns = sheet ? Math.ceil(Math.sqrt(timesMs.length)) : 1;
+		const tileHeight = height + (sheet ? 24 : 0);
+		const canvas = document.createElement("canvas");
+		canvas.width = columns * width;
+		canvas.height = tileHeight * (sheet ? Math.ceil(timesMs.length / columns) : 1);
+		const ctx = canvas.getContext("2d", { alpha: false });
+		if (!ctx) return { error: "Canvas unavailable." };
+		ctx.font = "14px monospace";
+		ctx.fillStyle = "#ffffff";
+		const jpeg = () => canvas.toDataURL("image/jpeg", 0.86).split(",")[1];
 		const images: string[] = [];
 		const samples = [];
 		const bounds = [];
 		for (const [index, timeMs] of timesMs.entries()) {
-			abort.signal.throwIfAborted();
 			if (!stillCurrent()) return { error: "Editor changed during preview." };
-			const sourceMs = sourceAt(timeMs);
-			const gap = !findClipAtTimelineTime(timeMs, clips);
-			if (!gap && Math.abs(video.currentTime - sourceMs / 1000) > 0.0001) {
-				const target = Number.isFinite(video.duration)
-					? Math.min(sourceMs / 1000, Math.max(0, video.duration - 0.001))
-					: sourceMs / 1000;
-				const sought = waitFor(video, "seeked", abort.signal);
-				video.currentTime = target;
-				await sought;
-				if (Math.abs(video.currentTime - sourceMs / 1000) > 0.12)
-					return { error: "Cannot seek this source accurately." };
-			}
-			const frame = gap ? null : new VideoFrame(video, { timestamp: sourceMs * 1000 });
-			try {
-				await renderer.renderFrame(
-					frame,
-					sourceMs * 1000,
-					sourceMs * 1000,
-					undefined,
-					timeMs * 1000,
-				);
-				const x = (index % columns) * width,
-					y = sheet ? Math.floor(index / columns) * tileHeight : 0;
-				ctx.drawImage(renderer.getCanvas(), x, y, width, height);
-				if (sheet) ctx.fillText(timeMs + " ms", x + 4, y + height + 17, width - 8);
-				else images.push(jpeg());
-				samples.push({
-					timeMs,
-					sourceMs: gap ? null : sourceMs,
-					zoom: gap
-						? null
-						: Number(renderer.motion.animationState.appliedScale.toFixed(3)),
-				});
-				if (review && !gap)
-					bounds.push(...reviewBounds(visibleBoxes(renderer), width, height, timeMs));
-			} finally {
-				frame?.close();
-			}
+			const frame = await frames.draw(timeMs);
+			const x = (index % columns) * width,
+				y = sheet ? Math.floor(index / columns) * tileHeight : 0;
+			ctx.drawImage(frame.canvas, x, y, width, height);
+			if (sheet) ctx.fillText(timeMs + " ms", x + 4, y + height + 17, width - 8);
+			else images.push(jpeg());
+			samples.push({ timeMs, sourceMs: frame.sourceMs, zoom: frame.zoom });
+			if (review && frame.sourceMs !== null)
+				bounds.push(...reviewBounds(visibleBoxes(renderer), width, height, timeMs));
 		}
 		if (!stillCurrent()) return { error: "Editor changed during preview." };
 		abort.signal.throwIfAborted();
@@ -221,17 +133,16 @@ export async function renderAgentPreview(
 				needsReview: findings.length > 0,
 			}),
 		};
-	} catch {
+	} catch (error) {
+		if (abort.signal.aborted) return { error: "Preview timed out. Request fewer frames." };
 		return {
-			error: abort.signal.aborted
-				? "Preview timed out. Request fewer frames."
-				: "Could not render preview. Ensure all project media is available.",
+			error:
+				error instanceof InaccurateSeek
+					? error.message
+					: "Could not render preview. Ensure all project media is available.",
 		};
 	} finally {
 		clearTimeout(timeout);
-		abort.abort();
-		video.removeAttribute("src");
-		video.load();
-		renderer?.destroy();
+		frames?.close();
 	}
 }

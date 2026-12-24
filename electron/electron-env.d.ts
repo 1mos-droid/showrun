@@ -1290,6 +1290,7 @@ interface Window {
 		) => Promise<import("../src/shared/desktopControl").DesktopControlStatus>;
 		shootAgain?: import("../src/shared/shootAgain").ShootAgainApi;
 		takeSteps?: import("../src/shared/takeSteps").TakeStepsApi;
+		exportFolder?: import("../src/shared/exportFolder").ExportFolderApi;
 		agentSettings?: (
 			action?: import("../src/shared/editorAgent").AgentAction,
 		) => Promise<import("../src/shared/editorAgent").AgentStatus>;
