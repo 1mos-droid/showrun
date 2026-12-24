@@ -266,3 +266,31 @@ it("preserves literal POSIX backslashes in checkpoint paths", () => {
 		projectKey("/tmp/a/b.recordly", snapshot),
 	);
 });
+
+it("waits with edits until the waiting time is cut out of a new recording", async () => {
+	let send!: EditorListener;
+	const revision = crypto.randomUUID();
+	vi.spyOn(crypto, "randomUUID").mockReturnValueOnce(revision);
+	vi.stubGlobal("window", {
+		electronAPI: {
+			onAgentRequest: (callback: EditorListener) => {
+				send = callback;
+			},
+		},
+	});
+	const addVideo = vi.fn();
+	useEditorAgent({
+		path: "/projects/demo.recordly",
+		ready: true,
+		preparing: true,
+		timeline: { clipRegions: [{ id: "clip-1", startMs: 0, endMs: 1000 }] },
+		addVideo,
+	} as unknown as Parameters<typeof useEditorAgent>[0]);
+	const edit = { action: "timeline" as const, op: "insert_video", mediaPath: "/media/b.mp4" };
+	const result = await send(
+		{ kind: "edit", root: "/projects", revision, edit } as Parameters<EditorListener>[0],
+		() => true,
+	);
+	expect(result).toMatchObject({ error: expect.stringMatching(/cutting waiting time/) });
+	expect(addVideo).not.toHaveBeenCalled();
+});

@@ -55,6 +55,8 @@ type Setup = {
 	/** The labels aren't known yet. */
 	unread?: boolean;
 	editor?: object;
+	/** When the picture stood still. */
+	still?: { startMs: number; endMs: number }[];
 };
 
 /** Opens the editor with a saved project whose recording has these steps. */
@@ -62,7 +64,7 @@ async function openEditor(page: Page, setup: Setup = {}) {
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(
 		page,
-		({ file, label, editor }) => {
+		({ file, label, editor, still }) => {
 			// The change is made by the code that the main process uses.
 			const code = "/src/shared/takeSteps.ts";
 			const draw = () => {
@@ -112,6 +114,7 @@ async function openEditor(page: Page, setup: Setup = {}) {
 							if (step.action === "click") step.label ??= "Import";
 						return structuredClone(saved);
 					},
+					still: async () => still,
 					change: async (_video: string, change: object) => {
 						const { applyStepsChange } = await import(/* @vite-ignore */ code);
 						window.stepsFile.changes.push(change);
@@ -141,6 +144,7 @@ async function openEditor(page: Page, setup: Setup = {}) {
 			file: setup.file === undefined ? take : setup.file,
 			label: setup.label ?? {},
 			editor: setup.editor ?? {},
+			still: setup.still ?? [],
 		},
 	);
 	await page.goto("/?windowType=editor");
@@ -378,6 +382,76 @@ test("ticks off what there is to check in a new take", async ({ page }) => {
 	await blur.click();
 	await expect(card).toBeVisible();
 	await expect.poll(async () => (await saved(page)).reshot?.notes[0].check).toBe(true);
+});
+
+test("makes captions of notes, and they follow the notes", async ({ page }) => {
+	const panel = await openSteps(page, {
+		file: {
+			...take,
+			steps: take.steps.map((each) =>
+				each.id === "open" ? { ...each, note: "Every project starts here." } : each,
+			),
+		},
+	});
+	const captions = page.locator('[data-variant="caption"]');
+	const offer = panel.getByRole("list", { name: "This video" });
+	await expect(offer.getByRole("listitem")).toHaveText(["1 noteShow as captions"]);
+	await offer.getByRole("button", { name: "Show as captions" }).click();
+	await expect(captions).toHaveCount(1);
+	await expect(captions).toContainText("Every project starts here.");
+	await expect(captions).toHaveAttribute("data-start-ms", "1200");
+	await expect(offer).toHaveCount(0);
+
+	await step(panel, /^Click “New project”/)
+		.getByRole("button", { name: /^Click/ })
+		.click();
+	const note = panel.getByLabel("Note");
+	await note.fill("Start here.");
+	await note.blur();
+	await expect(captions).toContainText("Start here.");
+	await step(panel, /^Click “Create”/)
+		.getByRole("button", { name: /^Click/ })
+		.click();
+	await note.last().fill("And that is all.");
+	await note.last().blur();
+	await expect(captions).toHaveCount(2);
+
+	// The message still offers to take it back.
+	await page.getByRole("button", { name: "Undo", exact: true }).last().click();
+	await expect(captions).toHaveCount(0);
+	await expect(offer.getByRole("listitem")).toHaveText(["2 notesShow as captions"]);
+});
+
+test("gives the chapters with their times, and cuts out waiting time", async ({ page }) => {
+	const panel = await openSteps(page, {
+		file: {
+			...take,
+			steps: [
+				take.steps[0],
+				click("open", "New project", 600),
+				{ id: "end", action: "chapter", note: "Look at it", startMs: 3700, endMs: 3700 },
+				take.steps[3],
+			],
+		},
+		still: [{ startMs: 800, endMs: 3800 }],
+	});
+	const offer = panel.getByRole("list", { name: "This video" });
+	await expect(offer.getByRole("listitem")).toHaveCount(2);
+	await page.evaluate(() => {
+		Object.assign(window.electronAPI, {
+			writeClipboardText: async (text: string) => {
+				document.documentElement.dataset.copied = text;
+				return { success: true };
+			},
+		});
+	});
+	const copied = page.locator("html");
+	await offer.getByRole("button", { name: "Copy list" }).click();
+	await expect(copied).toHaveAttribute("data-copied", "0:00 Make a project\n0:03 Look at it");
+	await offer.getByRole("button", { name: "Cut out" }).click();
+	await expect(offer.getByRole("listitem")).toHaveText(["2 chaptersCopy list"]);
+	await offer.getByRole("button", { name: "Copy list" }).click();
+	await expect(copied).toHaveAttribute("data-copied", "0:00 Make a project\n0:01 Look at it");
 });
 
 test("reads what was clicked before anything can change", async ({ page }) => {

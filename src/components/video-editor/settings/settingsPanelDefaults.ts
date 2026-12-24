@@ -31,6 +31,7 @@ const defaults = {
 	backgroundBlur: () => 0,
 	connectZooms: () => true,
 	autoApplyFreshRecordingAutoZooms: () => true,
+	autoCutWaiting: () => true,
 	zoomInDurationMs: () => DEFAULT_ZOOM_IN_DURATION_MS,
 	zoomOutDurationMs: () => DEFAULT_ZOOM_OUT_DURATION_MS,
 	showCursor: () => false,

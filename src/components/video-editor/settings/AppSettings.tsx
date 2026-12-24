@@ -50,6 +50,8 @@ export const appSettingsKeys = [
 	"onConnectZoomsChange",
 	"autoApplyFreshRecordingAutoZooms",
 	"onAutoApplyFreshRecordingAutoZoomsChange",
+	"autoCutWaiting",
+	"onAutoCutWaitingChange",
 ] as const;
 type Props = Pick<ResolvedSettingsPanelProps, (typeof appSettingsKeys)[number]> &
 	Pick<ResolvedSettingsPanelProps, (typeof developerMotionSettingsKeys)[number]> & {
@@ -65,6 +67,8 @@ export function AppSettings(props: Props) {
 		onConnectZoomsChange,
 		autoApplyFreshRecordingAutoZooms,
 		onAutoApplyFreshRecordingAutoZoomsChange,
+		autoCutWaiting,
+		onAutoCutWaitingChange,
 	} = props;
 	const { tSettings, t } = useSettingsTranslations();
 	const {
@@ -236,6 +240,23 @@ export function AppSettings(props: Props) {
 								)}
 								checked={autoApplyFreshRecordingAutoZooms}
 								onCheckedChange={onAutoApplyFreshRecordingAutoZoomsChange}
+							/>
+						</SettingsRow>
+						<SettingsRow
+							title={t("steps.waits.setting", "Automatically cut waiting time")}
+							descriptionInline
+							description={t(
+								"steps.waits.settingDescription",
+								"When an agent records, cut out the time when nothing happens.",
+							)}
+						>
+							<Switch
+								aria-label={t(
+									"steps.waits.setting",
+									"Automatically cut waiting time",
+								)}
+								checked={autoCutWaiting}
+								onCheckedChange={onAutoCutWaitingChange}
 							/>
 						</SettingsRow>
 						<SettingsRow

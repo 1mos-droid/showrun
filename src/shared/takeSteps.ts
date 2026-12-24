@@ -19,12 +19,17 @@ export type TakeStepsChange = {
 	reshot?: ReshootReport;
 };
 
+/** Parts of a recording, on its own clock. */
+export type StillParts = NonNullable<AgentStepsFile["still"]>;
+
 /** The steps of a take for the editor. A video that nothing is known about gives null. */
 export type TakeStepsApi = {
 	/** What is known right away. */
 	load(videoPath: string): Promise<AgentStepsFile | null>;
 	/** The same with what each step was on. The first time that reads the whole video. */
 	read(videoPath: string): Promise<AgentStepsFile | null>;
+	/** When nothing moved and nothing was heard. The first time that reads the video, too. */
+	still(videoPath: string): Promise<StillParts>;
 	change(videoPath: string, change: TakeStepsChange): Promise<AgentStepsFile>;
 	/** How the take looked at a moment, as a data URL. */
 	picture(videoPath: string, ms: number, width?: number): Promise<string>;
@@ -36,6 +41,7 @@ export type TakeStepsApi = {
 export type TakeStepsCommand = { videoPath: string } & (
 	| { do: "load" }
 	| { do: "read" }
+	| { do: "still" }
 	| { do: "change"; change: TakeStepsChange }
 	| { do: "picture"; ms: number; width?: number }
 	| { do: "label"; ms: number; at: AgentStepPoint }

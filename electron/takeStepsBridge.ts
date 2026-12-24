@@ -9,6 +9,7 @@ const invoke = <T>(command: TakeStepsCommand) =>
 export const takeStepsBridge: TakeStepsApi = {
 	load: (videoPath) => invoke({ do: "load", videoPath }),
 	read: (videoPath) => invoke({ do: "read", videoPath }),
+	still: (videoPath) => invoke({ do: "still", videoPath }),
 	change: (videoPath, change) => invoke({ do: "change", videoPath, change }),
 	picture: (videoPath, ms, width) => invoke({ do: "picture", videoPath, ms, width }),
 	label: (videoPath, ms, at) => invoke({ do: "label", videoPath, ms, at }),

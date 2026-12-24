@@ -94,7 +94,11 @@ export type PlannedEdit = Exclude<
 	{ op: "insert_video" | "merge" | "reorder" | "crop" | "webcam" }
 >;
 
-export function commitDraft({ t, nextLayer }: TimelineInput, draft: Draft) {
+/** Puts a changed timeline into the editor, all at once. */
+export function applyDraft(
+	{ t, nextLayer }: Pick<TimelineInput, "t" | "nextLayer">,
+	draft: Omit<Draft, "defaultSourceAudioTrackSettings">,
+) {
 	const {
 		clipRegions,
 		zoomRegions,
@@ -102,32 +106,30 @@ export function commitDraft({ t, nextLayer }: TimelineInput, draft: Draft) {
 		audioRegions,
 		sourceAudioTrackSettingsByClip,
 	} = draft;
-	flushSync(() => {
-		if (t.clipRegions !== clipRegions) t.setClipRegions(clipRegions);
-		if (t.zoomRegions !== zoomRegions) t.setZoomRegions(zoomRegions);
-		if (t.annotationRegions !== annotationRegions) {
-			t.setAnnotationRegions(annotationRegions);
-			nextLayer.current = annotationRegions.reduce(
-				(max, a) => Math.max(max, a.zIndex + 1),
-				nextLayer.current,
-			);
-		}
-		if (t.audioRegions !== audioRegions) t.setAudioRegions(audioRegions);
-		if (t.sourceAudioTrackSettingsByClip !== sourceAudioTrackSettingsByClip)
-			t.setSourceAudioTrackSettingsByClip(sourceAudioTrackSettingsByClip);
-		if (t.selectedClipId && !clipRegions.some((c) => c.id === t.selectedClipId))
-			t.setSelectedClipId(null);
-		if (t.selectedZoomId && !zoomRegions.some((c) => c.id === t.selectedZoomId))
-			t.setSelectedZoomId(null);
-		if (
-			t.selectedAnnotationId &&
-			!annotationRegions.some((c) => c.id === t.selectedAnnotationId)
-		)
-			t.setSelectedAnnotationId(null);
-		if (t.selectedAudioId && !audioRegions.some((c) => c.id === t.selectedAudioId))
-			t.setSelectedAudioId(null);
-	});
+	if (t.clipRegions !== clipRegions) t.setClipRegions(clipRegions);
+	if (t.zoomRegions !== zoomRegions) t.setZoomRegions(zoomRegions);
+	if (t.annotationRegions !== annotationRegions) {
+		t.setAnnotationRegions(annotationRegions);
+		nextLayer.current = annotationRegions.reduce(
+			(max, a) => Math.max(max, a.zIndex + 1),
+			nextLayer.current,
+		);
+	}
+	if (t.audioRegions !== audioRegions) t.setAudioRegions(audioRegions);
+	if (t.sourceAudioTrackSettingsByClip !== sourceAudioTrackSettingsByClip)
+		t.setSourceAudioTrackSettingsByClip(sourceAudioTrackSettingsByClip);
+	if (t.selectedClipId && !clipRegions.some((c) => c.id === t.selectedClipId))
+		t.setSelectedClipId(null);
+	if (t.selectedZoomId && !zoomRegions.some((c) => c.id === t.selectedZoomId))
+		t.setSelectedZoomId(null);
+	if (t.selectedAnnotationId && !annotationRegions.some((c) => c.id === t.selectedAnnotationId))
+		t.setSelectedAnnotationId(null);
+	if (t.selectedAudioId && !audioRegions.some((c) => c.id === t.selectedAudioId))
+		t.setSelectedAudioId(null);
 }
+
+export const commitDraft = (input: TimelineInput, draft: Draft) =>
+	flushSync(() => applyDraft(input, draft));
 
 export function agentTimeline(input: TimelineInput, e: AgentTimelineEdit) {
 	const { t, editing, motion, addVideo, stillCurrent } = input;

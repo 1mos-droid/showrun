@@ -69,18 +69,22 @@ export function applyAutomaticZooms(input: Input, onAdded?: (ids: string[]) => v
 type Controls = {
 	setEnabled: (enabled: boolean) => void;
 	removeZooms: (ids: readonly string[]) => void;
+	/** Every zoom that Showrun adds to this recording by itself is there now. */
+	onSettled?: (sourcePath: string) => void;
 };
 
 export function useAutoApplyZooms(input: Input & Controls) {
 	const checked = useRef(new Set<string>());
 	const [batch, setBatch] = useState<{ source: string; ids: string[] } | null>(null);
-	const { sourcePath, isSavedProject, setEnabled, removeZooms } = input;
+	const { sourcePath, isSavedProject, setEnabled, removeZooms, onSettled } = input;
 	useEffect(() => {
 		if (!sourcePath || checked.current.has(sourcePath)) return;
 		// Latch per source through StrictMode, undo, preference changes and autosaves.
-		if (applyAutomaticZooms(input, (ids) => setBatch({ source: sourcePath, ids })))
+		if (applyAutomaticZooms(input, (ids) => setBatch({ source: sourcePath, ids }))) {
 			checked.current.add(sourcePath);
-	}, [input, sourcePath]);
+			onSettled?.(sourcePath);
+		}
+	}, [input, sourcePath, onSettled]);
 
 	useEffect(() => {
 		if (!batch) return;

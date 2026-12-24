@@ -7,7 +7,7 @@ import {
 	lacksTarget,
 	type StepTarget,
 } from "@/shared/agentSteps";
-import { applyStepsChange, type TakeStepsChange } from "@/shared/takeSteps";
+import { applyStepsChange, type StillParts, type TakeStepsChange } from "@/shared/takeSteps";
 
 type Take = {
 	videoPath: string;
@@ -26,6 +26,8 @@ const messageOf = (error: unknown) => (error instanceof Error ? error.message : 
 export function useTakeSteps(videoPath: string | null) {
 	const api = window.electronAPI?.takeSteps;
 	const [take, setTake] = useState<Take | null>(null);
+	/** The recording that is known to have steps, or none. */
+	const [loadedFor, setLoadedFor] = useState<string | null>(null);
 	const [reading, setReading] = useState<string | null>(null);
 	/** The same, for a second look at the list while it still reads. */
 	const underWay = useRef<string | null>(null);
@@ -34,12 +36,17 @@ export function useTakeSteps(videoPath: string | null) {
 	useEffect(() => {
 		if (!api || !videoPath) return;
 		let isCurrent = true;
-		api.load(videoPath).then(
-			(saved) => {
-				if (isCurrent) setTake(saved && { videoPath, saved, changes: [] });
-			},
-			(error) => console.warn("Could not load the steps of this recording:", error),
-		);
+		void api
+			.load(videoPath)
+			.catch((error) => {
+				console.warn("Could not load the steps of this recording:", error);
+				return null;
+			})
+			.then((saved) => {
+				if (!isCurrent) return;
+				setTake(saved && { videoPath, saved, changes: [] });
+				setLoadedFor(videoPath);
+			});
 		return () => {
 			isCurrent = false;
 			pictures.current.clear();
@@ -96,6 +103,18 @@ export function useTakeSteps(videoPath: string | null) {
 		}
 	}, [api, videoPath, isUnread, update]);
 
+	const known = file?.still;
+	/** When nothing moved and nothing was heard. Empty when that can't be told. */
+	const findStill = useCallback(async (): Promise<StillParts> => {
+		if (known || !api || !videoPath) return known ?? [];
+		const still = await api.still(videoPath).catch((error) => {
+			console.warn("Could not look for waiting time:", error);
+			return [];
+		});
+		update(({ saved }) => ({ saved: { ...saved, still } }));
+		return still;
+	}, [api, videoPath, known, update]);
+
 	/** How the take looked at a moment, as a data URL. */
 	const picture = useCallback(
 		async (ms: number, width = 960): Promise<string> => {
@@ -126,14 +145,17 @@ export function useTakeSteps(videoPath: string | null) {
 	return useMemo(
 		() => ({
 			file,
+			/** Whether it is known if there are steps. */
+			isLoaded: !api || loadedFor === videoPath,
 			/** The names of what was clicked are being read from the video. */
 			isReading: reading !== null && reading === videoPath,
 			read,
+			findStill,
 			change,
 			picture,
 			label,
 		}),
-		[file, reading, videoPath, read, change, picture, label],
+		[api, file, loadedFor, reading, videoPath, read, findStill, change, picture, label],
 	);
 }
 

@@ -39,7 +39,9 @@ import type { useEditorUiState } from "../state/useEditorUiState";
 import type { useProjectState } from "../state/useProjectState";
 import type { useTimelineState } from "../state/useTimelineState";
 import { StepsPanel } from "../steps/StepsPanel";
-import { useTakeSteps } from "../steps/useTakeSteps";
+import { useStepResults } from "../steps/useStepResults";
+import type { TakeSteps } from "../steps/useTakeSteps";
+import type { useWaitingTime } from "../steps/useWaitingTime";
 import { AutoZoomNudgeContext, useAutoZoomNudge } from "../timeline/useAutoZoomNudge";
 import { type EditorEffectSection, mapSourceTimeToTimelineTime } from "../types";
 import { AppSettingsDialog } from "./AppSettingsDialog";
@@ -59,6 +61,10 @@ type Props = {
 	library: ReturnType<typeof useRecordingLibrary>;
 	t: ReturnType<typeof useI18n>["t"];
 	project: ReturnType<typeof useProjectState>;
+	takeSteps: TakeSteps;
+	cutWaits: ReturnType<typeof useWaitingTime>["cutWaits"];
+	/** Every zoom that Showrun adds to a new recording by itself is there. */
+	onAutomaticZoomsSettled: (sourcePath: string) => void;
 	appearance: ReturnType<typeof useAppearanceState>;
 	timeline: ReturnType<typeof useTimelineState>;
 	ui: ReturnType<typeof useEditorUiState>;
@@ -134,6 +140,7 @@ export function EditorShell(props: Props) {
 	const {
 		t,
 		project,
+		takeSteps,
 		appearance,
 		timeline,
 		ui,
@@ -237,6 +244,7 @@ export function EditorShell(props: Props) {
 		enabled: appearance.autoApplyFreshRecordingAutoZooms,
 		setEnabled: appearance.setAutoApplyFreshRecordingAutoZooms,
 		removeZooms: editing.zoomCommands.handleZoomDelete,
+		onSettled: props.onAutomaticZoomsSettled,
 		sourcePath: project.videoSourcePath,
 		ready: !project.loading && ui.isPreviewReady && ui.clipInitializedRef.current,
 		isSavedProject: project.openedSavedProject,
@@ -330,8 +338,13 @@ export function EditorShell(props: Props) {
 	} = projectController;
 	const { saveProject } = saveActions;
 	const { videoPlaybackRef, setIsPlaying } = ui;
-	const takeSteps = useTakeSteps(project.videoSourcePath);
 	const showSteps = useLatestCallback(() => selectInspectorSection("steps"));
+	const stepResults = useStepResults({
+		take: takeSteps,
+		timeline,
+		isOpen: ui.activeEffectSection === "steps",
+		cutWaits: props.cutWaits,
+	});
 	const shoot = useShootAgain({
 		steps: takeSteps.file,
 		projectPath: project.currentProjectPath,
@@ -647,6 +660,7 @@ export function EditorShell(props: Props) {
 											key={project.videoSourcePath}
 											take={takeSteps}
 											file={takeSteps.file}
+											results={stepResults}
 											clips={timeline.clipRegions}
 											currentTime={ui.currentTime}
 											isPlaying={ui.isPlaying}

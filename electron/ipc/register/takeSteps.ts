@@ -9,6 +9,7 @@ import {
 	changeTakeSteps,
 	loadTakeSteps,
 	readLabelAt,
+	readTakeStill,
 	readTakeTargets,
 } from "../../agent/steps/takeSteps";
 import { readColorPicture } from "../../agent/steps/videoPictures";
@@ -42,6 +43,8 @@ async function run(command: TakeStepsCommand): Promise<unknown> {
 			return loadTakeSteps(videoPath);
 		case "read":
 			return readTakeTargets(videoPath);
+		case "still":
+			return readTakeStill(videoPath);
 		case "change":
 			return changeTakeSteps(videoPath, (now) => apply(now, command.change));
 		case "picture": {

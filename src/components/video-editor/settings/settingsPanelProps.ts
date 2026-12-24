@@ -61,6 +61,8 @@ export interface SettingsPanelProps {
 	connectZooms?: boolean;
 	autoApplyFreshRecordingAutoZooms?: boolean;
 	onAutoApplyFreshRecordingAutoZoomsChange?: (enabled: boolean) => void;
+	autoCutWaiting?: boolean;
+	onAutoCutWaitingChange?: (enabled: boolean) => void;
 	onConnectZoomsChange?: (enabled: boolean) => void;
 	zoomInDurationMs?: number;
 	onZoomInDurationMsChange?: (duration: number) => void;

@@ -38,6 +38,8 @@ interface Input {
 	snapshot: unknown;
 	ready: boolean;
 	busy: boolean;
+	/** Showrun still cuts waiting time out of a new recording. */
+	preparing?: boolean;
 	timeline: ReturnType<typeof useTimelineState>;
 	editing: ReturnType<typeof useTimelineEditingController>;
 	motion: ReturnType<typeof useAppearanceState>;
@@ -54,6 +56,7 @@ export function useEditorAgent({
 	snapshot,
 	ready,
 	busy,
+	preparing = false,
 	timeline: t,
 	editing,
 	motion,
@@ -111,7 +114,7 @@ export function useEditorAgent({
 						reviewId: request.conversationId,
 						ready,
 						revision,
-						busy: busy || importing,
+						busy: busy || importing || preparing,
 						canUndo: controller.history.canUndo,
 						canRedo: controller.history.canRedo,
 						...inspectAgentTimeline(t, motion),
@@ -140,8 +143,12 @@ export function useEditorAgent({
 				if (request.revision !== revision)
 					return { error: "Project changed. Inspect the live editor again." };
 				if (busy || importing) return { error: "Finish the current export first." };
-				if (!ready && !(request.kind === "edit" && request.edit.action === "open"))
-					return { error: "Wait for the preview." };
+				const isOpening = request.kind === "edit" && request.edit.action === "open";
+				if (preparing && !isOpening)
+					return {
+						error: "Showrun is still cutting waiting time out of this new recording. Inspect again in a few seconds.",
+					};
+				if (!ready && !isOpening) return { error: "Wait for the preview." };
 				if (request.kind === "preview")
 					return agentPreview(request, () => current.current === revision);
 				if (request.kind === "export") return agentExport(request);
@@ -582,6 +589,7 @@ export function useEditorAgent({
 			path,
 			revision,
 			busy,
+			preparing,
 			ready,
 			editing,
 			motion,

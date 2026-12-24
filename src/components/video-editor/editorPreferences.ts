@@ -110,6 +110,8 @@ export interface EditorPreferences
 	/** Last corner radius used for Windows window recordings. */
 	windowBorderRadius: number;
 	autoApplyFreshRecordingAutoZooms: boolean;
+	/** Waiting time is cut out of an agent's new recordings. */
+	autoCutWaiting: boolean;
 	borderRadiusUnit: "percent";
 	customAspectWidth: string;
 	customAspectHeight: string;
@@ -131,6 +133,7 @@ const DEFAULT_EDITOR_CONTROLS = normalizeProjectEditor({});
 
 export const DEFAULT_EDITOR_PREFERENCES: EditorPreferences = {
 	autoApplyFreshRecordingAutoZooms: true,
+	autoCutWaiting: true,
 	wallpaper: DESKTOP_WALLPAPER,
 	shadowIntensity: DEFAULT_EDITOR_CONTROLS.shadowIntensity,
 	backgroundBlur: DEFAULT_EDITOR_CONTROLS.backgroundBlur,
@@ -519,6 +522,8 @@ export function normalizeEditorPreferences(
 			typeof raw.autoApplyFreshRecordingAutoZooms === "boolean"
 				? raw.autoApplyFreshRecordingAutoZooms
 				: fallback.autoApplyFreshRecordingAutoZooms,
+		autoCutWaiting:
+			typeof raw.autoCutWaiting === "boolean" ? raw.autoCutWaiting : fallback.autoCutWaiting,
 		whisperExecutablePath:
 			normalizeNullablePath(raw.whisperExecutablePath) ?? fallback.whisperExecutablePath,
 		whisperModelPath: normalizeNullablePath(raw.whisperModelPath) ?? fallback.whisperModelPath,

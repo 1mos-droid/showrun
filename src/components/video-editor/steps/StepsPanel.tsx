@@ -23,13 +23,16 @@ import {
 	stepAt,
 } from "./plan";
 import { ReshootReportCard } from "./ReshootReportCard";
+import { StepResultsCard } from "./StepResultsCard";
 import { StepRow } from "./StepRow";
 import { nameRow } from "./stepNames";
+import type { StepResults } from "./useStepResults";
 import type { TakeSteps } from "./useTakeSteps";
 
 type Props = {
 	take: TakeSteps;
 	file: AgentStepsFile;
+	results: StepResults;
 	clips: ClipRegion[];
 	/** The step that the video is at. */
 	currentId: string | null;
@@ -55,6 +58,7 @@ function focusSoon(element: HTMLElement, tries = 10) {
 const Panel = memo(function StepsPanel({
 	take,
 	file,
+	results,
 	clips,
 	currentId,
 	isPlaying,
@@ -80,7 +84,11 @@ const Panel = memo(function StepsPanel({
 	const buttonOf = (id: string) =>
 		list.current?.querySelector<HTMLElement>(`[data-step="${CSS.escape(id)}"]`);
 
-	useEffect(() => void read(), [read]);
+	const { findStill } = results;
+	useEffect(() => {
+		// Both read the whole video, so one comes after the other.
+		void read().then(findStill);
+	}, [read, findStill]);
 	useEffect(() => {
 		if (!isPlaying || !currentId) return;
 		const button = list.current?.querySelector(`[data-step="${CSS.escape(currentId)}"]`);
@@ -185,6 +193,7 @@ const Panel = memo(function StepsPanel({
 						onChange={(reshot) => change({ reshot })}
 					/>
 				)}
+				<StepResultsCard results={results} />
 				{file.clicksOnly && !file.next && (
 					<p className="px-2.5 pb-3 text-xs leading-relaxed text-muted-foreground">
 						{t(
