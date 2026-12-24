@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import type { DesktopControlStatus } from "@/shared/desktopControl";
+import { useDesktopControl } from "./useDesktopControl";
 
-const INSTALL_HINT: Record<string, string> = {
+export const INSTALL_HINT: Record<string, string> = {
 	xdotool: "xdotool",
 	grim: "grim",
 	ydotool: "ydotool (with ydotoold running)",
@@ -15,42 +15,20 @@ const INSTALL_HINT: Record<string, string> = {
  * keyboard, and record any window.
  */
 export function DesktopControlCard() {
-	const control = window.electronAPI?.desktopControl;
-	const [state, setState] = useState<DesktopControlStatus>();
-	const [busy, setBusy] = useState(false);
+	const { state, isBusy: busy, change } = useDesktopControl();
 	const [notice, setNotice] = useState("");
 
-	useEffect(() => {
-		let cancelled = false;
-		void control?.()
-			.then((result) => {
-				if (!cancelled) setState(result);
-			})
-			.catch(() => undefined);
-		return () => {
-			cancelled = true;
-		};
-	}, [control]);
-
-	if (!control || !state) return null;
+	if (!state) return null;
 
 	async function toggle(next: boolean) {
-		if (!control) return;
-		setBusy(true);
 		setNotice("");
-		try {
-			const result = await control(next);
-			setState(result);
-			if (result.error) setNotice(result.error);
-			else if (next)
-				setNotice(
-					"On. Agents you connected below get the desktop tools within a few seconds; no restart needed.",
-				);
-		} catch {
-			setNotice("Could not change desktop control.");
-		} finally {
-			setBusy(false);
-		}
+		const result = await change(next);
+		if (!result) setNotice("Could not change desktop control.");
+		else if (result.error) setNotice(result.error);
+		else if (next)
+			setNotice(
+				"On. Agents you connected below get the desktop tools within a few seconds; no restart needed.",
+			);
 	}
 
 	async function copyLocalSetup() {

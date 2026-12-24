@@ -14,6 +14,8 @@ import type { useExportDimensions } from "../export/useExportDimensions";
 import type { useExportSession } from "../export/useExportSession";
 import type { useExportSettings } from "../export/useExportSettings";
 import type { useExportStatusViewModel } from "../export/useExportStatusViewModel";
+import { ShootAgainButton } from "../shoot/ShootAgainButton";
+import type { ShootAgainControls } from "../shoot/useShootAgain";
 import type { useProjectState } from "../state/useProjectState";
 import type { VideoPlaybackRef } from "../VideoPlayback";
 import { AppFrameHeader } from "./AppFrameHeader";
@@ -23,6 +25,7 @@ import { InstallMcp } from "./InstallMcp";
 
 type Props = {
 	projectRevision?: string;
+	shoot: ShootAgainControls;
 	t: ReturnType<typeof useI18n>["t"];
 	headerLeftControlsPaddingClass: string;
 	project: ReturnType<typeof useProjectState>;
@@ -239,6 +242,7 @@ export function EditorHeader(props: Props) {
 					className="h-9 w-9 min-w-9"
 					onSignIn={props.onRequestFeedbackSignIn}
 				/>
+				<ShootAgainButton shoot={props.shoot} disabled={recordingUnavailable} />
 				<EditorExportMenu
 					t={t}
 					videoPlaybackRef={props.videoPlaybackRef}

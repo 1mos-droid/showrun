@@ -111,6 +111,8 @@ export type ShootStatus = {
 	asks: "person" | "agent";
 	projectPath: string;
 	name: string;
+	/** It records a web page in its own browser, so the editor stays open. */
+	inBrowser?: true;
 	/** 0 to 1, while it reads or saves. */
 	progress?: number;
 	/** The step it is at, counted from 1. */

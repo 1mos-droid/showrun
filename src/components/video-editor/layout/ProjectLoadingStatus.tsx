@@ -1,9 +1,10 @@
 import { Spinner } from "@heroui/react";
 import { useI18n } from "@/contexts/I18nContext";
 
-export function ProjectLoadingStatus() {
+/** What the editor waits for, unless it is just a project. */
+export function ProjectLoadingStatus({ label: other }: { label?: string }) {
 	const { t } = useI18n();
-	const label = t("ui.loadingProject", "Loading project…");
+	const label = other ?? t("ui.loadingProject", "Loading project…");
 	return (
 		<div className="grid h-screen place-items-center bg-editor-bg">
 			<div

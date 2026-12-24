@@ -541,6 +541,7 @@ export function createShootAgain(parts: ShootParts) {
 					asks,
 					projectPath: request.projectPath,
 					name: last.name,
+					...(url === undefined ? {} : { inBrowser: true }),
 					progress: 0,
 				};
 				for (const listener of listeners) listener(status);

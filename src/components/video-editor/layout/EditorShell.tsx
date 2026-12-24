@@ -31,6 +31,8 @@ import { isMissingProjectRecording } from "../project/projectLoadError";
 import type { useEditorProjectController } from "../project/useEditorProjectController";
 import { resolveVideoUrl } from "../projectPersistence";
 import { SettingsPanel } from "../SettingsPanel";
+import { ShootAgainDialog } from "../shoot/ShootAgainDialog";
+import { useShootAgain } from "../shoot/useShootAgain";
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useEditorUiState } from "../state/useEditorUiState";
 import type { useProjectState } from "../state/useProjectState";
@@ -323,6 +325,22 @@ export function EditorShell(props: Props) {
 		openActions,
 		hasUnsavedChanges,
 	} = projectController;
+	const { saveProject } = saveActions;
+	const { videoPlaybackRef, setIsPlaying } = ui;
+	const shoot = useShootAgain({
+		videoPath: project.videoSourcePath,
+		projectPath: project.currentProjectPath,
+		isReady: !editorLoading && !project.projectBrowserOpen,
+		prepare: useCallback(async () => {
+			videoPlaybackRef.current?.pause();
+			setIsPlaying(false);
+			return saveProject(false, {
+				remountPreviewAfterSave: false,
+				refreshLibraryAfterSave: false,
+			});
+		}, [videoPlaybackRef, setIsPlaying, saveProject]),
+		openProject: openActions.handleOpenProjectFromLibrary,
+	});
 	const missingRecordingProjectPath =
 		project.error && isMissingProjectRecording(project.error)
 			? project.currentProjectPath
@@ -484,8 +502,12 @@ export function EditorShell(props: Props) {
 				// timeline from mounting cursor, wallpaper and preview work.
 				deferContent={project.projectBrowserOpen && !project.videoPath}
 				fallback={
-					(project.loading && props.launchingSavedProject) ||
-					(awaitingEditorFrame && project.currentProjectPath) ? (
+					shoot.status?.phase === "saving" && !shoot.status.inBrowser ? (
+						<ProjectLoadingStatus
+							label={t("shootAgain.saving", "Moving your edits to the new take…")}
+						/>
+					) : (project.loading && props.launchingSavedProject) ||
+						(awaitingEditorFrame && project.currentProjectPath) ? (
 						<ProjectLoadingStatus />
 					) : !awaitingEditorFrame && getStartupView() === "home" ? (
 						<HomeLoadingSkeleton />
@@ -498,6 +520,7 @@ export function EditorShell(props: Props) {
 				<div className="flex h-screen flex-col overflow-hidden bg-editor-bg text-foreground selection:bg-accent/20">
 					<EditorHeader
 						t={t}
+						shoot={shoot}
 						headerLeftControlsPaddingClass={headerLeftControlsPaddingClass}
 						project={project}
 						projectRevision={projectShareRevision}
@@ -751,6 +774,7 @@ export function EditorShell(props: Props) {
 				onAuthenticated={handleAuthenticated}
 			/>
 			{editorDialogs}
+			<ShootAgainDialog shoot={shoot} />
 			{onboarding}
 			<Toaster className="pointer-events-auto" />
 		</>
