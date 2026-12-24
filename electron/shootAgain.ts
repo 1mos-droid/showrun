@@ -23,6 +23,8 @@ import { isTrustedRenderer } from "./trustedRenderer";
 type Windows = {
 	isRecording(): boolean;
 	getHud(): BrowserWindow | null;
+	/** Whether clicks go through the recording bar's window where that shows nothing. */
+	isHudClickThrough(): boolean;
 	getEditor(): BrowserWindow | null;
 	/** Whether the editor can make room for a recording without losing anything. */
 	canLeaveEditor(): boolean;
@@ -87,7 +89,13 @@ export function registerShootAgain(windows: Windows): ShootService {
 		},
 	});
 
-	const questions = createShootAgainWindow({ onClosed: () => session.stop() });
+	const questions = createShootAgainWindow({
+		onClosed: () => session.stop(),
+		barBounds() {
+			const hud = windows.isHudClickThrough() ? null : windows.getHud();
+			return hud && !hud.isDestroyed() && hud.isVisible() ? hud.getBounds() : null;
+		},
+	});
 	session.onChange((status) => {
 		for (const window of BrowserWindow.getAllWindows())
 			if (!window.isDestroyed()) window.webContents.send("shoot-again-status", status);

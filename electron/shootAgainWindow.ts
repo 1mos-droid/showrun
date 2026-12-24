@@ -14,7 +14,17 @@ const MARGIN = 24;
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-export function createShootAgainWindow({ onClosed }: { onClosed(): void }) {
+const overlap = (a: Rectangle, b: Rectangle) =>
+	a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+export function createShootAgainWindow({
+	onClosed,
+	barBounds,
+}: {
+	onClosed(): void;
+	/** The recording bar's window, where nothing under it can be clicked. */
+	barBounds(): Rectangle | null;
+}) {
 	let window: BrowserWindow | null = null;
 	let height = HEIGHT;
 
@@ -33,12 +43,15 @@ export function createShootAgainWindow({ onClosed }: { onClosed(): void }) {
 			: screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
 		const right = workArea.x + workArea.width - WIDTH - MARGIN;
 		const isCovered = area && step.at && area.x + step.at.cx * area.width > right - MARGIN;
-		win.setBounds({
+		const corner = {
 			x: isCovered ? workArea.x + MARGIN : right,
 			y: workArea.y + workArea.height - height - MARGIN,
 			width: WIDTH,
 			height,
-		});
+		};
+		const bar = barBounds();
+		const y = bar && overlap(corner, bar) ? bar.y - height : corner.y;
+		win.setBounds({ ...corner, y: Math.max(workArea.y, y) });
 	}
 
 	function create() {
@@ -111,8 +124,16 @@ export function createShootAgainWindow({ onClosed }: { onClosed(): void }) {
 			const win = window;
 			if (win.isVisible()) return;
 			place(win, question, area);
+			const raise = () => {
+				if (!win.isDestroyed() && win.isVisible()) win.moveTop();
+			};
 			const appear = () => {
-				if (!win.isDestroyed()) win.showInactive();
+				if (win.isDestroyed()) return;
+				win.showInactive();
+				// Some window managers put a window that doesn't take the focus under
+				// others at first, whatever was asked before that.
+				raise();
+				setTimeout(raise, 150);
 			};
 			if (win.webContents.isLoading()) win.webContents.once("did-finish-load", appear);
 			else appear();

@@ -1628,6 +1628,7 @@ app.whenReady().then(async () => {
 	const shoot = registerShootAgain({
 		isRecording: () => desktopRecordingActive,
 		getHud: getHudOverlayWindow,
+		isHudClickThrough: isHudOverlayMousePassthroughSupported,
 		getEditor: getExistingEditorWindow,
 		canLeaveEditor: () => !editorHasUnsavedChanges && exportingRenderers.size === 0,
 		showRecordingHud,

@@ -1,12 +1,17 @@
 import { ZOOM_DEPTH_SCALES, type ZoomRegion } from "../types";
 import { getZoomFocusSpace } from "../videoPlayback/focusUtils";
 import { type Context, hardlyMoved, type ShownStep, stepsDuring, timeOf } from "./context";
-import { bothPlaces, centerOf } from "./places";
+import { bothPlaces, centerOf, placeOf } from "./places";
 import { nameOf } from "./report";
 import { clamp, type Span } from "./spans";
 
 /** The click that a zoom prepares, or that opened what it shows, can be this far outside it. */
 const AROUND_MS = 1500;
+
+const near = ({ startMs, endMs }: Span): Span => ({
+	startMs: startMs - AROUND_MS,
+	endMs: endMs + AROUND_MS,
+});
 
 /** Steps with a place in both takes: those during the zoom, or else right around it. */
 function placedSteps(zoom: Span, context: Context) {
@@ -16,8 +21,7 @@ function placedSteps(zoom: Span, context: Context) {
 			return both ? [{ step, was: centerOf(both.was), is: centerOf(both.is) }] : [];
 		});
 	const during = places(stepsDuring(zoom, context));
-	const around = { startMs: zoom.startMs - AROUND_MS, endMs: zoom.endMs + AROUND_MS };
-	return during.length ? during : places(stepsDuring(around, context));
+	return during.length ? during : places(stepsDuring(near(zoom), context));
 }
 
 /** Zooms stay on their steps, and look where the button is now. */
@@ -65,17 +69,27 @@ export function followZooms(zooms: readonly ZoomRegion[], context: Context): Zoo
 						cy: clamp(zoom.focus.cy + by.y, 0, 1),
 					};
 		}
-		const center = { x: focus.x + by.x, y: focus.y + by.y };
-		// An automatic zoom follows the pointer by itself.
-		const lost = seen.find(({ is }) => zoom.mode === "manual" && !sees(is, center));
-		if (lost)
-			notes.push({
-				about: "zoom",
-				text: `This zoom no longer shows ${nameOf(lost.step.after ?? lost.step.before)}: the places it covered moved apart.`,
-				check: true,
-				atMs: span.startMs,
-			});
 		result.push(now);
+		// An automatic zoom follows the pointer by itself.
+		if (zoom.mode !== "manual") continue;
+		const check = (text: string) =>
+			notes.push({ about: "zoom", text, check: true, atMs: span.startMs });
+		const center = { x: focus.x + by.x, y: focus.y + by.y };
+		const lost = seen.find(({ is }) => !sees(is, center));
+		if (lost)
+			check(
+				`This zoom no longer shows ${nameOf(lost.step.after ?? lost.step.before)}: the places it covered moved apart.`,
+			);
+		const gone = seen.length
+			? undefined
+			: stepsDuring(near(zoom), context).find(({ before, after }) => {
+					const place = after ? undefined : placeOf(before);
+					return place && sees(centerOf(place), focus);
+				});
+		if (gone)
+			check(
+				`This zoom showed ${nameOf(gone.before)}, which is gone. Check where it looks now.`,
+			);
 	}
 	if (redirected)
 		notes.push({

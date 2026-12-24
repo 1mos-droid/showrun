@@ -275,6 +275,27 @@ describe("an edit made again", () => {
 		]);
 	});
 
+	it("says when what a zoom and a note were on is gone, but not all they were shown with", () => {
+		const { editor, report } = reshootProject(
+			{
+				clipRegions: whole,
+				zoomRegions: [
+					zoom(1500, 5000, 0.9, 0.07),
+					{ ...zoom(5000, 6000, 0.9, 0.07), mode: "auto" },
+				],
+				annotationRegions: [note(1500, 5000, [70, 5, 14, 4])],
+			},
+			from,
+			{ ...from, steps: from.steps.slice(1) },
+		);
+		expect(editor.zoomRegions).toHaveLength(2);
+		expect(editor.annotationRegions).toHaveLength(1);
+		expect(texts(report, true)).toEqual([
+			"This zoom showed the click on “New project”, which is gone. Check where it looks now.",
+			"The note “Start here” was next to the click on “New project”, which is gone. Check whether it still fits.",
+		]);
+	});
+
 	it("drops what was only about a step that is gone", () => {
 		const { editor, report } = reshootProject(
 			{

@@ -2,7 +2,15 @@ import type { AgentStepBox } from "../../../shared/agentSteps";
 import type { AnnotationRegion, CropRegion } from "../types";
 import { type Context, hardlyMoved, type ShownStep, stepNow, stepsDuring, timeOf } from "./context";
 import { follow } from "./mapTake";
-import { around, bothPlaces, gapBetween, shiftWith, toPicture, toRecording } from "./places";
+import {
+	around,
+	bothPlaces,
+	gapBetween,
+	placeOf,
+	shiftWith,
+	toPicture,
+	toRecording,
+} from "./places";
 import { nameOf, quote } from "./report";
 import { clamp, type Span } from "./spans";
 
@@ -15,16 +23,27 @@ const AROUND_MS = 3000;
 /** Blurs last this much longer, because the app can be faster or slower this time. */
 const BLUR_SPARE_MS = 500;
 
-/** The step that a thing on the screen is next to, with its place in both takes. */
-function stepBeside(thing: AgentStepBox, span: Span, context: Context) {
+const inBothTakes = ({ before, after }: ShownStep) => after && bothPlaces(before, after);
+const onlyBefore = ({ before, after }: ShownStep) => {
+	const was = after ? undefined : placeOf(before);
+	return was && { was };
+};
+
+/** The step that a thing on the screen is next to, with its places. */
+function stepBeside<Places extends { was: AgentStepBox }>(
+	thing: AgentStepBox,
+	span: Span,
+	context: Context,
+	placesOf: (step: ShownStep) => Places | undefined,
+) {
 	const near = { startMs: span.startMs - AROUND_MS, endMs: span.endMs + AROUND_MS };
 	const during = new Set<ShownStep>(stepsDuring(span, context));
 	return stepsDuring(near, context)
 		.flatMap((step) => {
-			const both = step.after && bothPlaces(step.before, step.after);
-			if (!both) return [];
-			const away = gapBetween(thing, both.was);
-			return away <= BESIDE ? [{ step, ...both, away, late: during.has(step) ? 0 : 1 }] : [];
+			const places = placesOf(step);
+			if (!places) return [];
+			const away = gapBetween(thing, places.was);
+			return away <= BESIDE ? [{ step, places, away, late: during.has(step) ? 0 : 1 }] : [];
 		})
 		.sort((a, b) => a.away - b.away || a.late - b.late)[0];
 }
@@ -49,7 +68,15 @@ function followNote(note: AnnotationRegion, context: Context): AnnotationRegion 
 	// One that follows the pointer finds its place by itself.
 	if (note.motion?.anchor === "cursor") return now;
 	const thing = toRecording(note, crop);
-	const beside = stepBeside(thing, note, context);
+	const beside = stepBeside(thing, note, context, inBothTakes)?.places;
+	const gone = beside ? undefined : stepBeside(thing, note, context, onlyBefore)?.step;
+	if (gone)
+		notes.push({
+			about: "note",
+			text: `${name} was next to ${nameOf(gone.before)}, which is gone. Check whether it still fits.`,
+			check: true,
+			atMs: span.startMs,
+		});
 	const by = beside ? shiftWith(thing, beside.was, beside.is) : { x: 0, y: 0 };
 	if (hardlyMoved(by)) return now;
 
@@ -139,7 +166,7 @@ function followBlur(
 			endMs: area.endMs >= oldEndMs ? newEndMs : endMs,
 		};
 		const places = [area.box];
-		const beside = stepBeside(area.box, area, context);
+		const beside = stepBeside(area.box, area, context, inBothTakes)?.places;
 		const by = beside && shiftWith(area.box, beside.was, beside.is);
 		if (by && !hardlyMoved(by)) {
 			places.push({ ...area.box, x: area.box.x + by.x, y: area.box.y + by.y });
