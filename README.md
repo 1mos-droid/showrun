@@ -50,7 +50,7 @@ What was tested in December 2026, with a real app and Showrun's own test (`tests
 | Desktop | Mouse, keyboard, windows and screenshots | Shoot a demo again |
 | --- | --- | --- |
 | Windows Server 2025 | Works | Works |
-| macOS 26 on Apple silicon | Works | Worked from start to end. A later run stopped early, and the fix for that was only tested on Linux so far. |
+| macOS 26 on Apple silicon | Works | Works |
 | Linux on X11 | Works | Works |
 | Hyprland, GNOME, KDE and other Wayland desktops | Not part of this test | Not part of this test |
 
