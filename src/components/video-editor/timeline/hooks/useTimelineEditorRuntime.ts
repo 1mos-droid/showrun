@@ -11,11 +11,13 @@ import type {
 	SpeedRegion,
 	TrimRegion,
 	ZoomFocus,
+	ZoomMode,
 	ZoomRegion,
 } from "../../types";
 import type { ClipSequenceSpan, TimelineShortcutBindings } from "../core/timelineTypes";
 import type { ZoomPresentationOptions } from "../core/zoomPresentation";
 import type { TimelineEditorHandle } from "../TimelineEditor";
+import type { TypedText } from "../zoomClusters";
 import { useTimelineAudioActions } from "./actions/useTimelineAudioActions";
 import { useTimelineCaptionActions } from "./actions/useTimelineCaptionActions";
 import { useTimelineZoomActions } from "./actions/useTimelineZoomActions";
@@ -31,10 +33,11 @@ interface UseTimelineEditorRuntimeParams {
 	currentTimeMs: number;
 	safeMinDurationMs: number;
 	cursorTelemetry: CursorTelemetryPoint[];
+	typed?: readonly TypedText[];
 	zoomPresentationOptions?: ZoomPresentationOptions;
 	zoomRegions: ZoomRegion[];
 	onZoomAdded: (span: Span) => void;
-	onZoomSuggested?: (span: Span, focus: ZoomFocus) => void;
+	onZoomSuggested?: (span: Span, focus: ZoomFocus, mode?: ZoomMode) => void;
 	onZoomSpanChange: (id: string, span: Span) => void;
 	onZoomDelete: (target: string | readonly string[]) => void;
 	onDuplicateSelectedRegion?: () => void;
@@ -90,6 +93,7 @@ export function useTimelineEditorRuntime({
 	currentTimeMs,
 	safeMinDurationMs,
 	cursorTelemetry,
+	typed,
 	zoomPresentationOptions,
 	zoomRegions,
 	onZoomAdded,
@@ -242,6 +246,7 @@ export function useTimelineEditorRuntime({
 		timeline: { videoDuration, totalMs, currentTimeMs },
 		regions: { zoom: zoomRegions, clip: clipRegions },
 		cursorTelemetry,
+		typed,
 		zoomPresentationOptions,
 		onZoomAdded: addZoomAndClearGroup,
 		onZoomSuggested,

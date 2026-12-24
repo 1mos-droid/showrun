@@ -6,6 +6,7 @@ import {
 	InaccurateSeek,
 	openFinishedFrames,
 } from "../export/finishedFrames";
+import type { TakeSteps } from "../steps/useTakeSteps";
 import { getTimelineDurationMs } from "../types";
 import { evenSamples, reviewBounds, reviewTimeline } from "./agentPreviewReview";
 
@@ -33,7 +34,7 @@ function visibleBoxes(renderer: FrameRenderer) {
 }
 
 export async function renderAgentPreview(
-	input: FinishedVideo,
+	input: FinishedVideo & { take: Pick<TakeSteps, "typed"> },
 	request: AgentPreviewCommand,
 	stillCurrent: () => boolean,
 ) {
@@ -70,7 +71,7 @@ export async function renderAgentPreview(
 			return { error: "Choose 2–12 samples inside the edited timeline." };
 		const range = { startMs, endMs, count };
 		if (request.mode === "review")
-			review = reviewTimeline(finishedScene(input), durationMs, range);
+			review = reviewTimeline(finishedScene(input), durationMs, range, input.take.typed);
 		timesMs = review?.timesMs ?? evenSamples(range);
 	} else return { error: "Unknown preview mode." };
 

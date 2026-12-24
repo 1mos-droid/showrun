@@ -50,6 +50,8 @@ export type AgentStep = {
 	box?: AgentStepBox;
 	/** Text beside it, like the name of a row. It tells its "Open" from the others. */
 	near?: { text: string; box: AgentStepBox };
+	/** Around the text that was typed, where it showed up. */
+	typedAt?: AgentStepBox;
 	button?: "left" | "right" | "middle";
 	count?: number;
 	dx?: number;
@@ -67,6 +69,8 @@ export type AgentStep = {
 
 /** What a step was on, as the screen showed it. */
 export type StepTarget = Pick<AgentStep, "label" | "box" | "near">;
+/** What only the video tells about a step. */
+export type StepFindings = StepTarget & Pick<AgentStep, "typedAt">;
 
 /** Steps on something whose name isn't known yet. */
 export const lacksTarget = (step: AgentStep) =>
@@ -75,8 +79,16 @@ export const lacksTarget = (step: AgentStep) =>
 	!step.near &&
 	(step.action === "click" || step.action === "drag" || step.action === "move");
 
+/** Typing goes to whatever has the focus, so where that is isn't known. */
+export const lacksTypedPlace = (step: AgentStep) =>
+	step.action === "type" && !step.at && !step.typedAt;
+
+/** Whether looking at the video can tell more about these steps. */
+export const areUnread = ({ labelsRead, steps }: AgentStepsFile) =>
+	!labelsRead && steps.some((step) => lacksTarget(step) || lacksTypedPlace(step));
+
 /** A step of the next take. It has no times yet, except how long a wait lasts. */
-export type PlannedStep = Omit<AgentStep, "startMs" | "endMs" | "pressMs"> & {
+export type PlannedStep = Omit<AgentStep, "startMs" | "endMs" | "pressMs" | "typedAt"> & {
 	durationMs?: number;
 	/** When this take shows what the step is on, if someone pointed at that in a picture. */
 	seenMs?: number;
@@ -106,7 +118,7 @@ export type AgentStepsFile = {
 	steps: AgentStep[];
 	/** What the next take does, once someone has changed it. */
 	next?: PlannedStep[];
-	/** Labels missing from the log were looked up in the video. */
+	/** What was missing from the log was looked up in the video. */
 	labelsRead?: true;
 	/** Read from the clicks of a take you recorded yourself. What else happened isn't known. */
 	clicksOnly?: true;
@@ -128,7 +140,7 @@ export function newStepId() {
 export function planNextTake(file: AgentStepsFile): PlannedStep[] {
 	return (
 		file.next ??
-		file.steps.map(({ startMs, endMs, pressMs: _, ...step }) =>
+		file.steps.map(({ startMs, endMs, pressMs: _, typedAt: __, ...step }) =>
 			step.action === "wait" ? { ...step, durationMs: endMs - startMs } : step,
 		)
 	);
@@ -276,7 +288,8 @@ export function readAgentSteps(value: unknown): AgentStepsFile | null {
 		const press = isNumber(entry.pressMs)
 			? { pressMs: Math.min(endMs, Math.max(startMs, entry.pressMs)) }
 			: {};
-		steps.push(unique({ ...step, startMs, endMs, ...press }));
+		const typedAt = readBox(entry.typedAt);
+		steps.push(unique({ ...step, startMs, endMs, ...press, ...(typedAt ? { typedAt } : {}) }));
 	}
 	steps.sort((a, b) => a.startMs - b.startMs);
 	const target = readTarget(value.target);

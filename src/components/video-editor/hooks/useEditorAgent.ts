@@ -314,7 +314,7 @@ export function useEditorAgent({
 				async function runEdit(commitTranscription?: CommitTranscription) {
 					if (e.action === "batch")
 						return agentBatch(
-							{ t, editing, motion, nextLayer, addVideo, stillCurrent },
+							{ take, t, editing, motion, nextLayer, addVideo, stillCurrent },
 							e,
 						);
 					if (e.action === "effects") return agentEffects({ t, editing, nextLayer }, e);
@@ -322,7 +322,7 @@ export function useEditorAgent({
 						return agentWorkflow(controller, presets, projectPath, e, stillCurrent);
 					if (e.action === "timeline")
 						return agentTimeline(
-							{ t, editing, motion, nextLayer, addVideo, stillCurrent },
+							{ take, t, editing, motion, nextLayer, addVideo, stillCurrent },
 							e,
 						);
 					if (e.action === "steps")
@@ -536,10 +536,13 @@ export function useEditorAgent({
 							return { applied: e.action };
 						}
 						case "auto_zoom": {
+							const { depth } = e;
 							const result = buildInteractionZoomSuggestions({
 								clipRegions: clips,
 								totalMs: end,
 								cursorTelemetry: editing.cursor.normalizedCursorTelemetry,
+								typed: take.typed,
+								depth,
 								motion,
 							});
 							if (!result.suggestions.length)
@@ -547,9 +550,12 @@ export function useEditorAgent({
 							return apply(() => {
 								t.setZoomRegions([]);
 								t.setSelectedZoomId(null);
-								for (const { start, end, focus } of result.suggestions)
-									editing.zoomCommands.handleZoomSuggested({ start, end }, focus);
-								const depth = e.depth;
+								for (const { start, end, focus, mode } of result.suggestions)
+									editing.zoomCommands.handleZoomSuggested(
+										{ start, end },
+										focus,
+										mode,
+									);
 								if (depth)
 									t.setZoomRegions((regions) =>
 										regions.map((r) => ({ ...r, depth })),

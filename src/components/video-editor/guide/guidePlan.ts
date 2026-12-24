@@ -128,8 +128,11 @@ export function planGuide(input: Input): GuidePlan {
 		// The mark tells apart what has the same name, so words next to it aren't needed.
 		const said = { ...step, near: undefined };
 		if (isHidden(place, moments, input)) said.label = undefined;
-		const typesInto = place ?? field;
-		if (step.action === "type" && isHidden(typesInto, moments, input)) said.text = undefined;
+		if (
+			step.action === "type" &&
+			[place, field].some((where) => isHidden(where, moments, input))
+		)
+			said.text = undefined;
 
 		let picture: GuidePicture | undefined;
 		if (isPointing(step))
@@ -141,6 +144,8 @@ export function planGuide(input: Input): GuidePlan {
 		else if (step.action === "type" && !(next && isPointing(next.step)))
 			// Otherwise the picture of the next step shows it.
 			picture = {
+				// The last picture shows how it all looks in the end.
+				...(place && next ? { mark: place } : {}),
 				atMs: Math.round(
 					Math.min(
 						endMs + TYPED_MS,

@@ -1,5 +1,6 @@
 import type { buildExportRenderOptions } from "../export/buildExportRenderOptions";
 import { getZoomPresentationTiming } from "../timeline/core/zoomPresentation";
+import type { TypedText } from "../timeline/zoomClusters";
 import { buildInteractionZoomSuggestions } from "../timeline/zoomSuggestionUtils";
 
 type Scene = ReturnType<typeof buildExportRenderOptions>;
@@ -11,11 +12,17 @@ export function evenSamples({ startMs, endMs, count }: Range) {
 	);
 }
 
-export function reviewTimeline(scene: Scene, totalMs: number, range: Range) {
+export function reviewTimeline(
+	scene: Scene,
+	totalMs: number,
+	range: Range,
+	typed?: readonly TypedText[],
+) {
 	const { startMs, endMs, count } = range;
 	const { entryMs, exitMs } = getZoomPresentationTiming(scene);
 	const suggestionInput = {
 		cursorTelemetry: scene.cursorTelemetry,
+		typed,
 		clipRegions: scene.clipRegions,
 		totalMs,
 		motion: scene,

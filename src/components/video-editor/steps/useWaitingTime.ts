@@ -33,6 +33,8 @@ type Input = {
 	/** Where the video is, on its timeline. */
 	currentMs: number;
 	seek(ms: number): void;
+	/** Automatic zooms can be made by now. */
+	areTypedPlacesKnown: boolean;
 	/** The recording that has all its automatic zooms. */
 	zoomsSettledFor: string | null;
 	/** Whether an agent's new recording gets shorter by itself. */
@@ -84,6 +86,7 @@ export function isUntouched(
  */
 export function useWaitingTime(input: Input) {
 	const { take, timeline, sourcePath, isReady, isExporting, durationMs, currentMs } = input;
+	const { areTypedPlacesKnown } = input;
 	const { file, isLoaded, findStill } = take;
 	const [settledFor, setSettledFor] = useState<string | null>(null);
 	/** The recording that isn't waiting for zooms any more. */
@@ -165,10 +168,10 @@ export function useWaitingTime(input: Input) {
 		return () => clearTimeout(timer);
 	}, [isWanted, sourcePath, findStill]);
 	useEffect(() => {
-		if (!isWanted || !still || !sourcePath) return;
+		if (!isWanted || !still || !areTypedPlacesKnown || !sourcePath) return;
 		const timer = setTimeout(() => setZoomsLateFor(sourcePath), ZOOMS_MS);
 		return () => clearTimeout(timer);
-	}, [isWanted, still, sourcePath]);
+	}, [isWanted, still, areTypedPlacesKnown, sourcePath]);
 	useEffect(() => {
 		if (!isWanted || !isReady || !durationMs) return;
 		const isPossible =

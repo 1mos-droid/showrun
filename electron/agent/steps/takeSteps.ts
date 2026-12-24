@@ -5,7 +5,7 @@ import {
 	type AgentStep,
 	type AgentStepPoint,
 	type AgentStepsFile,
-	lacksTarget,
+	areUnread,
 	type PlannedStep,
 	type StepTarget,
 } from "../../../src/shared/agentSteps";
@@ -171,7 +171,7 @@ async function findStill(videoPath: string, onProgress: (done: number) => void) 
 
 async function findTargets(videoPath: string, onProgress: Progress) {
 	const file = await loadTakeSteps(videoPath);
-	if (!file || file.labelsRead || !file.steps.some(lacksTarget)) return file;
+	if (!file || !areUnread(file)) return file;
 	const ffmpeg = await getFfmpegBinaryPath();
 	const targets = await findStepTargets(file.steps, {
 		pictures: (timesMs) => readPictures(ffmpeg, videoPath, timesMs),
@@ -180,11 +180,16 @@ async function findTargets(videoPath: string, onProgress: Progress) {
 		onProgress,
 	});
 	const before = new Map(file.steps.map((step) => [step.id, step]));
-	const name = <T extends AgentStep | PlannedStep>(step: T) =>
-		withTarget(step, before.get(step.id), targets.get(step.id));
+	const name = <T extends AgentStep | PlannedStep>(step: T) => {
+		const { typedAt: _, ...target } = targets.get(step.id) ?? {};
+		return withTarget(step, before.get(step.id), target);
+	};
 	return changeTakeSteps(videoPath, (now) => ({
 		...now,
-		steps: now.steps.map(name),
+		steps: now.steps.map((step) => {
+			const typedAt = targets.get(step.id)?.typedAt;
+			return { ...name(step), ...(typedAt ? { typedAt } : {}) };
+		}),
 		...(now.next ? { next: now.next.map(name) } : {}),
 		labelsRead: true,
 	}));
@@ -210,9 +215,9 @@ export async function readLabelAt(
 function withTarget<T extends AgentStep | PlannedStep>(
 	step: T,
 	before: AgentStep | undefined,
-	target: StepTarget | undefined,
+	target: StepTarget,
 ): T {
 	const changed =
 		step.label || step.near || step.at?.cx !== before?.at?.cx || step.at?.cy !== before?.at?.cy;
-	return target && !changed ? { ...step, ...target } : step;
+	return changed ? step : { ...step, ...target };
 }

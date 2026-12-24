@@ -25,6 +25,7 @@ import { useEditorUiState } from "./state/useEditorUiState";
 import { useProjectState } from "./state/useProjectState";
 import { useTimelineState } from "./state/useTimelineState";
 import { useTakeSteps } from "./steps/useTakeSteps";
+import { useTypedPlaces } from "./steps/useTypedPlaces";
 import { useWaitingTime } from "./steps/useWaitingTime";
 import { useNvidiaCudaExportOptIn } from "./useNvidiaCudaExportOptIn";
 import { getEffectiveNativeAspectRatio } from "./videoPlayback/playbackTypes";
@@ -361,6 +362,11 @@ function VideoEditorContent({
 		take: takeSteps,
 	});
 	const library = useRecordingLibrary(project, timeline, ui, appearance);
+	const areTypedPlacesKnown = useTypedPlaces(
+		takeSteps,
+		videoSourcePath,
+		!project.openedSavedProject,
+	);
 	const [zoomsSettledFor, setZoomsSettledFor] = useState<string | null>(null);
 	const waitingTime = useWaitingTime({
 		take: takeSteps,
@@ -374,6 +380,7 @@ function VideoEditorContent({
 		durationMs: duration * 1000,
 		currentMs: currentTime * 1000,
 		seek: (ms) => editing.playback.handleSeek(ms / 1000),
+		areTypedPlacesKnown,
 		zoomsSettledFor,
 		isAutomatic: appearance.autoCutWaiting,
 		setAutomatic: appearance.setAutoCutWaiting,
@@ -452,6 +459,7 @@ function VideoEditorContent({
 			t={t}
 			project={project}
 			takeSteps={takeSteps}
+			areTypedPlacesKnown={areTypedPlacesKnown}
 			cutWaits={waitingTime.cutWaits}
 			onAutomaticZoomsSettled={setZoomsSettledFor}
 			appearance={appearance}

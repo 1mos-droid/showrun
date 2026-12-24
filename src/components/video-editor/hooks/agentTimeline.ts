@@ -4,6 +4,7 @@ import { changeClipSpeed } from "../clipSpanChange";
 import type { EditorHistorySnapshot } from "../editorHistory";
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useTimelineState } from "../state/useTimelineState";
+import type { TakeSteps } from "../steps/useTakeSteps";
 import {
 	type AnnotationRegion,
 	type ArrowDirection,
@@ -59,6 +60,7 @@ export type AgentTimelineEdit = { action: "timeline"; mediaPath?: string } & (
 );
 
 export interface TimelineInput {
+	take: Pick<TakeSteps, "typed">;
 	t: ReturnType<typeof useTimelineState>;
 	editing: ReturnType<typeof useTimelineEditingController>;
 	motion: ReturnType<typeof useAppearanceState>;

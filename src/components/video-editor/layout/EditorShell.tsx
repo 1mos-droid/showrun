@@ -63,6 +63,8 @@ type Props = {
 	t: ReturnType<typeof useI18n>["t"];
 	project: ReturnType<typeof useProjectState>;
 	takeSteps: TakeSteps;
+	/** Where text was typed is known, or nobody waits for it any longer. */
+	areTypedPlacesKnown: boolean;
 	cutWaits: ReturnType<typeof useWaitingTime>["cutWaits"];
 	/** Every zoom that Showrun adds to a new recording by itself is there. */
 	onAutomaticZoomsSettled: (sourcePath: string) => void;
@@ -247,12 +249,17 @@ export function EditorShell(props: Props) {
 		removeZooms: editing.zoomCommands.handleZoomDelete,
 		onSettled: props.onAutomaticZoomsSettled,
 		sourcePath: project.videoSourcePath,
-		ready: !project.loading && ui.isPreviewReady && ui.clipInitializedRef.current,
+		ready:
+			!project.loading &&
+			ui.isPreviewReady &&
+			ui.clipInitializedRef.current &&
+			props.areTypedPlacesKnown,
 		isSavedProject: project.openedSavedProject,
 		totalMs: ui.duration * 1000,
 		clipRegions: timeline.clipRegions,
 		zoomRegions: timeline.zoomRegions,
 		cursorTelemetry: editing.cursor.normalizedCursorTelemetry,
+		typed: takeSteps.typed,
 		recordingZoomMarkers: editing.cursor.recordingZoomMarkers,
 		cursorTelemetrySourcePath: timeline.cursorTelemetrySourcePath,
 		motion: appearance,
@@ -747,6 +754,7 @@ export function EditorShell(props: Props) {
 						<AutoZoomNudgeContext.Provider value={shouldNudgeAutoZooms}>
 							<EditorTimelinePanel
 								history={history}
+								typed={takeSteps.typed}
 								getAnnotationPlacement={() =>
 									ui.videoPlaybackRef.current?.getAnnotationPlacement?.() ?? null
 								}

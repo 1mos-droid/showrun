@@ -44,28 +44,30 @@ export type AgentBatchEdit = { action: "batch" } & (
 	| ({ op: "retake"; mediaPath?: string; clipId?: string } & RetakeRange)
 );
 
-function plan(draft: Draft, step: Step, { editing, motion }: TimelineInput) {
+function plan(draft: Draft, step: Step, { take, editing, motion }: TimelineInput) {
 	const clips = sortClipRegions(draft.clipRegions);
 	const end = clips[clips.length - 1].endMs;
 	const settings = draft.sourceAudioTrackSettingsByClip;
 	switch (step.op) {
 		case "auto_zoom": {
+			const depth = step.depth ?? DEFAULT_AUTO_ZOOM_DEPTH;
 			const { suggestions, status } = buildInteractionZoomSuggestions({
 				clipRegions: clips,
 				totalMs: end,
 				cursorTelemetry: editing.cursor.normalizedCursorTelemetry,
+				typed: take.typed,
+				depth,
 				motion,
 			});
 			if (!suggestions.length) throw new Error("No zooms available. " + status);
-			const depth = step.depth ?? DEFAULT_AUTO_ZOOM_DEPTH;
-			draft.zoomRegions = suggestions.map(({ start, end, focus }) => ({
+			draft.zoomRegions = suggestions.map(({ start, end, focus, mode }) => ({
 				id: "zoom-" + crypto.randomUUID(),
 				startMs: Math.round(start),
 				endMs: Math.round(end),
 				depth,
 				focus: clampFocusToDepth(focus, depth),
 				focusSpace: "source",
-				mode: "auto",
+				mode: mode ?? "auto",
 			}));
 			return;
 		}

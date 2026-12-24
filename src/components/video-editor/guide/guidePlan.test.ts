@@ -98,6 +98,23 @@ describe("planGuide", () => {
 		expect(plan([type("b", 6000)]).result).toEqual({ atMs: 9940 });
 	});
 
+	it("marks where text was typed, unless its picture is the last one", () => {
+		const typedAt = { x: 0.3, y: 0.4, width: 0.1, height: 0.03 };
+		const enter = (startMs: number): AgentStep => ({
+			id: "enter",
+			action: "keys",
+			keys: "enter",
+			startMs,
+			endMs: startMs + 50,
+		});
+		const steps = [type("a", 1000, { typedAt }), enter(3000), type("b", 9000, { typedAt })];
+		const pictures = plan(steps).sections[0].steps.map(({ picture }) => picture);
+		expect(pictures.map((picture) => picture?.mark)).toEqual([typedAt, undefined, undefined]);
+		// A blur over that place hides the text, wherever the last click was.
+		const hidden = blur({ position: { x: 28, y: 38 }, size: { width: 15, height: 8 } });
+		expect(texts(plan([steps[0]], { annotations: [hidden] }))).toEqual(["Type private text"]);
+	});
+
 	it("has a section for every chapter that shows something", () => {
 		const chapter = (id: string, startMs: number, note: string): AgentStep => ({
 			id,

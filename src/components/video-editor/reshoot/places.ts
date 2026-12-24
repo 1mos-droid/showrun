@@ -4,9 +4,9 @@ import type { AnnotationRegion, CropRegion } from "../types";
 // Where something is on the screen, and how it moves along with a button. All
 // places here are fractions of the whole recording.
 
-/** Where a step was done: around its label, or else a single point. */
-export function placeOf({ box, at }: AgentStep): AgentStepBox | undefined {
-	return box ?? (at && { x: at.cx, y: at.cy, width: 0, height: 0 });
+/** Where a step was done: around its label or what it typed, or else a single point. */
+export function placeOf({ box, typedAt, at }: AgentStep): AgentStepBox | undefined {
+	return box ?? typedAt ?? (at && { x: at.cx, y: at.cy, width: 0, height: 0 });
 }
 
 /** The places of a step in both takes, measured the same way. */

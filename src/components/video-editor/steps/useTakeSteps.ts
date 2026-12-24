@@ -5,10 +5,11 @@ import { translate } from "@/i18n/runtime";
 import {
 	type AgentStepPoint,
 	type AgentStepsFile,
-	lacksTarget,
+	areUnread,
 	type StepTarget,
 } from "@/shared/agentSteps";
 import { applyStepsChange, type StillParts, type TakeStepsChange } from "@/shared/takeSteps";
+import { typedTexts } from "../timeline/zoomClusters";
 
 type Take = {
 	videoPath: string;
@@ -64,6 +65,10 @@ export function useTakeSteps(videoPath: string | null) {
 		[take, videoPath],
 	);
 
+	const steps = file?.steps;
+	/** Where text was typed, as far as that is known. */
+	const typed = useMemo(() => typedTexts(steps ?? []), [steps]);
+
 	/** Another recording may be open by the time an answer comes. */
 	const update = useCallback(
 		(change: (take: Take) => Partial<Take>) =>
@@ -93,7 +98,7 @@ export function useTakeSteps(videoPath: string | null) {
 		[api, videoPath, update],
 	);
 
-	const isUnread = file !== null && !file.labelsRead && file.steps.some(lacksTarget);
+	const isUnread = file !== null && areUnread(file);
 	const known = useLatestCallback(() => file);
 	/** The steps with the names of what they were on. */
 	const read = useCallback(async (): Promise<AgentStepsFile | null> => {
@@ -161,6 +166,7 @@ export function useTakeSteps(videoPath: string | null) {
 	return useMemo(
 		() => ({
 			file,
+			typed,
 			/** Whether it is known if there are steps. */
 			isLoaded: !api || loadedFor === videoPath,
 			/** The names of what was clicked are being read from the video. */
@@ -171,7 +177,7 @@ export function useTakeSteps(videoPath: string | null) {
 			picture,
 			label,
 		}),
-		[api, file, loadedFor, reading, videoPath, read, findStill, change, picture, label],
+		[api, file, typed, loadedFor, reading, videoPath, read, findStill, change, picture, label],
 	);
 }
 
