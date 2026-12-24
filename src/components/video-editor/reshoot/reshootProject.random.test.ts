@@ -8,6 +8,7 @@ import { shownSteps } from "./context";
 import { shownAt, sourceSpan } from "./mapClips";
 import { eventOf, isAct, matchSteps } from "./matchSteps";
 import { reshootProject, type Take } from "./reshootProject";
+import { lengthOf } from "./spans";
 
 // Random demos with random edits, shot again by an app that changed at random.
 
@@ -318,7 +319,7 @@ describe("any demo, shot again", () => {
 					for (const { before: was, after } of match.pairs) {
 						if (!isAct(was)) continue;
 						const wasShown = old.filter(({ id }) => id === was.id);
-						if (!wasShown.length || isAtCut(was, before.clipRegions)) continue;
+						if (!wasShown.length || isAtCut(was, before.clipRegions, after)) continue;
 						if (isAtCut(after, result.editor.clipRegions ?? [])) continue;
 						expect(now.map(({ id }) => id)).toContain(after.id);
 						// One that is shown once can be compared: its zooms and notes are on it.
@@ -346,12 +347,25 @@ describe("any demo, shot again", () => {
 const on = ({ startMs, endMs }: { startMs: number; endMs: number }, ms: number, off = 3) =>
 	ms >= startMs - off && ms <= endMs + off;
 
-/** Rounding decides on which side of a cut a step is that happens right at it. */
-const isAtCut = (step: AgentStep, clips: readonly ClipRegion[]) =>
-	clips.map(sourceSpan).some(({ startMs, endMs }) => {
-		const ms = eventOf(step)?.startMs ?? 0;
-		return Math.min(Math.abs(ms - startMs), Math.abs(ms - endMs)) < 3;
-	});
+/**
+ * Rounding decides on which side of a cut a step is that happens right at it,
+ * and whether a step is shown at all that a cut leaves next to nothing of.
+ */
+const isAtCut = (step: AgentStep, clips: readonly ClipRegion[], again = step) => {
+	const event = eventOf(step);
+	const next = eventOf(again);
+	if (!event || !next) return false;
+	/** What is left of a long step is less in a take that does it faster. */
+	const share = lengthOf(event) > 0 ? Math.min(1, lengthOf(next) / lengthOf(event)) : 1;
+	return clips
+		.map(sourceSpan)
+		.some((clip) =>
+			[event.startMs, event.endMs].some(
+				(ms) =>
+					Math.min(Math.abs(ms - clip.startMs), Math.abs(ms - clip.endMs)) * share < 3,
+			),
+		);
+};
 
 /** A blur covers at least when and where it did before. */
 function expectCovered(before: Edit, { editor }: ReturnType<typeof reshootProject>) {
