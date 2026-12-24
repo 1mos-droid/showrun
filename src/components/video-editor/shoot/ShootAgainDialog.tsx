@@ -216,7 +216,7 @@ function ControlSwitch({
 					supported
 						? t(
 								"shootAgain.allowControlAbout",
-								"It needs them for the steps. Agents that you connected can use them too, until you turn this off in Connect agents.",
+								"It needs them for the steps. Agents that you connected can use them too, until you turn this off under Settings, Agents.",
 							)
 						: t(
 								"shootAgain.noControl",

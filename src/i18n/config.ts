@@ -32,6 +32,8 @@ export const I18N_NAMESPACES = [
 	"native",
 	"notifications",
 	"support",
+	"steps",
+	"shootAgain",
 ] as const;
 
 export type AppLocale = (typeof SUPPORTED_LOCALES)[number];
