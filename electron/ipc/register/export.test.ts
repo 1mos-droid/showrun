@@ -650,6 +650,17 @@ describe("temporary export save diagnostics", () => {
 });
 
 describe("moveExportedTempFile", () => {
+	it.skipIf(process.platform === "win32")("lets others open a finished export", async () => {
+		const dir = await makeTempDir();
+		const temp = path.join(dir, "temp.mp4");
+		const output = path.join(dir, "demo.mp4");
+		const ordinary = path.join(dir, "ordinary.txt");
+		await fs.writeFile(temp, "video", { mode: 0o600 });
+		await fs.writeFile(ordinary, "text");
+		await moveExportedTempFile(temp, output);
+		expect((await fs.stat(output)).mode).toBe((await fs.stat(ordinary)).mode);
+	});
+
 	it("allows a completed export to replace a linked directory entry without changing its target", async () => {
 		const dir = await makeTempDir();
 		const target = path.join(dir, "original.mp4");

@@ -204,7 +204,7 @@ function sayStatus({ phase, step, question }: ShootStatus, isCheck: boolean): st
 		case "playing":
 			return step ? describePlace(step) : null;
 		case "saving":
-			return "Moving the edits to the new recording";
+			return isCheck ? null : "Saving the recording";
 		default:
 			return null;
 	}

@@ -143,7 +143,8 @@ function requestFor(output: Output): object {
 		default: {
 			const { size, fps, loop, kind } = output;
 			const perChapter = kind === "chapters";
-			return { format: "gif", size, fps, loop, optimize: true, perChapter };
+			// Making it small would shrink the picture until nobody can read it.
+			return { format: "gif", size, fps, loop, optimize: false, perChapter };
 		}
 	}
 }

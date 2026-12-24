@@ -213,6 +213,9 @@ export async function writeDirectExport(destination: string, data: ArrayBuffer |
 
 export async function moveExportedTempFile(tempPath: string, destinationPath: string) {
 	await ensureExportDirectory(destinationPath);
+	// Nobody else may read the file while it is made. A finished one is like any
+	// other: a web server or another person can open it.
+	await fs.chmod(tempPath, 0o666 & ~process.umask()).catch(() => undefined);
 	try {
 		await fs.rename(tempPath, destinationPath);
 		return;
