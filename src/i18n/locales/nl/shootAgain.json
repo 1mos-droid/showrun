@@ -44,6 +44,7 @@
 	"recording": "De stappen worden opgenomen…",
 	"saving": "Je bewerkingen gaan naar de nieuwe take…",
 	"screen": "Scherm {{name}}",
+	"show": "Tonen",
 	"skipStep": "Stap overslaan",
 	"startAnyway": "Toch starten",
 	"stepNumber": "Stap {{index}}",

@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { type AgentStep, type AgentStepsFile, readAgentSteps } from "../../../shared/agentSteps";
 import { applyStepsChange, type TakeStepsChange } from "../../../shared/takeSteps";
 import {
+	addStep,
 	changeStep,
 	isChanged,
 	isKeys,
+	isUnfinished,
 	missingIn,
 	momentOf,
 	moveStep,
@@ -13,6 +15,8 @@ import {
 	planRows,
 	putBack,
 	removeStep,
+	shownMs,
+	stepAt,
 } from "./plan";
 
 const step = (id: string, startMs: number, more: Partial<AgentStep> = {}): AgentStep => ({
@@ -115,6 +119,66 @@ describe("the plan for the next take", () => {
 		expect(inThisTake(added)).toBe("one a b two c d");
 		const removed = readAgentSteps(applyStepsChange(added, removeStep(added, "new")));
 		expect(removed).toEqual(file);
+	});
+});
+
+describe("a new step", () => {
+	const wait = { ...newStep("wait"), id: "w" };
+	it("comes right after another one, also after one that was taken out", () => {
+		expect(list(change((now) => addStep(now, wait, "a")))).toBe("one a +w b two c d");
+		expect(list(change((now) => addStep(now, wait, "d")))).toBe("one a b two c d +w");
+		expect(list(change((now) => addStep(now, wait, null)))).toBe("+w one a b two c d");
+		const without = change((now) => removeStep(now, "a"));
+		const next = applyStepsChange(without, addStep(without, wait, "a")).next;
+		expect(next?.map(({ id }) => id)).toEqual(["one", "w", "b", "two", "c", "d"]);
+	});
+
+	it("keeps the next take from starting until it is filled in", () => {
+		expect(isUnfinished(file)).toBe(false);
+		const added = change((now) => addStep(now, { ...newStep("click"), id: "x" }, "a"));
+		expect(isUnfinished(added)).toBe(true);
+		const placed = change(
+			(now) => addStep(now, { ...newStep("click"), id: "x" }, "a"),
+			(now) => changeStep(now, "x", { at: { cx: 0.1, cy: 0.2 }, seenMs: 700 }),
+		);
+		expect(isUnfinished(placed)).toBe(false);
+		expect(momentOf(placed, "x", 9000)).toBe(700);
+	});
+
+	it("drags from somewhere to somewhere else", () => {
+		const drag = { ...newStep("drag"), at: { cx: 0.1, cy: 0.2 } };
+		expect(missingIn({ step: drag, state: "new" }, false)).toBe("place");
+		const whole = { ...drag, to: { cx: 0.3, cy: 0.2 } };
+		expect(missingIn({ step: whole, state: "new" }, false)).toBe(null);
+	});
+});
+
+describe("the video", () => {
+	// Two seconds are cut out, and the rest after that is twice as fast.
+	const clips = [
+		{ id: "1", startMs: 0, endMs: 1000, speed: 1, sourceStartMs: 0, sourceEndMs: 1000 },
+		{ id: "2", startMs: 1000, endMs: 2000, speed: 2, sourceStartMs: 3000, sourceEndMs: 5000 },
+	];
+	it("shows a moment of the recording, or it was cut out", () => {
+		expect([500, 1500, 3000, 4000, 5000].map((ms) => shownMs(ms, clips))).toEqual([
+			500,
+			null,
+			1000,
+			1500,
+			null,
+		]);
+		expect(shownMs(1234, [])).toBe(1234);
+	});
+
+	it("is at the last step that began", () => {
+		expect([0, 900, 970, 1999, 2950, 9999].map((ms) => stepAt(file, ms))).toEqual([
+			null,
+			null,
+			"a",
+			"b",
+			"b",
+			"d",
+		]);
 	});
 });
 

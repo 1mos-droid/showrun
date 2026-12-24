@@ -44,6 +44,7 @@
 	"recording": "Adımlar kaydediliyor…",
 	"saving": "Düzenlemeleriniz yeni çekime taşınıyor…",
 	"screen": "Ekran {{name}}",
+	"show": "Göster",
 	"skipStep": "Adımı atla",
 	"startAnyway": "Yine de başla",
 	"stepNumber": "Adım {{index}}",

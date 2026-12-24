@@ -44,6 +44,7 @@
 	"recording": "Recording the steps…",
 	"saving": "Moving your edits to the new take…",
 	"screen": "Screen {{name}}",
+	"show": "Show",
 	"skipStep": "Skip step",
 	"startAnyway": "Start anyway",
 	"stepNumber": "Step {{index}}",

@@ -44,6 +44,7 @@
 	"recording": "Grabando los pasos…",
 	"saving": "Pasando tus ediciones a la nueva toma…",
 	"screen": "Pantalla {{name}}",
+	"show": "Mostrar",
 	"skipStep": "Omitir paso",
 	"startAnyway": "Empezar de todos modos",
 	"stepNumber": "Paso {{index}}",

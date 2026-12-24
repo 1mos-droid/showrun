@@ -251,6 +251,7 @@ export type EditorEffectSection =
 	| "cursor"
 	| "captions"
 	| "caption"
+	| "steps"
 	| "webcam"
 	| "settings"
 	| "zoom"

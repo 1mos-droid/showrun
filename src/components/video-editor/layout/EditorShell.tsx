@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { LoadingTransition } from "@/components/ui/loading-transition";
 import { Toaster } from "@/components/ui/toast";
 import type { useI18n } from "@/contexts/I18nContext";
+import { useLatestCallback } from "@/hooks/useLatestCallback";
 import { getStartupView } from "@/lib/startupView";
 import { RECORDING_DRAG_TYPE } from "@/types/recordingLibrary";
 import { getProjectShareRevision } from "../cloud/projectShareLinks";
@@ -37,8 +38,10 @@ import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useEditorUiState } from "../state/useEditorUiState";
 import type { useProjectState } from "../state/useProjectState";
 import type { useTimelineState } from "../state/useTimelineState";
+import { StepsPanel } from "../steps/StepsPanel";
+import { useTakeSteps } from "../steps/useTakeSteps";
 import { AutoZoomNudgeContext, useAutoZoomNudge } from "../timeline/useAutoZoomNudge";
-import type { EditorEffectSection } from "../types";
+import { type EditorEffectSection, mapSourceTimeToTimelineTime } from "../types";
 import { AppSettingsDialog } from "./AppSettingsDialog";
 import { EditorDialogs } from "./EditorDialogs";
 import { EditorHeader } from "./EditorHeader";
@@ -327,8 +330,10 @@ export function EditorShell(props: Props) {
 	} = projectController;
 	const { saveProject } = saveActions;
 	const { videoPlaybackRef, setIsPlaying } = ui;
+	const takeSteps = useTakeSteps(project.videoSourcePath);
+	const showSteps = useLatestCallback(() => selectInspectorSection("steps"));
 	const shoot = useShootAgain({
-		videoPath: project.videoSourcePath,
+		steps: takeSteps.file,
 		projectPath: project.currentProjectPath,
 		isReady: !editorLoading && !project.projectBrowserOpen,
 		prepare: useCallback(async () => {
@@ -340,7 +345,14 @@ export function EditorShell(props: Props) {
 			});
 		}, [videoPlaybackRef, setIsPlaying, saveProject]),
 		openProject: openActions.handleOpenProjectFromLibrary,
+		showSteps,
 	});
+	const beginShooting = useLatestCallback(() => void shoot.begin());
+	const showRecordingAt = useLatestCallback((ms: number) =>
+		editing.playback.handleTimelineSeek(
+			mapSourceTimeToTimelineTime(ms, timeline.clipRegions) / 1000,
+		),
+	);
 	const missingRecordingProjectPath =
 		project.error && isMissingProjectRecording(project.error)
 			? project.currentProjectPath
@@ -628,6 +640,21 @@ export function EditorShell(props: Props) {
 											}}
 										/>
 									) : undefined
+								}
+								stepsPanel={
+									takeSteps.file && (
+										<StepsPanel
+											key={project.videoSourcePath}
+											take={takeSteps}
+											file={takeSteps.file}
+											clips={timeline.clipRegions}
+											currentTime={ui.currentTime}
+											isPlaying={ui.isPlaying}
+											endMs={ui.duration * 1000}
+											onShow={showRecordingAt}
+											onShoot={shoot.isPossible ? beginShooting : undefined}
+										/>
+									)
 								}
 								t={t}
 								activeSection={ui.activeEffectSection}

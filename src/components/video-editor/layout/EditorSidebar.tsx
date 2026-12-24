@@ -1,7 +1,14 @@
 import { Button, Card, Label, Separator, Switch, ToggleButton, Tooltip } from "@heroui/react";
 import type { ComponentProps, ReactNode } from "react";
 import { memo, useMemo, useRef, useState } from "react";
-import { Camera, ClosedCaptioning, Cursor, FrameCorners, Gear } from "@/components/ui/icons";
+import {
+	Camera,
+	ClosedCaptioning,
+	Cursor,
+	FrameCorners,
+	Gear,
+	ListCheck,
+} from "@/components/ui/icons";
 import { SlidingHighlightGroup } from "@/components/ui/sliding-highlight";
 import { SlidingToggleButtonGroup } from "@/components/ui/toggle-group";
 import type { useI18n } from "@/contexts/I18nContext";
@@ -55,6 +62,8 @@ function IconRailTooltip({ label, children }: { label: string; children: ReactNo
 
 type Props = {
 	panelContent?: ReactNode;
+	/** The list of steps, when the recording has some. */
+	stepsPanel?: ReactNode;
 	presets: ReturnType<typeof useVideoEditorPresets>;
 	t: ReturnType<typeof useI18n>["t"];
 	activeSection: EditorEffectSection;
@@ -65,14 +74,18 @@ type Props = {
 
 export function EditorSidebar({
 	t,
-	activeSection,
+	activeSection: chosenSection,
 	setActiveSection,
 	onOpenSettings,
 	settingsPanelProps,
 	panelContent,
+	stepsPanel,
 	presets,
 }: Props) {
 	const { t: uiText } = useUiLocale();
+	const hasSteps = Boolean(stepsPanel);
+	// Another recording can be without steps.
+	const activeSection = chosenSection === "steps" && !hasSteps ? "scene" : chosenSection;
 	const [advancedSections, setAdvancedSections] = useState<Record<string, boolean>>({});
 	const advanced = advancedSections[activeSection] ?? false;
 	const selectedAnnotation = settingsPanelProps.annotationRegions?.find(
@@ -97,9 +110,17 @@ export function EditorSidebar({
 				label: t("settings.sections.captions", "Captions"),
 				icon: ClosedCaptioning,
 			},
+			...(hasSteps
+				? [{ id: "steps" as const, label: uiText("steps.title", "Steps"), icon: ListCheck }]
+				: []),
 		],
-		[t],
+		[t, uiText, hasSteps],
 	);
+	const content =
+		panelContent ??
+		(activeSection === "steps" && !settingsPanelProps.selectedAnnotationId
+			? stepsPanel
+			: undefined);
 	return (
 		<div className="col-start-2 row-start-1 flex min-h-0 pr-3">
 			<nav
@@ -164,7 +185,7 @@ export function EditorSidebar({
 				className="editor-inspector [--text-sm:0.8125rem] [--text-base:0.8125rem] flex w-[320px] min-h-0 flex-col"
 			>
 				<Card className="app-frame-surface min-h-0 flex-1 gap-0 overflow-hidden rounded-3xl bg-surface p-0 shadow-sm">
-					{panelContent ?? (
+					{content ?? (
 						<>
 							<header className="flex min-h-14 shrink-0 items-center justify-between gap-3 px-5 py-3">
 								<Card.Title className="text-[14px]">

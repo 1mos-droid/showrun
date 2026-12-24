@@ -44,6 +44,7 @@
 	"recording": "Đang ghi các bước…",
 	"saving": "Đang chuyển các chỉnh sửa sang bản ghi mới…",
 	"screen": "Màn hình {{name}}",
+	"show": "Hiện",
 	"skipStep": "Bỏ qua bước",
 	"startAnyway": "Vẫn bắt đầu",
 	"stepNumber": "Bước {{index}}",

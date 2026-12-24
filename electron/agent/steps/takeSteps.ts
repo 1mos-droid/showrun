@@ -5,6 +5,7 @@ import {
 	type AgentStep,
 	type AgentStepPoint,
 	type AgentStepsFile,
+	lacksTarget,
 	type PlannedStep,
 	type StepTarget,
 } from "../../../src/shared/agentSteps";
@@ -20,7 +21,7 @@ import { getTelemetryPathForVideo } from "../../ipc/utils";
 import { runTesseract } from "../screenText";
 import { readStepsFile, writeStepsFile } from "./stepsFile";
 import { addPressTimes, stepsFromCursor } from "./stepsFromCursor";
-import { findStepTargets, lacksTarget } from "./stepTargets";
+import { findStepTargets } from "./stepTargets";
 import {
 	findPhrases,
 	findPointerMoves,

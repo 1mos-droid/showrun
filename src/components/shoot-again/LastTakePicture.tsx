@@ -16,6 +16,26 @@ const PART = 480;
 
 const percent = (share: number) => `${share * 100}%`;
 
+/** Viewfinder brackets around a place in a picture. Everything else is a little darker. */
+export function PlaceMark({ at, box }: { at: AgentStepPoint; box?: AgentStepBox }) {
+	return (
+		<span
+			className={styles.mark}
+			data-point={box ? undefined : true}
+			style={
+				box
+					? {
+							left: percent(box.x),
+							top: percent(box.y),
+							width: percent(box.width),
+							height: percent(box.height),
+						}
+					: { left: percent(at.cx), top: percent(at.cy) }
+			}
+		/>
+	);
+}
+
 /** What the last take showed, close enough to read the button in question. */
 export function LastTakePicture({ url, at, box, alt }: Props) {
 	const [width, setWidth] = useState(PART);
@@ -34,22 +54,7 @@ export function LastTakePicture({ url, at, box, alt }: Props) {
 					draggable={false}
 					onLoad={({ currentTarget }) => setWidth(currentTarget.naturalWidth)}
 				/>
-				{at && (
-					<span
-						className={styles.mark}
-						data-point={box ? undefined : true}
-						style={
-							box
-								? {
-										left: percent(box.x),
-										top: percent(box.y),
-										width: percent(box.width),
-										height: percent(box.height),
-									}
-								: { left: percent(at.cx), top: percent(at.cy) }
-						}
-					/>
-				)}
+				{at && <PlaceMark at={at} box={box} />}
 			</div>
 		</div>
 	);

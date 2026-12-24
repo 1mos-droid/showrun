@@ -44,6 +44,7 @@
 	"recording": "手順を録画中…",
 	"saving": "編集内容を新しいテイクに移しています…",
 	"screen": "画面 {{name}}",
+	"show": "表示",
 	"skipStep": "この手順を飛ばす",
 	"startAnyway": "このまま始める",
 	"stepNumber": "手順 {{index}}",

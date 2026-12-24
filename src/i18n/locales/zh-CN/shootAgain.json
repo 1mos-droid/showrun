@@ -44,6 +44,7 @@
 	"recording": "正在录制步骤…",
 	"saving": "正在把你的编辑移到新的录制中…",
 	"screen": "屏幕 {{name}}",
+	"show": "显示",
 	"skipStep": "跳过此步骤",
 	"startAnyway": "仍然开始",
 	"stepNumber": "第 {{index}} 步",

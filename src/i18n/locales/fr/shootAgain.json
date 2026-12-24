@@ -44,6 +44,7 @@
 	"recording": "Enregistrement des étapes…",
 	"saving": "Transfert de vos modifications vers la nouvelle prise…",
 	"screen": "Écran {{name}}",
+	"show": "Afficher",
 	"skipStep": "Passer l’étape",
 	"startAnyway": "Commencer quand même",
 	"stepNumber": "Étape {{index}}",

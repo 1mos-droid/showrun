@@ -1,8 +1,9 @@
-import type {
-	AgentStep,
-	AgentStepBox,
-	AgentStepPoint,
-	StepTarget,
+import {
+	type AgentStep,
+	type AgentStepBox,
+	type AgentStepPoint,
+	lacksTarget,
+	type StepTarget,
 } from "../../../src/shared/agentSteps";
 import { OCR_UPSCALE } from "../ocrImage";
 import type { ScreenLine, TesseractRunner, TextBox } from "../screenText";
@@ -24,13 +25,6 @@ const SURE = 80;
 const PARALLEL = 2;
 
 type Reading = { label: ScreenLine | null; near?: ScreenLine };
-
-/** Steps on something whose name isn't known yet. */
-export const lacksTarget = (step: AgentStep) =>
-	Boolean(step.at) &&
-	!step.label &&
-	!step.near &&
-	(step.action === "click" || step.action === "drag" || step.action === "move");
 
 /** Two boxes on the same spot, as when the pointer covers part of a label in one of them. */
 function overlap(a: TextBox, b: TextBox) {

@@ -8,6 +8,8 @@ import {
 } from "../../../shared/agentSteps";
 import { parseChord } from "../../../shared/keyChord";
 import { applyStepsChange, type TakeStepsChange } from "../../../shared/takeSteps";
+import { shownAt, sourceSpan } from "../reshoot/mapClips";
+import type { ClipRegion } from "../types";
 
 // What the next take does, beside what this one did. Every change comes out as
 // the few things to save. Chapters and notes are only words, so changing them
@@ -114,6 +116,18 @@ export function placeStep(
 	return save(file, plan, [...chaptersOf(file).filter(({ id }) => id !== step.id), chapter]);
 }
 
+/** Puts a new step after another one, or first. */
+export function addStep(
+	file: AgentStepsFile,
+	step: PlannedStep,
+	after: string | null,
+): TakeStepsChange {
+	const rows = planRows(file);
+	const index = rows.findIndex((row) => row.step.id === after);
+	const next = rows.slice(index + 1).find(({ state }) => state !== "removed");
+	return placeStep(file, step, next?.step.id ?? null);
+}
+
 /** Moves a step up or down by one. */
 export function moveStep(file: AgentStepsFile, id: string, by: -1 | 1): TakeStepsChange {
 	const plan = planNextTake(file);
@@ -201,6 +215,7 @@ export function missingIn(
 		case "drag":
 			// This take did it outside the picture. The person is asked about that then.
 			if (state === "same") return null;
+			if (step.action === "drag" && !step.to && !step.toSelector) return "place";
 			return isOnPlace || (!isWeb && step.label) ? null : "place";
 		case "type":
 			if (isWeb && !isOnPlace) return "place";
@@ -216,6 +231,12 @@ export function missingIn(
 	}
 }
 
+/** Whether some step can't be done yet. */
+export const isUnfinished = (file: AgentStepsFile) =>
+	planRows(file).some(
+		(row) => row.state !== "removed" && missingIn(row, file.target?.kind === "web"),
+	);
+
 /** Whether Showrun knows how to press these. */
 export function isKeys(keys = ""): boolean {
 	try {
@@ -225,25 +246,41 @@ export function isKeys(keys = ""): boolean {
 	}
 }
 
+/** When a step of this take happens: a click when the button goes down. */
+export const happensAt = ({ pressMs, startMs }: AgentStep) => pressMs ?? startMs;
+
+/** When the finished video shows a moment of the recording, or null when that was cut out. */
+export function shownMs(ms: number, clips: readonly ClipRegion[]): number | null {
+	if (!clips.length) return ms;
+	const clip = clips.find((each) => {
+		const { startMs, endMs } = sourceSpan(each);
+		return ms >= startMs && ms < endMs;
+	});
+	return clip ? shownAt(clip, ms) : null;
+}
+
+/** The step that this take shows at a moment, or the last one before it. */
+export function stepAt({ steps }: AgentStepsFile, ms: number): string | null {
+	// A jump to a step can end a frame before it.
+	const begun = steps.filter((step) => !isChapter(step) && step.startMs <= ms + 40);
+	return begun[begun.length - 1]?.id ?? null;
+}
+
 /**
  * When this take shows what a step is on. For a new one that is when the step
  * before it is done, right before the next one began.
  */
 export function momentOf(file: AgentStepsFile, id: string, endMs: number): number {
 	const steps = file.steps.filter((step) => !isChapter(step));
-	const own = steps.find((step) => step.id === id);
-	if (own) return Math.max(0, (own.pressMs ?? own.startMs) - 20);
 	const plan = planNextTake(file);
-	const earlier = plan
-		.slice(
-			0,
-			Math.max(
-				0,
-				plan.findIndex((step) => step.id === id),
-			),
-		)
-		.reverse();
-	const last = earlier
+	const pointed = plan.find((step) => step.id === id)?.seenMs;
+	if (pointed !== undefined) return pointed;
+	const own = steps.find((step) => step.id === id);
+	if (own) return Math.max(0, happensAt(own) - 20);
+	const index = plan.findIndex((step) => step.id === id);
+	const last = plan
+		.slice(0, Math.max(0, index))
+		.reverse()
 		.map((step) => steps.findIndex((done) => done.id === step.id))
 		.find((index) => index >= 0);
 	const next = steps[last === undefined ? 0 : last + 1];

@@ -68,6 +68,13 @@ export type AgentStep = {
 /** What a step was on, as the screen showed it. */
 export type StepTarget = Pick<AgentStep, "label" | "box" | "near">;
 
+/** Steps on something whose name isn't known yet. */
+export const lacksTarget = (step: AgentStep) =>
+	Boolean(step.at) &&
+	!step.label &&
+	!step.near &&
+	(step.action === "click" || step.action === "drag" || step.action === "move");
+
 /** A step of the next take. It has no times yet, except how long a wait lasts. */
 export type PlannedStep = Omit<AgentStep, "startMs" | "endMs" | "pressMs"> & {
 	durationMs?: number;
