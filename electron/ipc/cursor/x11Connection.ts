@@ -107,7 +107,9 @@ export async function connectX11(
 			root,
 			async ask(request) {
 				socket.write(request);
-				const answer = await read(32);
+				let answer = await read(32);
+				// News that the server tells everyone, for example about new keys.
+				while (answer[0] > REPLY) answer = await read(32);
 				if (answer[0] !== REPLY) return null;
 				const rest = 4 * answer.readUInt32LE(4);
 				return rest ? Buffer.concat([answer, await read(rest)]) : answer;

@@ -5,6 +5,7 @@ import type { ScreenPoint } from "../../ipc/cursor/linuxWaylandPointer";
 import type { InputDriver } from "../electronDesktop";
 import { letterMs } from "../handPace";
 import type { MouseButton } from "../hyprlandDesktop";
+import { createX11Letters } from "./x11Letters";
 
 // Linux on X11, through xdotool. A whole glide is one xdotool run, chaining
 // moves and short sleeps, so the cursor moves smoothly without a process per
@@ -65,20 +66,24 @@ export function xdotoolScrollArgs(dx: number, dy: number): string[] {
 /** Accented capitals of Western European languages. */
 const ACCENTED_CAPITAL = /([\u00c0-\u00d6\u00d8-\u00de])/;
 
+function xdotoolTypeArgs(text: string, pace = letterMs(text)): string[] {
+	// xdotool waits only half as long as it is told.
+	return ["type", "--delay", String(pace * 2), "--", text];
+}
+
 /**
  * The xdotool runs that type a text. X hands apps an accented capital in lower case
  * unless Shift is down, so those are pressed with Shift, between the runs of text.
  */
 export function xdotoolTypeSteps(text: string): string[][] {
-	// xdotool waits only half as long as it is told.
-	const delayMs = String(letterMs(text) * 2);
+	const pace = letterMs(text);
 	return text
 		.split(ACCENTED_CAPITAL)
 		.filter(Boolean)
 		.map((part) =>
 			ACCENTED_CAPITAL.test(part)
 				? ["key", "--", `shift+U${part.charCodeAt(0).toString(16).padStart(4, "0")}`]
-				: ["type", "--delay", delayMs, "--", part],
+				: xdotoolTypeArgs(part, pace),
 		);
 }
 
@@ -112,6 +117,7 @@ export function createX11Input(options: {
 	/** X11 pixels back to display coordinates. */
 	fromNative?(point: ScreenPoint): ScreenPoint;
 	exec?: (args: string[]) => Promise<unknown>;
+	typeLetters?: ReturnType<typeof createX11Letters>;
 }): InputDriver {
 	const runXdotool =
 		options.exec ??
@@ -135,6 +141,7 @@ export function createX11Input(options: {
 	const xdotool = async (args: string[]): Promise<void> => {
 		await runXdotool(args);
 	};
+	const typeLetters = options.typeLetters ?? createX11Letters();
 	return {
 		glide: async (points, frameMs) => {
 			if (points.length)
@@ -157,6 +164,8 @@ export function createX11Input(options: {
 			if (args.length) await xdotool(args);
 		},
 		type: async (text) => {
+			const hasKeys = await typeLetters(text, (part) => xdotool(xdotoolTypeArgs(part)));
+			if (hasKeys) return;
 			for (const args of xdotoolTypeSteps(text)) await xdotool(args);
 		},
 		keys: (chord) => xdotool(["key", "--", xdotoolKey(chord)]),
