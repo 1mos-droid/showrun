@@ -17,10 +17,23 @@ type DemoTarget = Extract<DemoStep, { action: "drag" }>["to"];
 
 const selectorOf = (target: DemoTarget) => (typeof target === "string" ? target : undefined);
 
+/** A page's own elements are the surest, and then the words on them. */
+function targetOf({ selector, label, near, nearText, at, box }: PlannedStep) {
+	if (selector || !label) return selector ?? at;
+	const beside = near?.text ?? nearText;
+	return {
+		label,
+		...(beside ? { near: beside } : {}),
+		...(at ? { at } : {}),
+		// Only what was read in a picture has a box.
+		...(box ? { isRead: true } : {}),
+	};
+}
+
 /** The script for the next take. Chapters aren't played, so they are left out. */
 export function demoFromPlan(url: string, plan: readonly PlannedStep[]): Script {
 	const steps = plan.flatMap((step): DemoStep[] => {
-		const target = step.selector ?? step.at;
+		const target = targetOf(step);
 		const to = step.toSelector ?? step.to;
 		switch (step.action) {
 			case "chapter":
@@ -37,7 +50,8 @@ export function demoFromPlan(url: string, plan: readonly PlannedStep[]): Script 
 					return [{ action: "drag", target, to, durationMs: step.durationMs ?? 900 }];
 				break;
 			case "type":
-				if (target && step.text) return [{ action: "type", target, text: step.text }];
+				if (step.text)
+					return [{ action: "type", ...(target ? { target } : {}), text: step.text }];
 				break;
 			case "select":
 				if (step.selector)
@@ -81,8 +95,13 @@ export function stepsOfDemo(
 			...(pressMs === undefined ? {} : { pressMs: Math.round(pressMs) }),
 		};
 		const at = placeAt(pressMs ?? endMs);
-		const selector = "target" in step ? selectorOf(step.target) : undefined;
-		const element = selector ? { selector, at } : { at };
+		const target = "target" in step ? step.target : undefined;
+		const selector = target && selectorOf(target);
+		const element = {
+			at,
+			...(selector ? { selector } : {}),
+			...(typeof target === "object" && "label" in target ? { label: target.label } : {}),
+		};
 		switch (step.action) {
 			case "hover":
 				return { action: "move", ...times, ...element };

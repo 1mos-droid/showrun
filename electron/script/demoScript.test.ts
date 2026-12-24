@@ -130,7 +130,7 @@ outputs: [demo.mp4, demo.gif, guide/, chapters/*.gif]
 		["record: { window: }\nsteps: [{ click: Save }]", 'record: "window" needs a value'],
 		[
 			"record: { web: 'file:///etc/passwd' }\nsteps: [{ click: Save }]",
-			"address of a web page",
+			"address of a public https page",
 		],
 		["record: { window: A, screen: B }\nsteps: [{ click: Save }]", 'needs one of "window"'],
 	])("says what is wrong with %j", (script, message) => {

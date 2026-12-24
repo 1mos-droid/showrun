@@ -1,6 +1,7 @@
 import { FAILSAFE_SCHEMA, load, YAMLException } from "js-yaml";
 import type { AgentStepsTarget, PlannedStep } from "../../src/shared/agentSteps";
 import { parseChord } from "../../src/shared/keyChord";
+import { demoURL } from "../agentDemoNetwork";
 import { type Output, type OutputWords, readOutput, staysInside } from "./outputs";
 import { readArea, readPlace, readScroll, readSize, readTime, ScriptError } from "./scriptValues";
 
@@ -61,6 +62,20 @@ function need(words: Words, name: string, example: string): string {
 	return text;
 }
 
+/** The page that comes with Showrun, for trying things. */
+const SAMPLE_PAGE = "recordly:demo";
+
+/** Its own browser is for public pages, so that nobody's script reaches into a private network. */
+function checkPage(url: string) {
+	try {
+		demoURL(url);
+	} catch {
+		throw new ScriptError(
+			`"${url}" isn't the address of a public https page. For any other page, record your browser instead, like "window: My App".`,
+		);
+	}
+}
+
 function readRecord(value: unknown): AgentStepsTarget {
 	if (value === "screen") return { kind: "screen", name: "" };
 	if (!isMap(value))
@@ -89,8 +104,7 @@ function readRecord(value: unknown): AgentStepsTarget {
 		default: {
 			refuseOthers(words, ["web"]);
 			const url = need(words, "web", "https://example.com");
-			if (!/^https?:\/\/\S+$/i.test(url))
-				throw new ScriptError(`"${url}" isn't the address of a web page.`);
+			if (url !== SAMPLE_PAGE) checkPage(url);
 			return { kind: "web", url };
 		}
 	}

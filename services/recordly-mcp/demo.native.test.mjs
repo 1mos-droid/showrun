@@ -60,9 +60,10 @@ test(
  app.whenReady().then(async()=>{
  const controller=new AbortController();
  const output=await recordDemo({url:"recordly:demo",steps:[
- {action:"type",target:"#search",text:"Projects"},
- {action:"select",target:"#sort",value:"name"},
- {action:"click",target:"#options"},
+ {action:"click",target:{label:"Find a project"}},
+ {action:"type",text:"Projects"},
+ {action:"select",target:"#sort",value:"Project name"},
+ {action:"click",target:{label:"display options",near:"Sort by"}},
  {action:"drag",target:"#slider",to:{cx:.64,cy:.75},durationMs:820}
  ]},__dirname,controller.signal);
  writeFileSync(join(__dirname,"result.json"),JSON.stringify({focused,isolated,output}));
@@ -88,15 +89,17 @@ test(
 		assert.equal(isolated, true);
 		const path = join(dir, output.file);
 		const samples = JSON.parse(await readFile(path + ".cursor.json", "utf8"));
-		// The steps are saved too, with the page's elements, to record it again.
+		// The steps are saved too, with what they were on, to record it again.
 		const { target, steps } = JSON.parse(await readFile(path + ".steps.json", "utf8"));
 		assert.equal(target.url, "recordly:demo");
 		assert.deepEqual(
-			steps.map(({ action, selector }) => [action, selector]),
+			// JSON has no undefined.
+			steps.map(({ action, selector, label }) => [action, selector ?? label ?? null]),
 			[
-				["type", "#search"],
+				["click", "Find a project"],
+				["type", null],
 				["select", "#sort"],
-				["click", "#options"],
+				["click", "display options"],
 				["drag", "#slider"],
 			],
 		);
@@ -108,7 +111,7 @@ test(
 		assert.ok(new Set(held.map((s) => s.cx)).size >= 8);
 		// The options button reveals the blue range control on release. Decode
 		// the actual track pixels at 30 fps, separately from the input log.
-		const click = output.actions.find((a) => a.action === "click");
+		const click = output.actions.filter((a) => a.action === "click").at(-1);
 		const y = Math.round(held[0].cy * 720);
 		const x = Math.round(held[0].cx * 1280);
 		const width = 256;

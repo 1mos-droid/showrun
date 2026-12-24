@@ -72,7 +72,7 @@ When a button is gone, Showrun waits half a minute, ends with an error, and save
 | --- | --- |
 | `window: Taskbook` | The window with this title. `app: taskbook` helps when the title changes, and `size: 960x640` makes it this large first. |
 | `screen: DP-1` | This screen. `area: 1280x720 at 100,80` records only a part of it. |
-| `web: http://localhost:3000` | A web page, in a browser of its own that nobody sees. |
+| `web: https://example.com` | A public web page, in a browser of its own that nobody sees. For a page on your computer or behind a login, open it in your browser and record that `window`. |
 
 `record: screen` takes the whole main screen.
 
@@ -91,7 +91,7 @@ When a button is gone, Showrun waits half a minute, ends with an error, and save
 | `wait: 1.5s` | Waits. Showrun already waits by itself until the screen is ready. |
 | `switch to: Notes` | Brings a window to the front. |
 
-On web pages there are also `open: /pricing` and `choose: Blue`, and `element: "#color"` finds something without a label.
+With `web` there are also `open: /pricing` for another page of the same site, `choose: Blue` for a list, and `element: "#color"` for something without a label. It has no keys, no private text and only simple clicks.
 
 Any step can have a `note`, which becomes a sentence in the guide. `near: Budget` chooses between several buttons with the same label. `at: 25% 50%` is a place in the picture, for things that have no label.
 

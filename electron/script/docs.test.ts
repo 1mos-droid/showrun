@@ -31,7 +31,7 @@ describe("the page about demo scripts", () => {
 		for (const [file] of outputs) read("screen", "click: Save", file);
 		read("\n  window: A\n  app: a\n  size: 960x640", "click: Save\n    near: Budget");
 		read("\n  screen: DP-1\n  area: 1280x720 at 100,80", "scroll: down 5\n    over: Projects");
-		read("\n  web: http://localhost:3000", 'choose: Blue\n    element: "#color"');
-		read("\n  web: http://localhost:3000", "open: /pricing");
+		read("\n  web: https://example.com", 'choose: Blue\n    element: "#color"');
+		read("\n  web: https://example.com", "open: /pricing");
 	});
 });
