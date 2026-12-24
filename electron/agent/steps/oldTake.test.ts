@@ -1,0 +1,154 @@
+import { describe, expect, it, vi } from "vitest";
+import type { AgentStep } from "../../../src/shared/agentSteps";
+import type { Monitor } from "../hyprlandDesktop";
+import { boxOf, type Drawn, ICON, paint } from "./drawnScreen";
+import { findTarget } from "./findTarget";
+import { edgesOf, resize, sameScreen } from "./looks";
+import { readOldSteps } from "./oldTake";
+import { isUnchanged, lookAtScreen, monitorOf } from "./screenNow";
+
+const size = { width: 640, height: 400 };
+const button = { text: "New project", x: 500, y: 20 };
+const app: Drawn = {
+	labels: [{ text: "Projects", x: 20, y: 20 }, button],
+	icons: [
+		{ name: "bell", x: 380, y: 18 },
+		{ name: "bin", x: 100, y: 200 },
+	],
+};
+const share = (box: { x: number; y: number; width: number; height: number }) => ({
+	x: box.x / size.width,
+	y: box.y / size.height,
+	width: box.width / size.width,
+	height: box.height / size.height,
+});
+const point = (x: number, y: number) => ({ cx: x / size.width, cy: y / size.height });
+
+/** What the video shows from each of these times on. */
+async function* shown(video: [fromMs: number, Drawn][], timesMs: number[]) {
+	for (const ms of timesMs) {
+		const now = [...video].reverse().find(([from]) => from <= ms) ?? video[0];
+		// Videos of high-density screens have more pixels than the desktop has points.
+		yield resize(paint(now[1]), { width: 960, height: 600 });
+	}
+}
+
+const read = (steps: AgentStep[], video: [number, Drawn][]) =>
+	readOldSteps(steps, steps, { pictures: (timesMs) => shown(video, timesMs), size });
+
+describe("the last take", () => {
+	it("remembers what each step was on, and how the screen looked", async () => {
+		const box = boxOf(button);
+		const steps: AgentStep[] = [
+			{ id: "a", action: "chapter", startMs: 0, endMs: 0, note: "Start" },
+			{
+				id: "b",
+				action: "click",
+				startMs: 1000,
+				endMs: 1500,
+				pressMs: 1400,
+				at: point(540, 27),
+				label: button.text,
+				box: share(box),
+			},
+			{ id: "c", action: "type", startMs: 2000, endMs: 2500, text: "Website" },
+			{
+				id: "d",
+				action: "drag",
+				startMs: 3000,
+				endMs: 3900,
+				pressMs: 3300,
+				at: point(100 + ICON / 2, 200 + ICON / 2),
+				to: point(380 + ICON / 2, 18 + ICON / 2),
+			},
+		];
+		const dialog = { labels: [{ text: "Name", x: 200, y: 100 }], dark: true };
+		const old = await read(steps, [
+			[0, app],
+			[1420, dialog],
+			[2600, app],
+		]);
+		expect([...old.keys()]).toEqual(["b", "c", "d"]);
+		const target = old.get("b")?.target;
+		expect(target).toMatchObject({ label: "New project", size });
+		expect(target?.box?.x).toBeCloseTo(box.x);
+		// The typing began in the dialog, which had opened after the click.
+		const now = await read([steps[2]], [[0, dialog]]);
+		const [before, same] = [old.get("c")?.before, now.get("c")?.before];
+		if (!before || !same || !target) throw new Error("Nothing was read");
+		expect(sameScreen(before, same)).toBe(1);
+
+		const moved = { ...app, icons: [{ name: "bell", x: 40, y: 300 }] };
+		const screen = { edges: edgesOf(paint(moved)), read: async () => [] };
+		expect(await findTarget(target, screen)).toMatchObject({ how: "look" });
+		const end = old.get("d")?.end;
+		expect(end && (await findTarget(end, screen))?.at.x).toBeCloseTo(40 + ICON / 2, 0);
+	});
+
+	it("knows a menu that only opened under the pointer", async () => {
+		const at = point(309, 209);
+		const click: AgentStep = {
+			id: "a",
+			action: "click",
+			startMs: 1000,
+			endMs: 1500,
+			pressMs: 1450,
+			at,
+		};
+		const open: Drawn = { icons: [{ name: "menu item", x: 300, y: 200 }] };
+		const covered: Drawn = { icons: [{ name: "something else", x: 300, y: 200 }] };
+		const looks = async (video: [number, Drawn][]) =>
+			(await read([click], video)).get("a")?.target?.looks.length;
+		expect(
+			await looks([
+				[0, covered],
+				[1200, open],
+			]),
+		).toBe(1);
+		expect(await looks([[0, open]])).toBe(2);
+	});
+});
+
+describe("the screen now", () => {
+	const monitor = (name: string, x: number, width: number): Monitor => ({
+		name,
+		id: x,
+		focused: false,
+		x,
+		y: 0,
+		width,
+		height: 400,
+		imageScale: 1,
+	});
+
+	it("shows the recorded part of the right monitor", async () => {
+		const monitors = [monitor("left", 0, 800), monitor("right", 800, 640)];
+		const screenshot = vi.fn(async () => Buffer.from("a picture"));
+		const seen = await lookAtScreen(
+			{
+				desktop: { monitors: async () => monitors, screenshot },
+				ocr: async () => "",
+				decode: async () => paint(app),
+			},
+			{ x: 1280.4, y: 10, width: 200, height: 100 },
+		);
+		expect(screenshot).toHaveBeenCalledWith(
+			monitors[1],
+			expect.objectContaining({ scale: 1, format: "jpeg" }),
+		);
+		// Only the part that is on the screen, in whole points.
+		expect(seen.area).toEqual({ x: 1280, y: 10, width: 160, height: 100 });
+		expect(seen.picture.luma).toHaveLength(160 * 100);
+		expect(() => monitorOf(monitors, { x: 0, y: 900, width: 50, height: 50 })).toThrow(
+			"isn't on any screen",
+		);
+	});
+
+	it("doesn't mind a blinking caret", () => {
+		const before = paint(app);
+		const caret = { ...before, luma: before.luma.slice() };
+		for (let y = 60; y < 80; y++) caret.luma.fill(30, y * 640 + 100, y * 640 + 102);
+		expect(isUnchanged(before, caret)).toBe(true);
+		expect(isUnchanged(before, paint({ ...app, icons: [] }))).toBe(false);
+	});
+});

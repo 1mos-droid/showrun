@@ -1,13 +1,8 @@
 import type { AgentStep, AgentStepBox, AgentStepPoint } from "../../../src/shared/agentSteps";
-import { OCR_UPSCALE, prepareLuma } from "../ocrImage";
-import {
-	parseTesseractTsv,
-	type ScreenLine,
-	splitLabels,
-	type TesseractRunner,
-	type TextBox,
-} from "../screenText";
+import { OCR_UPSCALE } from "../ocrImage";
+import type { ScreenLine, TesseractRunner, TextBox } from "../screenText";
 import { labelAt, neighbourOf, neighbourOfPoint } from "./labels";
+import { boxAround, cutStrip, readStrip, type Strip } from "./strips";
 import type { GrayPicture } from "./videoPictures";
 
 // Which button or link a step was on, read from the video itself: the picture
@@ -25,9 +20,6 @@ const PARALLEL = 2;
 
 export type StepTarget = Pick<AgentStep, "label" | "box" | "near">;
 
-/** Part of a picture, and where it was in it. */
-type Strip = GrayPicture & { x: number; y: number; whole: { width: number; height: number } };
-
 type Reading = { label: ScreenLine | null; near?: ScreenLine };
 
 /** Steps on something whose name isn't known yet. */
@@ -36,45 +28,6 @@ export const lacksTarget = (step: AgentStep) =>
 	!step.label &&
 	!step.near &&
 	(step.action === "click" || step.action === "drag" || step.action === "move");
-
-function cutStrip(picture: GrayPicture, at: AgentStepPoint, scale: number): Strip {
-	const width = Math.min(picture.width, Math.round(STRIP.width * scale));
-	const height = Math.min(picture.height, Math.round(STRIP.height * scale));
-	const start = (fraction: number, whole: number, part: number) =>
-		Math.min(whole - part, Math.max(0, Math.round(fraction * whole - part / 2)));
-	const x = start(at.cx, picture.width, width);
-	const y = start(at.cy, picture.height, height);
-	const luma = new Uint8Array(width * height);
-	for (let row = 0; row < height; row++) {
-		const from = (y + row) * picture.width + x;
-		luma.set(picture.luma.subarray(from, from + width), row * width);
-	}
-	return { luma, width, height, x, y, whole: picture };
-}
-
-/** The labels in a strip, in the pixels of the whole picture. */
-async function readStrip(strip: Strip, scale: number, ocr: TesseractRunner) {
-	// On a high-density screen the letters are large enough as they are.
-	const enlarged = scale >= 1.5 ? 1 : OCR_UPSCALE;
-	const image = await prepareLuma(strip.luma, strip.width, strip.height, enlarged);
-	const place = <T extends TextBox>(box: T): T => ({
-		...box,
-		x: strip.x + box.x / enlarged,
-		y: strip.y + box.y / enlarged,
-		width: box.width / enlarged,
-		height: box.height / enlarged,
-	});
-	return splitLabels(parseTesseractTsv(await ocr(image)))
-		.map((line) => ({ ...place(line), words: line.words.map(place) }))
-		.filter((line) => {
-			// Text cut in half by the strip's edge reads as nonsense.
-			const above = strip.y > 0 && line.y <= strip.y + 1;
-			const below =
-				strip.y + strip.height < strip.whole.height &&
-				line.y + line.height >= strip.y + strip.height - 1;
-			return !above && !below;
-		});
-}
 
 /** Two boxes on the same spot, as when the pointer covers part of a label in one of them. */
 function overlap(a: TextBox, b: TextBox) {
@@ -120,7 +73,8 @@ export async function findStepTargets(
 
 	const read = async ({ step, at, strips }: Job, scale: number) => {
 		const reading = async (strip: Strip): Promise<Reading> => {
-			const lines = await readStrip(strip, scale, ocr);
+			// On a high-density screen the letters are large enough as they are.
+			const lines = await readStrip(strip, ocr, scale >= 1.5 ? 1 : OCR_UPSCALE);
 			const point = { x: at.cx * strip.whole.width, y: at.cy * strip.whole.height };
 			const label = labelAt(lines, point);
 			return {
@@ -158,7 +112,9 @@ export async function findStepTargets(
 	for await (const picture of pictures(moments.map(({ ms }) => ms))) {
 		const { job } = moments[next++];
 		const scale = recordedWidth ? picture.width / recordedWidth : 1;
-		job.strips.push(cutStrip(picture, job.at, scale));
+		const at = { x: job.at.cx * picture.width, y: job.at.cy * picture.height };
+		const size = { width: STRIP.width * scale, height: STRIP.height * scale };
+		job.strips.push(cutStrip(picture, boxAround(picture, at, size)));
 		if (--job.missing) continue;
 		const work = read(job, scale).finally(() => running.delete(work));
 		// A failure is thrown by one of the waits below, not as an unhandled one.
