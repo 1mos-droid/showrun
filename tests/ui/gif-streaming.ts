@@ -1,10 +1,8 @@
-import GIF from "gif.js";
 import { GifExporter } from "@/lib/exporter/gifExporter";
 import { StreamingVideoDecoder } from "@/lib/exporter/streamingDecoder";
 import { StreamingGifEncoder } from "@/lib/exporter/streamingGifEncoder";
 import type { ExportProgress } from "@/lib/exporter/types";
 
-const workerScript = new URL("gif.js/dist/gif.worker.js", import.meta.url).toString();
 type Decoder = {
 	tracks: {
 		ready: Promise<void>;
@@ -30,11 +28,8 @@ async function inspect(blob: Blob) {
 				canvas.width = image.displayWidth;
 				canvas.height = image.displayHeight;
 				context.drawImage(image, 0, 0);
-				const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-				let hash = 2166136261;
-				for (const byte of pixels) hash = Math.imul(hash ^ byte, 16777619) >>> 0;
 				frames.push({
-					hash,
+					hash: hashPixels(context, canvas.width, canvas.height),
 					duration: image.duration,
 					width: canvas.width,
 					height: canvas.height,
@@ -54,21 +49,24 @@ async function inspect(blob: Blob) {
 		decoder.close();
 	}
 }
-async function compare() {
-	const canvas = document.createElement("canvas");
-	canvas.width = canvas.height = 48;
-	const context = canvas.getContext("2d")!;
-	const streaming = new StreamingGifEncoder({ width: 48, height: 48, repeat: 0 });
-	const legacy = new GIF({
-		workers: 4,
-		width: 48,
-		height: 48,
-		quality: 10,
-		workerScript,
-		repeat: 0,
-		transparent: null,
-		dither: "FloydSteinberg",
-	});
+function hashPixels(context: CanvasRenderingContext2D, width: number, height: number) {
+	let hash = 2166136261;
+	for (const byte of context.getImageData(0, 0, width, height).data)
+		hash = Math.imul(hash ^ byte, 16777619) >>> 0;
+	return hash;
+}
+/** Encodes pictures with few colors, which a GIF can hold exactly, and plays them again. */
+async function encodePictures() {
+	const makeCanvas = () => {
+		const canvas = document.createElement("canvas");
+		canvas.width = canvas.height = 48;
+		return { canvas, context: canvas.getContext("2d")! };
+	};
+	const { canvas, context } = makeCanvas();
+	// What the renderer leaves clear is black in the GIF.
+	const onBlack = makeCanvas();
+	const encoder = new StreamingGifEncoder({ width: 48, height: 48, repeat: 0 });
+	const pictures: number[] = [];
 	try {
 		for (let i = 0; i < 24; i++) {
 			context.clearRect(0, 0, 48, 48);
@@ -78,21 +76,18 @@ async function compare() {
 			context.fillStyle = "#fff";
 			context.fillRect(i, i, 10, 10);
 			context.globalAlpha = 1;
-			legacy.addFrame(canvas, { delay: 40, copy: true });
-			await streaming.addFrame(canvas, 40);
+			onBlack.context.fillStyle = "#000";
+			onBlack.context.fillRect(0, 0, 48, 48);
+			onBlack.context.drawImage(canvas, 0, 0);
+			pictures.push(hashPixels(onBlack.context, 48, 48));
+			await encoder.addFrame(canvas, 40);
 		}
-		const streamed = await streaming.finish();
-		const original = await new Promise<Blob>((resolve) => {
-			legacy.on("finished", resolve);
-			legacy.render();
-		});
-		return { streamed: await inspect(streamed), original: await inspect(original) };
+		return { gif: await inspect(await encoder.finish()), pictures };
 	} finally {
-		streaming.abort();
-		legacy.abort();
+		encoder.abort();
 	}
 }
-async function exportVideo(estimate = false) {
+async function exportVideo() {
 	const progress: ExportProgress[] = [];
 	const exporter = new GifExporter({
 		videoUrl: new URL("./fixtures/filmstrip.mp4", import.meta.url).href,
@@ -109,7 +104,6 @@ async function exportVideo(estimate = false) {
 		cropRegion: { x: 0, y: 0, width: 1, height: 1 },
 		onProgress: (update) => progress.push(update),
 	});
-	if (estimate) return exporter.estimateSize();
 	const result = await exporter.export();
 	if (!result.success || !result.blob) throw new Error(result.error || "Export failed");
 	return {
@@ -133,9 +127,7 @@ async function compareSampleDecode() {
 		canvas.width = frame.displayWidth;
 		canvas.height = frame.displayHeight;
 		context.drawImage(frame, 0, 0);
-		let hash = 2166136261;
-		for (const byte of context.getImageData(0, 0, canvas.width, canvas.height).data)
-			hash = Math.imul(hash ^ byte, 16777619) >>> 0;
+		const hash = hashPixels(context, canvas.width, canvas.height);
 		return { hash, exportTimestampUs, sourceTimestampMs, cursorTimestampMs };
 	};
 	type FrameInspection = ReturnType<typeof inspectFrame>;
@@ -174,8 +166,7 @@ function button(id: string, run: () => Promise<unknown>) {
 		}
 	};
 }
-button("encode", compare);
-button("export", () => exportVideo());
-button("estimate", () => exportVideo(true));
+button("encode", encodePictures);
+button("export", exportVideo);
 
 button("sample-decode", compareSampleDecode);

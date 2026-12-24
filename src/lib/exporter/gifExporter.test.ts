@@ -535,12 +535,10 @@ describe("Property 7: MP4 Export Regression", () => {
 	});
 });
 
-const estimateMocks = vi.hoisted(() => ({
-	duration: 10,
+const exportMocks = vi.hoisted(() => ({
 	renderFrame: vi.fn(async () => {}),
 	destroyRenderer: vi.fn(),
 	destroyDecoder: vi.fn(),
-	optimize: vi.fn(),
 	encode: true,
 	frames: 0,
 }));
@@ -548,16 +546,16 @@ vi.mock("./frameRenderer", () => ({
 	FrameRenderer: class {
 		initialize = async () => {};
 		cancelPendingMedia = () => {};
-		renderFrame = estimateMocks.renderFrame;
+		renderFrame = exportMocks.renderFrame;
 		getCanvas = () => ({});
-		destroy = estimateMocks.destroyRenderer;
+		destroy = exportMocks.destroyRenderer;
 	},
 }));
 vi.mock("./streamingDecoder", () => ({
 	StreamingVideoDecoder: class {
 		cancelled = false;
-		loadMetadata = async () => ({ width: 100, height: 100, duration: estimateMocks.duration });
-		getEffectiveDuration = () => estimateMocks.duration;
+		loadMetadata = async () => ({ width: 100, height: 100, duration: 10 });
+		getEffectiveDuration = () => 10;
 		async decodeAll(
 			_fps: number,
 			_trims: unknown,
@@ -566,38 +564,23 @@ vi.mock("./streamingDecoder", () => ({
 		) {
 			for (let i = 0; i < 500 && !this.cancelled; i++) await onFrame(null, i * 1000, i, i);
 		}
-		async decodeSampleWindow(
-			fps: number,
-			_trims: unknown,
-			_speeds: unknown,
-			onFrame: (...args: unknown[]) => Promise<void>,
-			_clips: unknown,
-			start: number,
-			count: number,
-		) {
-			for (let i = start; i < start + count && !this.cancelled; i++)
-				await onFrame(null, (i * 1_000_000) / fps, (i * 1000) / fps, (i * 1000) / fps);
-		}
 
 		cancel() {
 			this.cancelled = true;
 		}
-		destroy = estimateMocks.destroyDecoder;
+		destroy = exportMocks.destroyDecoder;
 	},
 }));
 vi.mock("./streamingGifEncoder", () => ({
 	StreamingGifEncoder: class {
-		frameBytes: number[] = [];
 		rejectEncoding?: (error: Error) => void;
 		constructor(private config: { onFrameEncoded?: (completed: number) => void }) {}
 		async addFrame() {
-			// The first frame of a place is large, as nothing of it is on the screen.
-			this.frameBytes.push(estimateMocks.frames % 20 === 0 ? 40 : 2);
-			estimateMocks.frames++;
-			this.config.onFrameEncoded?.(estimateMocks.frames);
+			exportMocks.frames++;
+			this.config.onFrameEncoded?.(exportMocks.frames);
 		}
 		finish() {
-			return estimateMocks.encode
+			return exportMocks.encode
 				? Promise.resolve(new Blob([new Uint8Array(100)]))
 				: new Promise<Blob>((_resolve, reject) => {
 						this.rejectEncoding = reject;
@@ -608,9 +591,8 @@ vi.mock("./streamingGifEncoder", () => ({
 		}
 	},
 }));
-vi.mock("./gifOptimization", () => ({ optimizeGif: estimateMocks.optimize }));
 
-describe("GIF pre-export size estimation", () => {
+describe("GIF export", () => {
 	const config: GifExporterConfig = {
 		videoUrl: "video.mp4",
 		width: 100,
@@ -627,16 +609,10 @@ describe("GIF pre-export size estimation", () => {
 	};
 	beforeEach(() => {
 		vi.stubGlobal("navigator", { hardwareConcurrency: 4 });
-		estimateMocks.duration = 10;
-		estimateMocks.frames = 0;
-		estimateMocks.encode = true;
+		exportMocks.frames = 0;
+		exportMocks.encode = true;
 		vi.clearAllMocks();
-		estimateMocks.renderFrame.mockImplementation(async () => {});
-		estimateMocks.optimize.mockResolvedValue({
-			blob: new Blob([new Uint8Array(40)]),
-			status: "optimized",
-			reductionPercent: 60,
-		});
+		exportMocks.renderFrame.mockImplementation(async () => {});
 	});
 	afterEach(() => vi.unstubAllGlobals());
 
@@ -653,19 +629,19 @@ describe("GIF pre-export size estimation", () => {
 	});
 
 	it("settles cancellation while export workers drain", async () => {
-		estimateMocks.encode = false;
+		exportMocks.encode = false;
 		const exporter = new GifExporter(config);
 		const result = exporter.export();
-		await vi.waitFor(() => expect(estimateMocks.frames).toBe(500));
+		await vi.waitFor(() => expect(exportMocks.frames).toBe(500));
 		exporter.cancel();
 		await expect(result).resolves.toMatchObject({ success: false });
-		expect(estimateMocks.destroyRenderer).toHaveBeenCalledOnce();
-		expect(estimateMocks.destroyDecoder).toHaveBeenCalledOnce();
+		expect(exportMocks.destroyRenderer).toHaveBeenCalledOnce();
+		expect(exportMocks.destroyDecoder).toHaveBeenCalledOnce();
 	});
 
 	it("waits for an active export render before destroying resources on cancellation", async () => {
 		let completeFrame!: () => void;
-		estimateMocks.renderFrame.mockImplementationOnce(
+		exportMocks.renderFrame.mockImplementationOnce(
 			() =>
 				new Promise<void>((resolve) => {
 					completeFrame = resolve;
@@ -675,111 +651,10 @@ describe("GIF pre-export size estimation", () => {
 		const result = exporter.export();
 		await vi.waitFor(() => expect(completeFrame).toBeTypeOf("function"));
 		exporter.cancel();
-		expect(estimateMocks.destroyRenderer).not.toHaveBeenCalled();
+		expect(exportMocks.destroyRenderer).not.toHaveBeenCalled();
 		completeFrame();
 		await expect(result).resolves.toMatchObject({ success: false });
-		expect(estimateMocks.destroyRenderer).toHaveBeenCalledOnce();
-		expect(estimateMocks.frames).toBe(0);
-	});
-
-	it("encodes frames from three places and counts one whole picture and the rest by their changes", async () => {
-		const estimate = await new GifExporter(config).estimateSize();
-		expect(estimate).toEqual({
-			originalBytes: 40 + 299 * 2,
-			optimizedBytes: Math.round((40 + 299 * 2) * 0.4),
-			reductionPercent: 60,
-			sampleFrames: 60,
-			totalFrames: 300,
-		});
-		expect(estimateMocks.frames).toBe(60);
-		const times = (estimateMocks.renderFrame.mock.calls as unknown[][]).map((call) => call[4]);
-		expect([times[0], times[20], times[40]]).toEqual([
-			0,
-			(140 * 1_000_000) / 30,
-			(280 * 1_000_000) / 30,
-		]);
-		expect(times[59]).toBe((299 * 1_000_000) / 30);
-		expect(estimateMocks.optimize).toHaveBeenCalledWith(
-			expect.objectContaining({ size: 100 }),
-			expect.any(AbortSignal),
-		);
-		expect(estimateMocks.destroyRenderer).toHaveBeenCalledOnce();
-		expect(estimateMocks.destroyDecoder).toHaveBeenCalledOnce();
-	});
-
-	it("uses 60 frames at 10 FPS too", async () => {
-		await new GifExporter({ ...config, frameRate: 10 }).estimateSize();
-		expect(estimateMocks.frames).toBe(60);
-	});
-
-	it("samples the entire very short export without extrapolating extra frames", async () => {
-		estimateMocks.duration = 0.1;
-		await expect(new GifExporter(config).estimateSize()).resolves.toMatchObject({
-			originalBytes: 44,
-			optimizedBytes: 18,
-			sampleFrames: 3,
-			totalFrames: 3,
-		});
-	});
-
-	it("rejects a pre-aborted request without encoding", async () => {
-		const controller = new AbortController();
-		controller.abort();
-		await expect(new GifExporter(config).estimateSize(controller.signal)).rejects.toMatchObject(
-			{ name: "AbortError" },
-		);
-		expect(estimateMocks.frames).toBe(0);
-	});
-
-	it("settles cancellation while the encoder is draining", async () => {
-		estimateMocks.encode = false;
-		const exporter = new GifExporter(config);
-		const result = exporter.estimateSize();
-		await vi.waitFor(() => expect(estimateMocks.frames).toBe(60));
-		exporter.cancel();
-		await expect(result).rejects.toMatchObject({ name: "AbortError" });
-		expect(estimateMocks.optimize).not.toHaveBeenCalled();
-	});
-
-	it("defers renderer cleanup until an in-flight frame has settled after abort", async () => {
-		let completeFrame!: () => void;
-		estimateMocks.renderFrame.mockImplementationOnce(
-			() =>
-				new Promise<void>((resolve) => {
-					completeFrame = resolve;
-				}),
-		);
-		const controller = new AbortController();
-		const result = new GifExporter(config).estimateSize(controller.signal);
-		await vi.waitFor(() => expect(completeFrame).toBeTypeOf("function"));
-		controller.abort();
-		await expect(result).rejects.toMatchObject({ name: "AbortError" });
-		expect(estimateMocks.destroyRenderer).not.toHaveBeenCalled();
-		completeFrame();
-		await vi.waitFor(() => expect(estimateMocks.destroyRenderer).toHaveBeenCalledOnce());
-		expect(estimateMocks.frames).toBe(0);
-	});
-
-	it("bounds a stalled encoder with a timeout", async () => {
-		vi.useFakeTimers();
-		try {
-			estimateMocks.encode = false;
-			const result = new GifExporter(config).estimateSize();
-			const rejected = expect(result).rejects.toMatchObject({ name: "AbortError" });
-			await vi.advanceTimersByTimeAsync(0);
-			expect(estimateMocks.frames).toBe(60);
-			await vi.advanceTimersByTimeAsync(45_000);
-			await rejected;
-			expect(estimateMocks.destroyRenderer).toHaveBeenCalledOnce();
-		} finally {
-			vi.useRealTimers();
-		}
-	});
-
-	it("does not report a fabricated 0% reduction when optimization fails", async () => {
-		estimateMocks.optimize.mockResolvedValue({ status: "failed" });
-		await expect(new GifExporter(config).estimateSize()).rejects.toThrow(
-			"GIF size estimation failed",
-		);
+		expect(exportMocks.destroyRenderer).toHaveBeenCalledOnce();
+		expect(exportMocks.frames).toBe(0);
 	});
 });

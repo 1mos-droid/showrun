@@ -412,9 +412,6 @@
 		"exportVideo": "Xuất {{format}}",
 		"reportBug": "Báo lỗi",
 		"starOnGithub": "Đánh dấu sao trên GitHub",
-		"estimatedFileSize": "Dung lượng tệp dự kiến",
-		"estimating": "Đang tính…",
-		"estimateUnavailable": "Chưa có",
 		"format": "Định dạng",
 		"resolutionTitle": "Độ phân giải",
 		"advanced": "Nâng cao",
@@ -431,7 +428,7 @@
 			"hint": "Lưu tệp .srt và .vtt cùng thư mục với video đã xuất."
 		},
 		"size": "Kích thước",
-		"optimizeTargetHint": "Cố gắng giảm 90% dung lượng bằng cách giảm số màu và độ phân giải. Kết quả thực tế có thể khác.",
+		"optimizeTargetHint": "Cố gắng giảm một nửa dung lượng bằng cách giảm số màu và độ phân giải. Kết quả thực tế có thể khác.",
 		"optimizeSize": "Giảm dung lượng",
 		"optimizeSizeFailed": "Không tối ưu được. Đã giữ lại GIF gốc.",
 		"optimizeSizeSaved": "Đã giảm {{size}} (nhỏ hơn {{percent}}%)",

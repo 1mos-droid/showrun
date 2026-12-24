@@ -209,7 +209,7 @@ for (const plan of ["free", "pro", "loading", "unavailable"] as const) {
 		await expect(page.getByText(/^Estimated: /)).toHaveCount(0);
 		await expect(
 			page.getByText(
-				"Targets 90% smaller by reducing colors and resolution. Actual size may vary.",
+				"Aims for half the size by reducing colors and resolution. Actual size may vary.",
 			),
 		).toBeVisible();
 		await expect(page.getByText("Export complete", { exact: true })).toHaveCount(0);

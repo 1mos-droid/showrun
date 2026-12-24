@@ -204,11 +204,3 @@ export function buildGifFrameRendererConfig(
 		cursorIdleHide: config.cursorIdleHide,
 	};
 }
-
-export interface GifSizeEstimate {
-	originalBytes: number;
-	optimizedBytes: number;
-	reductionPercent: number;
-	sampleFrames: number;
-	totalFrames: number;
-}

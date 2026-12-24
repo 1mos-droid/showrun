@@ -412,9 +412,6 @@
 		"exportVideo": "{{format}}を書き出し",
 		"reportBug": "不具合を報告",
 		"starOnGithub": "GitHubでスターを付ける",
-		"estimatedFileSize": "推定ファイルサイズ",
-		"estimating": "計算中…",
-		"estimateUnavailable": "取得できません",
 		"format": "形式",
 		"resolutionTitle": "解像度",
 		"advanced": "詳細設定",
@@ -431,7 +428,7 @@
 			"hint": "書き出した動画と同じ場所に.srtと.vttファイルを保存します。"
 		},
 		"size": "サイズ",
-		"optimizeTargetHint": "色数と解像度を減らし、90%のサイズ削減を目指します。実際のサイズは異なる場合があります。",
+		"optimizeTargetHint": "色数と解像度を減らし、半分のサイズを目指します。実際のサイズは異なる場合があります。",
 		"optimizeSize": "サイズを最適化",
 		"optimizeSizeFailed": "最適化できませんでした。元のGIFを保持しました。",
 		"optimizeSizeSaved": "{{size}}削減（{{percent}}%縮小）",

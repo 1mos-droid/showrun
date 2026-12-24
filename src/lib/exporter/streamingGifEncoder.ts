@@ -22,8 +22,6 @@ type Slot = { worker: Worker; index: number | null; timer?: ReturnType<typeof se
 type Waiter = { resolve: (slot: Slot) => void; reject: (error: Error) => void };
 
 export class StreamingGifEncoder {
-	/** How many bytes each frame became. */
-	readonly frameBytes: number[] = [];
 	private slots: Slot[] = [];
 	private available: Slot[] = [];
 	private waiters: Waiter[] = [];
@@ -158,7 +156,6 @@ export class StreamingGifEncoder {
 			if (slot.index === null || index !== slot.index || !bytes?.byteLength)
 				throw new Error("Invalid encoded GIF frame");
 			this.parts[index] = new Blob([bytes]);
-			this.frameBytes[index] = bytes.byteLength;
 			clearTimeout(slot.timer);
 			slot.index = null;
 			this.completed++;

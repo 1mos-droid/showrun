@@ -15,7 +15,6 @@ import type {
 } from "@/lib/exporter";
 import { GIF_FRAME_RATES, GIF_SIZE_PRESETS, MP4_FRAME_RATES } from "@/lib/exporter";
 import { PAID_PLANS } from "@/shared/paidPlans";
-import type { GifSizeEstimateState } from "./export/useGifSizeEstimate";
 import { isValidCustomExportResolution } from "./exportDimensions";
 import { GifOptimizeSizeCheckbox } from "./GifOptimizeSizeCheckbox";
 import { ExportChoices } from "./settings/ExportChoices";
@@ -48,7 +47,6 @@ interface ExportSettingsMenuProps {
 	mp4OutputDimensions?: Record<ExportQuality, { width: number; height: number }>;
 	gifFrameRate: GifFrameRate;
 	onGifFrameRateChange?: (rate: GifFrameRate) => void;
-	gifSizeEstimate?: GifSizeEstimateState | null;
 	gifOptimizeSize?: boolean;
 	onGifOptimizeSizeChange?: (enabled: boolean) => void;
 	gifLoop: boolean;
@@ -424,7 +422,7 @@ export function ExportSettingsMenu({
 								<span className="block">
 									{tSettings(
 										"export.optimizeTargetHint",
-										"Targets 90% smaller by reducing colors and resolution. Actual size may vary.",
+										"Aims for half the size by reducing colors and resolution. Actual size may vary.",
 									)}
 								</span>
 							</Description>

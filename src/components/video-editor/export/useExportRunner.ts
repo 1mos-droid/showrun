@@ -12,14 +12,11 @@ import type { ExportBranchContext, ExportOptions } from "./exportBranchContext";
 import { getExportFileName } from "./exportFileName";
 import { type PendingExportSave, writeSmokeExportReport } from "./exportPersistence";
 import { type ExportRunnerInput, showExportErrorToast } from "./exportRunnerSupport";
-import { stopGifSizeEstimates } from "./gifEstimateCache";
 import { runGifExport } from "./runGifExport";
 import { runMp4Export } from "./runMp4Export";
-import { useGifSizeEstimate } from "./useGifSizeEstimate";
 import { partOfVideo } from "./videoPart";
 
 export function useExportRunner(input: ExportRunnerInput) {
-	useGifSizeEstimate(input);
 	const billing = useOptionalBilling();
 	const billingRef = useRef(billing);
 	billingRef.current = billing;
@@ -120,11 +117,6 @@ export function useExportRunner(input: ExportRunnerInput) {
 			const smokeExportStartedAt = smokeExportConfig.enabled ? performance.now() : null;
 
 			try {
-				// Drain preview estimates before real exports claim decoder/GPU/encoder resources.
-				diagnostics.stage("drain-gif-preview");
-				await stopGifSizeEstimates();
-				if (exportWasCancelled()) return;
-
 				// Get preview CONTAINER dimensions for scaling
 				diagnostics.stage("prepare-preview");
 				const playbackRef = videoPlaybackRef.current;

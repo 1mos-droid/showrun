@@ -394,9 +394,6 @@
 		"exportVideo": "{{format}} 내보내기",
 		"reportBug": "버그 신고",
 		"starOnGithub": "GitHub에서 별표 주기",
-		"estimatedFileSize": "예상 파일 크기",
-		"estimating": "계산 중…",
-		"estimateUnavailable": "사용 불가",
 		"format": "형식",
 		"resolutionTitle": "해상도",
 		"advanced": "고급",
@@ -413,7 +410,7 @@
 			"hint": "내보낸 동영상과 같은 위치에 .srt 및 .vtt 파일을 저장합니다."
 		},
 		"size": "크기",
-		"optimizeTargetHint": "색상 수와 해상도를 줄여 크기를 90% 줄이는 것을 목표로 합니다. 실제 크기는 다를 수 있습니다.",
+		"optimizeTargetHint": "색상 수와 해상도를 줄여 크기를 절반으로 줄이는 것을 목표로 합니다. 실제 크기는 다를 수 있습니다.",
 		"optimizeSize": "크기 최적화",
 		"optimizeSizeFailed": "최적화할 수 없습니다. 원본 GIF를 유지했습니다.",
 		"optimizeSizeSaved": "{{size}} 절약 ({{percent}}% 감소)",

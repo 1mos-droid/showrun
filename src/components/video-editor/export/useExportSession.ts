@@ -3,7 +3,6 @@ import type { ExportFormat, ExportProgress } from "@/lib/exporter";
 import type { GifOptimizationSummary } from "@/lib/exporter/gifOptimization";
 import { resolveExportProgressUpdate, resolveSavingExportProgress } from "../exportProgressState";
 import type { PendingExportSave } from "./exportPersistence";
-import type { GifSizeEstimateState } from "./useGifSizeEstimate";
 
 export type CancelableExporter = { cancel(): void };
 /** What an export makes. */
@@ -14,7 +13,6 @@ export function useExportSession() {
 		import("../dashboard/libraryExportHistory").LibraryExportIdentity | null
 	>(null);
 	const [mp4SizeEstimate, setMp4SizeEstimate] = useState<number | null>(null);
-	const [gifSizeEstimate, setGifSizeEstimate] = useState<GifSizeEstimateState | null>(null);
 	const [gifOptimization, setGifOptimization] = useState<GifOptimizationSummary | null>(null);
 	const [isOptimizingGif, setIsOptimizingGif] = useState(false);
 	const [isExporting, setIsExporting] = useState(false);
@@ -64,8 +62,6 @@ export function useExportSession() {
 		exportIdentityRef,
 		mp4SizeEstimate,
 		setMp4SizeEstimate,
-		gifSizeEstimate,
-		setGifSizeEstimate,
 		gifOptimization,
 		setGifOptimization,
 		isOptimizingGif,

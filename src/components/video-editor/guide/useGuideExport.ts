@@ -4,7 +4,6 @@ import { getActiveLocale, translate } from "@/i18n/runtime";
 import { splitTakeName } from "@/shared/takeName";
 import { safeFileName } from "../export/exportFileName";
 import type { FinishedVideo } from "../export/finishedFrames";
-import { stopGifSizeEstimates } from "../export/gifEstimateCache";
 import type { TakeSteps } from "../steps/useTakeSteps";
 import { drawGuide } from "./drawGuide";
 import { planGuide } from "./guidePlan";
@@ -48,7 +47,6 @@ export function useGuideExport(input: FinishedVideo, take: TakeSteps) {
 				});
 			};
 			try {
-				await stopGifSizeEstimates();
 				const file = await take.read();
 				if (isOver()) return;
 				const plan = planGuide({

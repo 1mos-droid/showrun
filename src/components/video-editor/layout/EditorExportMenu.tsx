@@ -288,7 +288,6 @@ export function EditorExportMenu(props: Props) {
 			onExportQualityChange={setExportQuality}
 			gifFrameRate={gifFrameRate}
 			onGifFrameRateChange={setGifFrameRate}
-			gifSizeEstimate={exportSession.gifSizeEstimate}
 			gifOptimizeSize={gifOptimizeSize}
 			onGifOptimizeSizeChange={setGifOptimizeSize}
 			gifLoop={gifLoop}
