@@ -45,6 +45,15 @@ Agent control works on Windows, macOS and Linux (X11, Hyprland, GNOME, KDE and o
 | Linux on Hyprland | Hyprland, `ydotool` (with `ydotoold` running), `wtype`, `grim` | Those four |
 | GNOME, KDE and other Wayland desktops | The system's RemoteDesktop and Screenshot portals, through Showrun's portal helper | Nothing. The desktop asks once to allow remote control. |
 
+What was tested in December 2026, with a real app and Showrun's own test (`tests/desktop-control`):
+
+| Desktop | Mouse, keyboard, windows and screenshots | Shoot a demo again |
+| --- | --- | --- |
+| Windows Server 2025 | Works | Works |
+| macOS 26 on Apple silicon | Works | Worked from start to end. A later run stopped early, and the fix for that was only tested on Linux so far. |
+| Linux on X11 | Works | Works |
+| Hyprland, GNOME, KDE and other Wayland desktops | Not part of this test | Not part of this test |
+
 Agents can also read the text on screen and click a button by its label. English works without installing anything. For another language, install Tesseract with that language's data and set `SHOWRUN_OCR_LANG`, for example to `deu` for German.
 
 1. Turn on **Desktop control** in Connect agents. Agents you connect there get the desktop tools straight away. You can also start Showrun with `SHOWRUN_AGENT_CONTROL=1`, which keeps it on.
