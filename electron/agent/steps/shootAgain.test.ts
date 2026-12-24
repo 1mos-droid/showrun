@@ -587,7 +587,7 @@ describe.concurrent("shooting a script", () => {
 		await nobody(setup, { last });
 		await setup.until(({ phase }) => phase === "saving");
 		const next = await setup.shoot.takeOver("/videos/new.mp4");
-		expect(next).toBe("/projects/first Demo.showrun");
+		expect(next).toBe(path.join("/projects", "first Demo.showrun"));
 	});
 
 	it("opens nothing else when a first take was ended early", async () => {

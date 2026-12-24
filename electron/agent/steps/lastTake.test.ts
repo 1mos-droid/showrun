@@ -53,7 +53,8 @@ describe("the last take", () => {
 	describe("of a project", () => {
 		let dir: string;
 		beforeAll(() => {
-			dir = fs.mkdtempSync(path.join(os.tmpdir(), "last-take-"));
+			// The system may give a short or linked name, and projects are saved with the real one.
+			dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "last-take-")));
 		});
 		afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 		const click: AgentStep = { id: "b", action: "click", startMs: 0, endMs: 9, pressMs: 5 };
