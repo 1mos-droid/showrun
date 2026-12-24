@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import type { Chord } from "../../../src/shared/keyChord";
 import type { ScreenPoint } from "../../ipc/cursor/linuxWaylandPointer";
 import type { InputDriver } from "../electronDesktop";
+import { typeLetters } from "../handPace";
 import { keepLineHelper, type LineHelper, startLineHelper } from "./lineHelper";
 
 // Windows, through its own SendInput, from one long-running PowerShell
@@ -229,9 +230,12 @@ export function createWindowsInput(options: {
 		scroll: async (dx, dy) => {
 			await send(`wheel ${dx} ${dy}`);
 		},
-		type: async (text) => {
-			await send(`text ${Buffer.from(text, "utf8").toString("base64")}`);
-		},
+		type: (text) =>
+			typeLetters(
+				text,
+				(letters) => send(`text ${Buffer.from(letters, "utf8").toString("base64")}`),
+				sleep,
+			),
 		keys: async (chord) => {
 			await send(windowsKeysCommand(chord));
 		},

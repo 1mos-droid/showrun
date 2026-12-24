@@ -1,6 +1,7 @@
 import type { Chord } from "../../../src/shared/keyChord";
 import type { ScreenPoint } from "../../ipc/cursor/linuxWaylandPointer";
 import type { InputDriver } from "../electronDesktop";
+import { typeLetters } from "../handPace";
 import type { MouseButton } from "../hyprlandDesktop";
 import { keepLineHelper, type LineHelper } from "./lineHelper";
 
@@ -68,7 +69,10 @@ export function macWindowNumber(address: string): string {
 	return match[1];
 }
 
-export function createMacInput(start: () => LineHelper | Promise<LineHelper>): InputDriver {
+export function createMacInput(
+	start: () => LineHelper | Promise<LineHelper>,
+	sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+): InputDriver {
 	// A new helper sees a permission that was granted since the last one started.
 	const helper = keepLineHelper(start, /stopped|did not start|Could not start|permission/);
 	const button = (name: MouseButton, action: "click" | "down" | "up", count = 1) =>
@@ -79,9 +83,12 @@ export function createMacInput(start: () => LineHelper | Promise<LineHelper>): I
 		},
 		button,
 		scroll: (dx, dy) => helper.send(`scroll ${Math.round(dx)} ${Math.round(dy)}`),
-		type: async (text) => {
-			if (text) await helper.send(`type ${Buffer.from(text, "utf8").toString("base64")}`);
-		},
+		type: (text) =>
+			typeLetters(
+				text,
+				(letters) => helper.send(`type ${Buffer.from(letters, "utf8").toString("base64")}`),
+				sleep,
+			),
 		keys: async (chord) => helper.send(macKeysCommand(chord)),
 		focus: async (window) => helper.send(`focus ${macWindowNumber(window.address)}`),
 		close: () => helper.close(),

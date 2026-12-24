@@ -55,13 +55,16 @@ describe("macOS commands", () => {
 describe("createMacInput", () => {
 	it("sends one line per action", async () => {
 		const child = fakeHelperProcess();
-		const input = createMacInput(() => startLineHelper({ name: "test", spawn: () => child }));
+		const input = createMacInput(
+			() => startLineHelper({ name: "test", spawn: () => child }),
+			async () => undefined,
+		);
 		await input.button("left", "down");
 		await input.glide([{ x: 5, y: 6 }], 16);
 		await input.button("left", "up");
 		await input.button("right", "click");
 		await input.scroll(0, 3);
-		await input.type('"日本" 🎬\n');
+		await input.type("日 🎬\n");
 		await input.type("");
 		await input.keys({ modifiers: ["super"], key: "a" });
 		await input.focus(window("window:77:0"));
@@ -71,7 +74,9 @@ describe("createMacInput", () => {
 			"button left up 1",
 			"button right click 1",
 			"scroll 0 3",
-			`type ${Buffer.from('"日本" 🎬\n').toString("base64")}`,
+			...["日", " ", "🎬", "\n"].map(
+				(letter) => `type ${Buffer.from(letter).toString("base64")}`,
+			),
 			"keys super char:a",
 			"focus 77",
 		]);

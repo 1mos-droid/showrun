@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import { onTheWay, travelMs, whileDragging } from "./agent/handPace";
 
 export const width = 1280,
 	height = 720;
@@ -140,21 +141,16 @@ export async function play(
 	}
 	async function glide(end: Point, dragMs?: number) {
 		const start = current;
-		const dx = end.x - start.x,
-			dy = end.y - start.y;
-		const length = Math.hypot(dx, dy);
-		const duration = dragMs ?? Math.round(145 + 142 * Math.log2(1 + length / 140));
-		const bend = dragMs ? 0 : Math.min(0.1, 62 / (length || 1)) * (dy > 0 ? -1 : 1);
+		const duration = dragMs ?? travelMs(Math.hypot(end.x - start.x, end.y - start.y));
 		const began = clock();
 		for (;;) {
 			const u = Math.min(1, (clock() - began) / duration);
-			const s = dragMs ? u * u * (3 - 2 * u) : u ** 3 * (10 - 15 * u + 6 * u * u);
-			const arc = 4 * bend * s * (1 - s);
+			const { x, y } = (dragMs ? whileDragging : onTheWay)(start, end, u);
 			await mouse(
 				"mouseMoved",
 				{
-					x: Math.min(width - 1, Math.max(0, Math.round(start.x + dx * s - dy * arc))),
-					y: Math.min(height - 1, Math.max(0, Math.round(start.y + dy * s + dx * arc))),
+					x: Math.min(width - 1, Math.max(0, Math.round(x))),
+					y: Math.min(height - 1, Math.max(0, Math.round(y))),
 				},
 				Boolean(dragMs),
 			);

@@ -50,11 +50,11 @@ describe("xdotool commands", () => {
 	});
 
 	it("holds Shift for accented capitals, which X would otherwise type in lower case", () => {
-		expect(xdotoolTypeSteps("Hello")).toEqual([["type", "--delay", "12", "--", "Hello"]]);
+		expect(xdotoolTypeSteps("Hello")).toEqual([["type", "--delay", "60", "--", "Hello"]]);
 		expect(xdotoolTypeSteps("Café Über É")).toEqual([
-			["type", "--delay", "12", "--", "Café "],
+			["type", "--delay", "60", "--", "Café "],
 			["key", "--", "shift+U00dc"],
-			["type", "--delay", "12", "--", "ber "],
+			["type", "--delay", "60", "--", "ber "],
 			["key", "--", "shift+U00c9"],
 		]);
 		expect(xdotoolTypeSteps("3 × 4 ПРИВЕТ")).toHaveLength(1);
@@ -101,7 +101,7 @@ describe("xdotool commands", () => {
 			[["mousemove", "--", "20", "40"]],
 			[["click", "--repeat", "2", "--delay", "60", "3"]],
 			[["mousedown", "1"]],
-			[["type", "--delay", "12", "--", "-rf /"]],
+			[["type", "--delay", "60", "--", "-rf /"]],
 		]);
 	});
 });

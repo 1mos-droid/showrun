@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
 	chordToWtypeArgs,
-	glidePath,
 	globalToImage,
 	imageToGlobal,
 	MAX_SCREENSHOT_EDGE,
@@ -78,22 +77,6 @@ describe("coordinate mapping", () => {
 		const global = imageToGlobal(right, { x: 784, y: 441 });
 		expect(global).toEqual({ x: 1366 + 1920, y: 1080 });
 		expect(globalToImage(right, global)).toEqual({ x: 784, y: 441 });
-	});
-});
-
-describe("glidePath", () => {
-	it("ends exactly at the target and never overshoots", () => {
-		const path = glidePath({ x: 0, y: 0 }, { x: 500, y: -200 });
-		expect(path.at(-1)).toEqual({ x: 500, y: -200 });
-		expect(path.length).toBeGreaterThan(5);
-		for (const point of path) {
-			expect(point.x).toBeGreaterThanOrEqual(0);
-			expect(point.x).toBeLessThanOrEqual(500);
-		}
-	});
-
-	it("moves at least once when already at the target", () => {
-		expect(glidePath({ x: 5, y: 5 }, { x: 5, y: 5 }).at(-1)).toEqual({ x: 5, y: 5 });
 	});
 });
 

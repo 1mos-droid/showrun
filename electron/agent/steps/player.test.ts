@@ -3,7 +3,7 @@ import { paceOf } from "../../../src/components/video-editor/reshoot/pace";
 import { type PlannedStep, planNextTake } from "../../../src/shared/agentSteps";
 import type { ShootAnswer } from "../../../src/shared/shootAgain";
 import type { ScreenPoint } from "../../ipc/cursor/linuxWaylandPointer";
-import { glidePath } from "../hyprlandDesktop";
+import { GLIDE_FRAME_MS, glidePath } from "../handPace";
 import type { TextBox } from "../screenText";
 import { createStepLog, type StepRecorder } from "../stepLog";
 import { boxOf, type Drawn, ICON, paint, readDrawn } from "./drawnScreen";
@@ -75,7 +75,7 @@ function openApp({ views, rules, closes = {} }: AppDesign) {
 	const desktop = {
 		cursor: async () => ({ ...cursor }),
 		moveTo: async (to: ScreenPoint) => {
-			await clock.wait(glidePath(cursor, to).length * 16);
+			await clock.wait(glidePath(cursor, to).length * GLIDE_FRAME_MS);
 			cursor = to;
 		},
 		click: async (_button: string, count: number) => {

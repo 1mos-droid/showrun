@@ -67,7 +67,7 @@ describe("Windows input helper", () => {
 		await input.button("left", "click", 2);
 		await input.button("right", "down");
 		await input.scroll(0, -3);
-		await input.type("Hi\nthere");
+		await input.type("Hi\r\n!");
 		await input.keys({ modifiers: ["ctrl"], key: "s" });
 		await input.focus({
 			address: "window:4242:0",
@@ -83,11 +83,13 @@ describe("Windows input helper", () => {
 			"button 2 4 click 2",
 			"button 8 16 down 1",
 			"wheel 0 -3",
-			`text ${Buffer.from("Hi\nthere").toString("base64")}`,
+			...["H", "i", "\n", "!"].map(
+				(letter) => `text ${Buffer.from(letter).toString("base64")}`,
+			),
 			"keys 17 83 0",
 			"focus 4242",
 		]);
-		expect(sleep).toHaveBeenCalledOnce();
+		expect(sleep.mock.calls).toEqual([[16], [60], [60], [60]]);
 		input.close?.();
 	});
 });

@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import { type Chord, PUNCTUATION_KEYSYMS } from "../../../src/shared/keyChord";
 import type { ScreenPoint } from "../../ipc/cursor/linuxWaylandPointer";
 import type { InputDriver } from "../electronDesktop";
+import { letterMs } from "../handPace";
 import type { MouseButton } from "../hyprlandDesktop";
 
 // Linux on X11, through xdotool. A whole glide is one xdotool run, chaining
@@ -11,7 +12,6 @@ import type { MouseButton } from "../hyprlandDesktop";
 
 const run = promisify(execFile);
 const TIMEOUT_MS = 10_000;
-const TYPE_DELAY_MS = 12;
 
 const BUTTONS: Record<MouseButton, string> = { left: "1", middle: "2", right: "3" };
 
@@ -70,13 +70,14 @@ const ACCENTED_CAPITAL = /([\u00c0-\u00d6\u00d8-\u00de])/;
  * unless Shift is down, so those are pressed with Shift, between the runs of text.
  */
 export function xdotoolTypeSteps(text: string): string[][] {
+	const delayMs = String(letterMs(text));
 	return text
 		.split(ACCENTED_CAPITAL)
 		.filter(Boolean)
 		.map((part) =>
 			ACCENTED_CAPITAL.test(part)
 				? ["key", "--", `shift+U${part.charCodeAt(0).toString(16).padStart(4, "0")}`]
-				: ["type", "--delay", String(TYPE_DELAY_MS), "--", part],
+				: ["type", "--delay", delayMs, "--", part],
 		);
 }
 
@@ -116,9 +117,10 @@ export function createX11Input(options: {
 		(async (args: string[]) => {
 			try {
 				// Typing waits between keys, so long text needs longer.
-				const typed = args[0] === "type" ? (args[args.length - 1] ?? "").length : 0;
+				const [command, , delayMs, , text = ""] = args;
+				const typingMs = command === "type" ? text.length * Number(delayMs) : 0;
 				const { stdout } = await run("xdotool", args, {
-					timeout: TIMEOUT_MS + typed * TYPE_DELAY_MS * 3,
+					timeout: TIMEOUT_MS + typingMs * 3,
 					env: xdotoolEnv(),
 				});
 				return stdout;

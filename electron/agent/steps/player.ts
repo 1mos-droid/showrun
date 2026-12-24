@@ -4,7 +4,7 @@ import type { PlannedStep } from "../../../src/shared/agentSteps";
 import type { ShootAnswer, ShootProblem } from "../../../src/shared/shootAgain";
 import type { ScreenPoint } from "../../ipc/cursor/linuxWaylandPointer";
 import type { AgentDesktop } from "../electronDesktop";
-import { glidePath } from "../hyprlandDesktop";
+import { GLIDE_FRAME_MS, glidePath } from "../handPace";
 import type { TextBox } from "../screenText";
 import type { StepDraft, StepRecorder } from "../stepLog";
 import {
@@ -208,7 +208,7 @@ export async function playSteps(options: PlayerOptions): Promise<void> {
 		return answer;
 	}
 
-	const pathMs = (to: ScreenPoint) => glidePath(hand, to).length * 16;
+	const pathMs = (to: ScreenPoint) => glidePath(hand, to).length * GLIDE_FRAME_MS;
 
 	/** What the last step changed back then, to know what to wait for. Null when it wasn't next. */
 	function expected(id: string | null) {

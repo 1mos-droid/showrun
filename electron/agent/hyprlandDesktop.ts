@@ -7,6 +7,7 @@ import {
 	queryHyprland,
 	type ScreenPoint,
 } from "../ipc/cursor/linuxWaylandPointer";
+import { dragPath, GLIDE_FRAME_MS, glidePath, letterMs, turnWheel } from "./handPace";
 
 // Desktop control for agents on Hyprland. Hyprland's socket moves the cursor
 // in global logical coordinates, ydotoold's uinput device presses buttons and
@@ -18,9 +19,6 @@ const run = promisify(execFile);
 const COMMAND_TIMEOUT_MS = 5000;
 /** Long screenshot edge in pixels; larger images cost agents tokens without adding detail. */
 export const MAX_SCREENSHOT_EDGE = 1568;
-const GLIDE_FRAME_MS = 16;
-/** wtype's delay between keystrokes when typing text. */
-const TYPE_KEY_DELAY_MS = 12;
 
 /**
  * Time allowed for typing text. wtype waits between keystrokes, so a fixed
@@ -28,7 +26,7 @@ const TYPE_KEY_DELAY_MS = 12;
  * characters and leave half the text typed.
  */
 export function typeTextTimeoutMs(text: string): number {
-	return COMMAND_TIMEOUT_MS + [...text].length * TYPE_KEY_DELAY_MS * 3;
+	return COMMAND_TIMEOUT_MS + [...text].length * letterMs(text) * 3;
 }
 
 export type MouseButton = "left" | "right" | "middle";
@@ -180,23 +178,6 @@ export function globalToImage(monitor: Monitor, point: ScreenPoint): ScreenPoint
 		x: Math.round((point.x - monitor.x) * monitor.imageScale),
 		y: Math.round((point.y - monitor.y) * monitor.imageScale),
 	};
-}
-
-/** Eased intermediate cursor positions, so recordings show a glide instead of a jump. */
-export function glidePath(from: ScreenPoint, to: ScreenPoint): ScreenPoint[] {
-	const distance = Math.hypot(to.x - from.x, to.y - from.y);
-	const durationMs = Math.min(600, Math.max(150, distance * 0.6));
-	const steps = Math.max(1, Math.round(durationMs / GLIDE_FRAME_MS));
-	const path: ScreenPoint[] = [];
-	for (let step = 1; step <= steps; step++) {
-		const t = step / steps;
-		const eased = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
-		path.push({
-			x: Math.round(from.x + (to.x - from.x) * eased),
-			y: Math.round(from.y + (to.y - from.y) * eased),
-		});
-	}
-	return path;
 }
 
 const MODIFIERS: Record<string, string> = {
@@ -422,12 +403,16 @@ export class HyprlandDesktop {
 		throw failure;
 	}
 
-	async moveTo(target: ScreenPoint) {
-		const from = await this.cursor();
-		for (const point of glidePath(from, target)) {
+	private async glide(path: ScreenPoint[]) {
+		for (const point of path) {
 			await this.moveCursor(point);
 			await sleep(GLIDE_FRAME_MS);
 		}
+	}
+
+	async moveTo(target: ScreenPoint) {
+		const [from, monitors] = await Promise.all([this.cursor(), this.monitors()]);
+		await this.glide(glidePath(from, target, monitors));
 	}
 
 	async click(button: MouseButton, count: number) {
@@ -446,7 +431,7 @@ export class HyprlandDesktop {
 		await tool("ydotool", ["click", ydotoolButton("left", "down")]);
 		try {
 			await sleep(80);
-			await this.moveTo(to);
+			await this.glide(dragPath(from, to));
 			await sleep(80);
 		} finally {
 			await tool("ydotool", ["click", ydotoolButton("left", "up")]);
@@ -455,12 +440,18 @@ export class HyprlandDesktop {
 
 	/** Positive dy scrolls down, positive dx scrolls right, in wheel notches. */
 	async scroll(dx: number, dy: number) {
-		// REL_WHEEL counts up as positive, so negate for a down-positive API.
-		await tool("ydotool", ["mousemove", "--wheel", "--", String(dx), String(-dy)]);
+		await turnWheel(
+			dx,
+			dy,
+			(x, y) =>
+				// REL_WHEEL counts up as positive, so negate for a down-positive API.
+				tool("ydotool", ["mousemove", "--wheel", "--", String(x), String(-y)]),
+			sleep,
+		);
 	}
 
 	async typeText(text: string) {
-		await tool("wtype", ["-d", String(TYPE_KEY_DELAY_MS), "--", text], {
+		await tool("wtype", ["-d", String(letterMs(text)), "--", text], {
 			timeoutMs: typeTextTimeoutMs(text),
 		});
 	}
