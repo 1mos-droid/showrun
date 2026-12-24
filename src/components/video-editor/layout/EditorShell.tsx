@@ -673,8 +673,9 @@ export function EditorShell(props: Props) {
 											endMs={ui.duration * 1000}
 											onShow={showRecordingAt}
 											onShoot={shoot.isPossible ? beginShooting : undefined}
+											isExporting={exportSession.isExporting}
 											onMakeGuide={
-												canExportGuide && !exportSession.isExporting
+												canExportGuide
 													? exportController.exportGuide
 													: undefined
 											}

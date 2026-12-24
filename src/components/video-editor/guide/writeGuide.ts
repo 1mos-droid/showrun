@@ -76,7 +76,7 @@ const STYLE = `
 @media (prefers-color-scheme: dark) {
 	:root { --back: #15171b; --text: #eceef2; --soft: #a4a9b4; --line: #34373f; }
 }
-* { box-sizing: border-box; }
+*, ::before { box-sizing: border-box; }
 body {
 	margin: 0;
 	background: var(--back);

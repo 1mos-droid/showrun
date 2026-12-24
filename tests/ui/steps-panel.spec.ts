@@ -384,6 +384,9 @@ test("ticks off what there is to check in a new take", async ({ page }) => {
 	await expect.poll(async () => (await saved(page)).reshot?.notes[0].check).toBe(true);
 });
 
+/** The last row of what the steps can do for the video. */
+const guideRow = "Written guideCreate…";
+
 test("makes captions of notes, and they follow the notes", async ({ page }) => {
 	const panel = await openSteps(page, {
 		file: {
@@ -395,12 +398,12 @@ test("makes captions of notes, and they follow the notes", async ({ page }) => {
 	});
 	const captions = page.locator('[data-variant="caption"]');
 	const offer = panel.getByRole("list", { name: "This video" });
-	await expect(offer.getByRole("listitem")).toHaveText(["1 noteShow as captions"]);
+	await expect(offer.getByRole("listitem")).toHaveText(["1 noteShow as captions", guideRow]);
 	await offer.getByRole("button", { name: "Show as captions" }).click();
 	await expect(captions).toHaveCount(1);
 	await expect(captions).toContainText("Every project starts here.");
 	await expect(captions).toHaveAttribute("data-start-ms", "1200");
-	await expect(offer).toHaveCount(0);
+	await expect(offer.getByRole("listitem")).toHaveText([guideRow]);
 
 	await step(panel, /^Click “New project”/)
 		.getByRole("button", { name: /^Click/ })
@@ -419,7 +422,7 @@ test("makes captions of notes, and they follow the notes", async ({ page }) => {
 	// The message still offers to take it back.
 	await page.getByRole("button", { name: "Undo", exact: true }).last().click();
 	await expect(captions).toHaveCount(0);
-	await expect(offer.getByRole("listitem")).toHaveText(["2 notesShow as captions"]);
+	await expect(offer.getByRole("listitem")).toHaveText(["2 notesShow as captions", guideRow]);
 });
 
 test("gives the chapters with their times, and cuts out waiting time", async ({ page }) => {
@@ -436,7 +439,7 @@ test("gives the chapters with their times, and cuts out waiting time", async ({ 
 		still: [{ startMs: 800, endMs: 3800 }],
 	});
 	const offer = panel.getByRole("list", { name: "This video" });
-	await expect(offer.getByRole("listitem")).toHaveCount(2);
+	await expect(offer.getByRole("listitem")).toHaveCount(3);
 	await page.evaluate(() => {
 		Object.assign(window.electronAPI, {
 			writeClipboardText: async (text: string) => {
@@ -449,7 +452,7 @@ test("gives the chapters with their times, and cuts out waiting time", async ({ 
 	await offer.getByRole("button", { name: "Copy list" }).click();
 	await expect(copied).toHaveAttribute("data-copied", "0:00 Make a project\n0:03 Look at it");
 	await offer.getByRole("button", { name: "Cut out" }).click();
-	await expect(offer.getByRole("listitem")).toHaveText(["2 chaptersCopy list"]);
+	await expect(offer.getByRole("listitem")).toHaveText(["2 chaptersCopy list", guideRow]);
 	await offer.getByRole("button", { name: "Copy list" }).click();
 	await expect(copied).toHaveAttribute("data-copied", "0:00 Make a project\n0:01 Look at it");
 });

@@ -13,7 +13,7 @@ describe("steps in words", () => {
 		);
 		const box = { x: 0, y: 0, width: 0.1, height: 0.1 };
 		expect(words({ action: "click", label: "Open", near: { text: "Invoice 1042", box } })).toBe(
-			"Click “Open” by “Invoice 1042”",
+			"Click “Open” next to “Invoice 1042”",
 		);
 		expect(words({ action: "click" })).toBe("Click");
 	});

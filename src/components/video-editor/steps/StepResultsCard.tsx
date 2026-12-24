@@ -12,12 +12,14 @@ const WORTH_CUTTING_MS = 500;
 function Row({
 	icon: Icon,
 	action,
+	isDisabled,
 	onPress,
 	children,
 }: {
 	icon: ComponentType<{ className?: string; "aria-hidden"?: "true" }>;
 	/** What the button says. Without one, there is nothing to do yet. */
 	action?: string;
+	isDisabled?: boolean;
 	onPress?: () => void;
 	children: ReactNode;
 }) {
@@ -29,7 +31,13 @@ function Row({
 				{children}
 			</span>
 			{action && (
-				<Button variant="ghost" size="sm" aria-describedby={id} onPress={onPress}>
+				<Button
+					variant="ghost"
+					size="sm"
+					aria-describedby={id}
+					disabled={isDisabled}
+					onPress={onPress}
+				>
 					{action}
 				</Button>
 			)}
@@ -40,9 +48,12 @@ function Row({
 /** What the steps can do for this video. Whatever is done, or isn't there, is left out. */
 export function StepResultsCard({
 	results,
+	isExporting,
 	onMakeGuide,
 }: {
 	results: StepResults;
+	/** One export at a time. */
+	isExporting?: boolean;
 	onMakeGuide?: () => void;
 }) {
 	const { t, locale } = useI18n();
@@ -94,6 +105,7 @@ export function StepResultsCard({
 				key="guide"
 				icon={File}
 				action={t("guide.create", "Create…")}
+				isDisabled={isExporting}
 				onPress={onMakeGuide}
 			>
 				{t("guide.title", "Written guide")}

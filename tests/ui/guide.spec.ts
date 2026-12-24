@@ -179,7 +179,7 @@ test("a written guide shows each step of the finished video", async ({ page }) =
 	]);
 	const [first, , result] = files.pictures;
 	expect(Math.max(first.width, first.height)).toBe(1600);
-	// The mark goes around the button with some space, so its edge is just outside of the box.
+	// The mark goes around the words with some space, so its edge is just outside of the box.
 	const isCobalt = ({ red, green, blue }: { red: number; green: number; blue: number }) =>
 		blue > 190 && blue - red > 100 && blue - green > 60;
 	const edge = 0.4 - 24 / first.width;

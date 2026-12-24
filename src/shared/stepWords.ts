@@ -65,7 +65,7 @@ function describeClick({ button = "left", count = 1, label, near }: PlannedStep,
 		}[kind];
 	const on = { label: shorten(label), near: shorten(near?.text ?? "") };
 	if (kind === "left" && near)
-		return t("steps.clickLabelNear", "Click “{{label}}” by “{{near}}”", on);
+		return t("steps.clickLabelNear", "Click “{{label}}” next to “{{near}}”", on);
 	return {
 		left: t("steps.clickLabel", "Click “{{label}}”", on),
 		double: t("steps.doubleClickLabel", "Double-click “{{label}}”", on),

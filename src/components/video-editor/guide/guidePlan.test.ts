@@ -89,6 +89,15 @@ describe("planGuide", () => {
 		expect(guide.result).toEqual({ atMs: 9940 });
 	});
 
+	it("ends with the result, unless the last picture shows it", () => {
+		const typed = plan([click("a", 1000), type("b", 8400)]);
+		expect(typed.sections[0].steps[1].picture).toEqual({ atMs: 9600 });
+		expect(typed.result).toBeUndefined();
+		// A click's picture shows how it was before.
+		expect(plan([click("a", 9500)]).result).toEqual({ atMs: 9940 });
+		expect(plan([type("b", 6000)]).result).toEqual({ atMs: 9940 });
+	});
+
 	it("has a section for every chapter that shows something", () => {
 		const chapter = (id: string, startMs: number, note: string): AgentStep => ({
 			id,
@@ -159,21 +168,13 @@ describe("planGuide", () => {
 	it("never says what a blur hides", () => {
 		const isPrivate = {
 			label: "alice@example.com",
+			// The picture shows where it is.
 			near: { text: "Owner", box: { x: 0.1, y: 0.1, width: 0.1, height: 0.04 } },
 		};
-		expect(texts(plan([click("a", 1000, isPrivate)]))).toEqual([
-			"Click “alice@example.com” by “Owner”",
-		]);
+		expect(texts(plan([click("a", 1000, isPrivate)]))).toEqual(["Click “alice@example.com”"]);
 		expect(texts(plan([click("a", 1000, isPrivate)], { annotations: [blur()] }))).toEqual([
 			"Click the marked place",
 		]);
-		expect(
-			texts(
-				plan([click("a", 1000, isPrivate)], {
-					annotations: [blur({ position: { x: 5, y: 5 } })],
-				}),
-			),
-		).toEqual(["Click “alice@example.com”"]);
 		// It is about the time of the step.
 		expect(texts(plan([click("a", 1000)], { annotations: [blur({ startMs: 5000 })] }))).toEqual(
 			["Click “New project”"],

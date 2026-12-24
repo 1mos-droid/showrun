@@ -24,8 +24,8 @@ export type GuideSection = { id: string; title?: string; steps: GuideStep[] };
 export type GuidePlan = {
 	title: string;
 	sections: GuideSection[];
-	/** How it looks in the end. */
-	result: GuidePicture;
+	/** How it looks in the end. Missing when the last step's picture shows that already. */
+	result?: GuidePicture;
 };
 
 type Input = {
@@ -43,6 +43,8 @@ const BEFORE_MS = 20;
 const TYPED_MS = 400;
 /** The video's last picture, a moment before its end. */
 const LAST_MS = 60;
+/** So little time after a picture, the video's last one looks the same. */
+const SAME_MS = 1500;
 /** A blur that hides this much of a word hides the word. */
 const HIDDEN_SHARE = 0.2;
 
@@ -136,9 +138,9 @@ export function planGuide(input: Input): GuidePlan {
 		const place = placeOf(step);
 		if (step.action === "click" || step.action === "drag") field = place;
 
-		const said = { ...step };
-		if (isHidden(place, moments, input)) said.label = said.near = undefined;
-		else if (isHidden(step.near?.box, moments, input)) said.near = undefined;
+		// The mark tells apart what has the same name, so words next to it aren't needed.
+		const said = { ...step, near: undefined };
+		if (isHidden(place, moments, input)) said.label = undefined;
 		const typesInto = place ?? field;
 		if (step.action === "type" && isHidden(typesInto, moments, input)) said.text = undefined;
 
@@ -181,9 +183,12 @@ export function planGuide(input: Input): GuidePlan {
 				steps: inSection(startMs, endMs),
 			}))
 		: [{ id: "all", steps: inSection(0, Number.POSITIVE_INFINITY) }];
+	const lastMs = Math.max(0, Math.round(videoEndMs - LAST_MS));
+	const last = written[written.length - 1]?.picture;
+	const isShown = last && !last.mark && lastMs - last.atMs < SAME_MS;
 	return {
 		title,
 		sections: sections.filter((section) => section.steps.length > 0),
-		result: { atMs: Math.max(0, Math.round(videoEndMs - LAST_MS)) },
+		...(isShown ? {} : { result: { atMs: lastMs } }),
 	};
 }

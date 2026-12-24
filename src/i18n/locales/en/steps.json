@@ -27,7 +27,7 @@
 	"chooseStart": "Choose start",
 	"click": "Click",
 	"clickLabel": "Click “{{label}}”",
-	"clickLabelNear": "Click “{{label}}” by “{{near}}”",
+	"clickLabelNear": "Click “{{label}}” next to “{{near}}”",
 	"clicksOnly": "Showrun saves your clicks, not what you typed. Add typing and scrolling yourself, and the next take does it too.",
 	"cutOut": "Cut out",
 	"direction": "Direction",

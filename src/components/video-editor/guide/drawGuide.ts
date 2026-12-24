@@ -1,6 +1,7 @@
 import type { AgentStepBox } from "../../../shared/agentSteps";
 import type { GuidePicture } from "../../../shared/exportFolder";
 import { type FinishedVideo, openFinishedFrames } from "../export/finishedFrames";
+import { areaAround, findControl, type Rect } from "./findControl";
 import type { GuidePlan, GuidePicture as PlannedPicture } from "./guidePlan";
 
 // The guide's pictures are frames of the finished video, so blurs, zooms and
@@ -15,7 +16,6 @@ const HALO_COLOR = "#ffffff";
 const LINE = 4;
 
 type Point = { x: number; y: number };
-type Rect = Point & { width: number; height: number };
 
 /** The rectangle around some points. */
 function boundsOf(points: readonly Point[]): Rect {
@@ -29,14 +29,18 @@ function boundsOf(points: readonly Point[]): Rect {
 	};
 }
 
+type Size = { width: number; height: number };
+
+const isPoint = ({ width, height }: Size) => width === 0 && height === 0;
+
 /** What is marked, with some space around it, inside of the picture. Null when it can't be seen. */
-export function markAround(target: Rect, picture: { width: number; height: number }): Rect | null {
+export function markAround(target: Rect, picture: Size, isControl = false): Rect | null {
 	const unit = Math.max(picture.width, picture.height) / LONG_SIDE;
-	const isPoint = target.width === 0 && target.height === 0;
-	// The words on a button are smaller than the button.
-	const space = isPoint
-		? 30 * unit
-		: Math.min(24 * unit, Math.max(8 * unit, target.height * 0.45));
+	const space = isControl
+		? 7 * unit
+		: isPoint(target)
+			? 30 * unit
+			: Math.min(24 * unit, Math.max(8 * unit, target.height * 0.45));
 	const edge = (LINE / 2 + 2) * unit;
 	const left = Math.max(edge, target.x - space);
 	const top = Math.max(edge, target.y - space);
@@ -77,7 +81,7 @@ function arrow(from: Point, to: Point, unit: number): Path2D {
 	return path;
 }
 
-export type GuidePictures = { steps: Map<string, GuidePicture>; result: GuidePicture };
+export type GuidePictures = { steps: Map<string, GuidePicture>; result?: GuidePicture };
 
 /** Takes all pictures of a guide. The recording that the editor shows isn't touched. */
 export async function drawGuide(
@@ -103,7 +107,7 @@ export async function drawGuide(
 		const canvas = document.createElement("canvas");
 		canvas.width = width;
 		canvas.height = height;
-		const context = canvas.getContext("2d", { alpha: false });
+		const context = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
 		if (!context) throw new Error("Canvas unavailable.");
 
 		const placeOf = ({ x, y, width, height }: AgentStepBox): Rect | null => {
@@ -114,17 +118,27 @@ export async function drawGuide(
 			const points = corners.flatMap((corner) => corner ?? []);
 			return points.length === corners.length ? boundsOf(points) : null;
 		};
+		/** The button or the field that has these words on it. */
+		const controlAround = (words: Rect): Rect | null => {
+			if (isPoint(words) || !markAround(words, { width, height })) return null;
+			const area = areaAround(words, { width, height });
+			const { x, y } = area;
+			const pixels = context.getImageData(x, y, area.width, area.height);
+			const found = findControl(pixels, { ...words, x: words.x - x, y: words.y - y });
+			return found && { ...found, x: found.x + x, y: found.y + y };
+		};
 		const draw = async ({ atMs, mark, to }: PlannedPicture, name: string) => {
 			const last = Math.max(0, frames.durationMs - 1);
 			const frame = await frames.draw(Math.min(atMs, last));
 			context.drawImage(frame.canvas, 0, 0, width, height);
 			const place = mark && placeOf(mark);
-			const around = place && markAround(place, { width, height });
+			const control = place && controlAround(place);
+			const around =
+				place && markAround(control ?? place, { width, height }, Boolean(control));
 			if (around) {
 				const path = new Path2D();
 				const { x, y } = around;
-				const radius =
-					place.width === 0 && place.height === 0 ? around.width / 2 : 10 * unit;
+				const radius = isPoint(place) ? around.width / 2 : 12 * unit;
 				path.roundRect(x, y, around.width, around.height, radius);
 				drawLine(context, path, unit);
 				const end = to && frames.placeOf({ x: to.cx, y: to.cy });
@@ -138,13 +152,14 @@ export async function drawGuide(
 		};
 
 		const pictures = new Map<string, GuidePicture>();
-		const count = steps.length + 1;
+		const count = steps.length + (result ? 1 : 0);
 		const digits = Math.max(2, String(steps.length).length);
 		for (const [index, step] of steps.entries()) {
 			onPicture(index, count);
 			const name = `step-${String(index + 1).padStart(digits, "0")}.jpg`;
 			pictures.set(step.id, await draw(step, name));
 		}
+		if (!result) return { steps: pictures };
 		onPicture(steps.length, count);
 		return { steps: pictures, result: await draw(result, "result.jpg") };
 	} finally {

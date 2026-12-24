@@ -1,5 +1,5 @@
 import { Card } from "@heroui/react";
-import { FileHtml, FilmSlate, Image, X } from "@phosphor-icons/react";
+import { FileText, FilmSlate, Image, X } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
@@ -57,7 +57,7 @@ export function ExportActivityCard({
 					) : (
 						<>
 							{format === "guide" ? (
-								<FileHtml size={20} aria-hidden />
+								<FileText size={20} aria-hidden />
 							) : format === "gif" ? (
 								<Image size={20} aria-hidden />
 							) : (

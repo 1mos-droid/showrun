@@ -43,8 +43,9 @@ type Props = {
 	onShow(ms: number): void;
 	/** Starts shooting again. Undefined when that isn't possible here. */
 	onShoot?: () => void;
-	/** Makes a written guide. Undefined when that isn't possible now. */
+	/** Makes a written guide. Undefined when that isn't possible here. */
 	onMakeGuide?: () => void;
+	isExporting?: boolean;
 };
 
 /** Where the keyboard goes once a change shows: to a step, or into its details. */
@@ -68,6 +69,7 @@ const Panel = memo(function StepsPanel({
 	onShow,
 	onShoot,
 	onMakeGuide,
+	isExporting,
 }: Props) {
 	const { t } = useI18n();
 	const { read, isReading } = take;
@@ -196,7 +198,11 @@ const Panel = memo(function StepsPanel({
 						onChange={(reshot) => change({ reshot })}
 					/>
 				)}
-				<StepResultsCard results={results} onMakeGuide={onMakeGuide} />
+				<StepResultsCard
+					results={results}
+					isExporting={isExporting}
+					onMakeGuide={onMakeGuide}
+				/>
 				{file.clicksOnly && !file.next && (
 					<p className="px-2.5 pb-3 text-xs leading-relaxed text-muted-foreground">
 						{t(
