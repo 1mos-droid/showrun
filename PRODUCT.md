@@ -10,15 +10,18 @@ Showrun is an Electron desktop app (Linux, Windows, macOS) whose interface is a 
 
 ## Users
 
+- **Developers who ship desktop apps** and whose README demo goes out of date with every release. They come first when needs differ.
 - **Developers working with AI agents** who let Claude Code or another MCP client drive the desktop to record a demo of their app or tool.
 - **Makers recording by hand**: founders, developer-relations and product people who record a flow themselves and polish it in the editor.
 - **Teams sharing walkthroughs** who record a flow and pass the video on to teammates or customers.
 
 ## Product Purpose
 
-Showrun records polished demo videos of the desktop. A person or an AI agent performs the demo; Showrun captures it and adds automatic zooms, cursor effects, backgrounds, webcam overlays, captions and annotations, then exports MP4 or GIF. Success is a demo that looks edited without the user editing it.
+Showrun records polished demo videos of the desktop. A person or an AI agent performs the demo; Showrun captures it and adds automatic zooms, cursor effects, backgrounds, webcam overlays, captions and annotations, then exports a video, GIFs or a written guide. When the app changes, Showrun performs the same demo again and keeps the edits. Success is a demo that looks edited without the user editing it, and that stays true to the app.
 
 ## Positioning
+
+A demo you can shoot again. Other recorders make a video that is edited once. Showrun keeps the steps of a demo and what each one was on, plays them in the new version of the app, and moves every zoom, cut, note and blur to the same step.
 
 Agent-driven recording. A local MCP server lets an agent take screenshots, move the cursor, click, drag, scroll, type and start or stop recordings. The agent's input is captured like a person's, so its clicks get the same click effects and auto-zoom. A recorder without that control loop cannot make the same claim.
 
@@ -31,6 +34,8 @@ Agent-driven recording. A local MCP server lets an agent take screenshots, move 
 
 ## Capabilities and Constraints
 
+- Every take that Showrun could follow has steps (`<video>.steps.json`). Shooting again always makes a new project and never changes the old one. What people type themselves is never saved, private text is asked for each time.
+- A demo can live in an app's repository as a script (`docs/demo-scripts.md`). A script can only click, type and wait.
 - Licensed AGPL-3.0. Source must stay published and the OpenScreen and Recordly notices kept.
 - Independent fork of Recordly, not affiliated with it. The Recordly name, logo and icon must not be used for Showrun (per Recordly's TRADEMARKS.md).
 - Some internal identifiers still carry Recordly names (the `recordly://` scheme, the `.recordly` project extension, internal class names); these are not user-facing branding.
