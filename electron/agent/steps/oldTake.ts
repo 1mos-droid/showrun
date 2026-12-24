@@ -29,11 +29,12 @@ export type OldStep = {
 	target?: Target;
 	/** Where a drag ended. */
 	to?: Target;
-	/** The whole screen right before it did something. */
-	screen: Overview;
+	/** The whole screen right before it did something. A step that is new has none. */
+	screen?: Overview;
 };
 
 export type OldTake = {
+	/** The steps of the last take in their order, then those that are new. */
 	steps: ReadonlyMap<string, OldStep>;
 	/** The screen at the end. */
 	last?: Overview;
@@ -109,7 +110,11 @@ export async function readOldTake(
 ): Promise<OldTake> {
 	const planned = new Map(plan.map((step) => [step.id, step]));
 	type Job = { step: AgentStep; before?: Edges };
-	const moments: { ms: number; job?: Job; isLast: boolean }[] = [];
+	/** `pointed` is a step whose target someone pointed at in the picture of this moment. */
+	const moments: { ms: number; job?: Job; pointed?: PlannedStep; isLast: boolean }[] = [];
+	for (const step of plan)
+		if (step.at && step.seenMs !== undefined)
+			moments.push({ ms: step.seenMs, pointed: step, isLast: false });
 	for (const step of steps) {
 		if (step.action === "chapter") continue;
 		const job: Job = { step };
@@ -120,12 +125,21 @@ export async function readOldTake(
 	moments.push({ ms: durationMs, isLast: true });
 	moments.sort((a, b) => a.ms - b.ms);
 	const found = new Map<string, OldStep>();
+	const pointedAt = new Map<string, OldStep>();
 	let last: Overview | undefined;
 	let next = 0;
 	for await (const picture of pictures(moments.map(({ ms }) => ms))) {
-		const { job, isLast } = moments[next++];
+		const { job, pointed, isLast } = moments[next++];
 		const edges = edgesOf(resize(picture, size));
-		if (!job) last = overviewOf(edges);
+		const nearLookOf = ({ near }: Target) => (near && lookOf(edges, near, near)) || undefined;
+		if (pointed) {
+			const target = targetOf(pointed, size);
+			target.looks = looksOf(target, edges, edges);
+			target.nearLook = nearLookOf(target);
+			const to = pointed.to && targetOf({ ...pointed, at: pointed.to }, size, false);
+			if (to) to.looks = looksOf(to, edges, edges);
+			pointedAt.set(pointed.id, { target, ...(to ? { to } : {}) });
+		} else if (!job) last = overviewOf(edges);
 		else if (!isLast) job.before = edges;
 		else {
 			const { step, before = edges } = job;
@@ -136,8 +150,7 @@ export async function readOldTake(
 			const isChanged = wanted.label !== step.label || !samePoint(wanted.at, step.at);
 			if (!isChanged) {
 				target.looks = looksOf(target, before, edges);
-				const nearLook = target.near && lookOf(edges, target.near, target.near);
-				if (nearLook) target.nearLook = nearLook;
+				target.nearLook = nearLookOf(target);
 			}
 			if (to && samePoint(wanted.to, step.to)) to.looks = looksOf(to, before, before);
 			found.set(step.id, {
@@ -148,11 +161,20 @@ export async function readOldTake(
 		}
 		onProgress?.(next, moments.length);
 	}
+	for (const step of plan) {
+		const was = found.get(step.id);
+		const pointed = pointedAt.get(step.id);
+		if (pointed) found.set(step.id, { ...was, ...pointed });
+		else if (!was && (step.at || step.label))
+			found.set(step.id, { target: targetOf(step, size) });
+	}
 	return {
 		steps: found,
 		...(last ? { last } : {}),
 		async labels(id) {
-			const moment = moments.find(({ job, isLast }) => isLast && job?.step.id === id);
+			const moment =
+				moments.find(({ pointed }) => pointed?.id === id) ??
+				moments.find(({ job, isLast }) => isLast && job?.step.id === id);
 			if (moment)
 				for await (const picture of pictures([moment.ms]))
 					return read(resize(picture, size));

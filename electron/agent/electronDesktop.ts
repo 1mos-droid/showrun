@@ -1,3 +1,5 @@
+import type { Chord } from "../../src/shared/keyChord";
+import { parseChord } from "../../src/shared/keyChord";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
 import {
 	type DesktopWindow,
@@ -6,8 +8,6 @@ import {
 	type Monitor,
 	type MouseButton,
 } from "./hyprlandDesktop";
-import type { Chord } from "./keyChord";
-import { parseChord } from "./keyChord";
 import type { TextBox } from "./screenText";
 
 // Desktop control on desktops other than Hyprland. Electron itself knows the

@@ -65,9 +65,14 @@ export type AgentStep = {
 	value?: string;
 };
 
+/** What a step was on, as the screen showed it. */
+export type StepTarget = Pick<AgentStep, "label" | "box" | "near">;
+
 /** A step of the next take. It has no times yet, except how long a wait lasts. */
 export type PlannedStep = Omit<AgentStep, "startMs" | "endMs" | "pressMs"> & {
 	durationMs?: number;
+	/** When this take shows what the step is on, if someone pointed at that in a picture. */
+	seenMs?: number;
 };
 
 /** What was recorded. */
@@ -127,7 +132,8 @@ const isNumber = (value: unknown): value is number =>
 const isText = (value: unknown): value is string => typeof value === "string";
 const fraction = (value: number) => Math.min(1, Math.max(0, value));
 
-function readPoint(value: unknown): AgentStepPoint | undefined {
+/** A place in the recording, if that is what it is. */
+export function readPoint(value: unknown): AgentStepPoint | undefined {
 	return isRecord(value) && isNumber(value.cx) && isNumber(value.cy)
 		? { cx: fraction(value.cx), cy: fraction(value.cy) }
 		: undefined;
@@ -181,7 +187,7 @@ function readPlannedStep(value: unknown, fallbackId: () => string): PlannedStep 
 		const text = value[key];
 		if (isText(text)) step[key] = text;
 	}
-	for (const key of ["count", "dx", "dy", "durationMs"] as const) {
+	for (const key of ["count", "dx", "dy", "durationMs", "seenMs"] as const) {
 		const number = value[key];
 		if (isNumber(number)) step[key] = number;
 	}
@@ -256,7 +262,7 @@ export function readAgentSteps(value: unknown): AgentStepsFile | null {
 		// Version 1 had no ids. These come out the same every time it is read.
 		const planned = readPlannedStep(entry, () => `${index + 1}-${startMs}`);
 		if (!planned) continue;
-		const { durationMs: _, ...step } = planned;
+		const { durationMs: _, seenMs: __, ...step } = planned;
 		const endMs = Math.max(startMs, isNumber(entry.endMs) ? entry.endMs : startMs);
 		const press = isNumber(entry.pressMs)
 			? { pressMs: Math.min(endMs, Math.max(startMs, entry.pressMs)) }

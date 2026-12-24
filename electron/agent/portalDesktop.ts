@@ -1,5 +1,6 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import fs from "node:fs/promises";
+import { type Chord, parseChord } from "../../src/shared/keyChord";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
 import type { AgentDesktop } from "./electronDesktop";
 import {
@@ -9,7 +10,6 @@ import {
 	type Monitor,
 	type MouseButton,
 } from "./hyprlandDesktop";
-import { type Chord, parseChord } from "./keyChord";
 
 // GNOME, KDE and other Wayland desktops, through the system's RemoteDesktop
 // portal. Wayland lets no app move the pointer or read the screen on its own,

@@ -131,7 +131,8 @@ export async function playSteps(options: PlayerOptions): Promise<void> {
 		now: () => performance.now(),
 		wait: (ms: number) => sleep(ms, undefined, { signal }),
 	};
-	const order = [...old.steps.keys()];
+	/** The steps of the last take. */
+	const order = [...old.steps].flatMap(([id, { screen }]) => (screen ? [id] : []));
 
 	/** The last step that did something, and when. */
 	let acted: { id: string | null; ms: number } = { id: null, ms: clock.now() };

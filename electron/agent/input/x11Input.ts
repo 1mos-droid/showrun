@@ -1,9 +1,9 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { type Chord, PUNCTUATION_KEYSYMS } from "../../../src/shared/keyChord";
 import type { ScreenPoint } from "../../ipc/cursor/linuxWaylandPointer";
 import type { InputDriver } from "../electronDesktop";
 import type { MouseButton } from "../hyprlandDesktop";
-import { type Chord, PUNCTUATION_KEYSYMS } from "../keyChord";
 
 // Linux on X11, through xdotool. A whole glide is one xdotool run, chaining
 // moves and short sleeps, so the cursor moves smoothly without a process per

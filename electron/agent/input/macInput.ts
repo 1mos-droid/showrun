@@ -1,7 +1,7 @@
+import type { Chord } from "../../../src/shared/keyChord";
 import type { ScreenPoint } from "../../ipc/cursor/linuxWaylandPointer";
 import type { InputDriver } from "../electronDesktop";
 import type { MouseButton } from "../hyprlandDesktop";
-import type { Chord } from "../keyChord";
 import { keepLineHelper, type LineHelper } from "./lineHelper";
 
 // macOS, through a small helper of our own (electron/native/InputHelper.swift).

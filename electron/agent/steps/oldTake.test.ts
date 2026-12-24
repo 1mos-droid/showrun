@@ -95,6 +95,51 @@ describe("the last take", () => {
 		expect(end && (await findTarget(end, screen))?.at.x).toBeCloseTo(40 + ICON / 2, 0);
 	});
 
+	it("knows what someone pointed at in one of its pictures", async () => {
+		const click: AgentStep = {
+			id: "a",
+			action: "click",
+			startMs: 1000,
+			endMs: 1500,
+			pressMs: 1400,
+			at: point(540, 27),
+			label: button.text,
+			box: share(boxOf(button)),
+		};
+		const at = point(380 + ICON / 2, 18 + ICON / 2);
+		const later = { ...app, icons: [{ name: "gear", x: 380, y: 18 }] };
+		const plan: PlannedStep[] = [
+			// Another icon in the picture of its own moment, one that came later, and only a name.
+			{ id: "a", action: "click", at, seenMs: 1380 },
+			{ id: "new", action: "click", at, seenMs: 3000 },
+			{ id: "named", action: "click", label: "Projects" },
+		];
+		const video: [number, Drawn][] = [
+			[0, app],
+			[2000, later],
+		];
+		const old = await read([click], video, plan);
+		expect([...old.steps.keys()]).toEqual(["a", "new", "named"]);
+		expect(old.steps.get("named")).toEqual({ target: { label: "Projects", looks: [], size } });
+		// Only this take's own steps tell how the app reacted.
+		expect([...old.steps.values()].map(({ screen }) => screen !== undefined)).toEqual([
+			true,
+			false,
+			false,
+		]);
+		const where = async (id: string, icons: Drawn["icons"]) => {
+			const target = old.steps.get(id)?.target;
+			const screen = { edges: edgesOf(paint({ ...app, icons })), read: async () => [] };
+			return target && (await findTarget(target, screen));
+		};
+		const icons = [
+			{ name: "bell", x: 40, y: 300 },
+			{ name: "gear", x: 200, y: 340 },
+		];
+		expect((await where("a", icons))?.at.x).toBeCloseTo(40 + ICON / 2, 0);
+		expect((await where("new", icons))?.at.x).toBeCloseTo(200 + ICON / 2, 0);
+	});
+
 	it("knows a menu that only opened under the pointer", async () => {
 		const at = point(309, 209);
 		const click: AgentStep = {

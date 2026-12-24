@@ -11,4 +11,5 @@ export const takeStepsBridge: TakeStepsApi = {
 	read: (videoPath) => invoke({ do: "read", videoPath }),
 	change: (videoPath, change) => invoke({ do: "change", videoPath, change }),
 	picture: (videoPath, ms, width) => invoke({ do: "picture", videoPath, ms, width }),
+	label: (videoPath, ms, at) => invoke({ do: "label", videoPath, ms, at }),
 };

@@ -1,12 +1,12 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { PUNCTUATION_KEYSYMS, splitChord } from "../../src/shared/keyChord";
 import {
 	getHyprlandSocketPath,
 	parseHyprlandCursorPos,
 	queryHyprland,
 	type ScreenPoint,
 } from "../ipc/cursor/linuxWaylandPointer";
-import { PUNCTUATION_KEYSYMS, splitChord } from "./keyChord";
 
 // Desktop control for agents on Hyprland. Hyprland's socket moves the cursor
 // in global logical coordinates, ydotoold's uinput device presses buttons and

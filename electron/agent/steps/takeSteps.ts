@@ -3,8 +3,10 @@ import path from "node:path";
 import {
 	AGENT_STEPS_VERSION,
 	type AgentStep,
+	type AgentStepPoint,
 	type AgentStepsFile,
 	type PlannedStep,
+	type StepTarget,
 } from "../../../src/shared/agentSteps";
 import { normalizeCursorTelemetrySamples } from "../../ipc/cursor/telemetry";
 import { getFfmpegBinaryPath } from "../../ipc/ffmpeg/binary";
@@ -18,7 +20,7 @@ import { getTelemetryPathForVideo } from "../../ipc/utils";
 import { runTesseract } from "../screenText";
 import { readStepsFile, writeStepsFile } from "./stepsFile";
 import { addPressTimes, stepsFromCursor } from "./stepsFromCursor";
-import { findStepTargets, lacksTarget, type StepTarget } from "./stepTargets";
+import { findStepTargets, lacksTarget } from "./stepTargets";
 import {
 	findPhrases,
 	findPointerMoves,
@@ -185,6 +187,22 @@ async function findTargets(videoPath: string, onProgress: Progress) {
 		...(now.next ? { next: now.next.map(name) } : {}),
 		labelsRead: true,
 	}));
+}
+
+/** What is written at a place in a take's video. Nothing for an icon with no text near it. */
+export async function readLabelAt(
+	videoPath: string,
+	ms: number,
+	at: AgentStepPoint,
+): Promise<StepTarget> {
+	const [ffmpeg, file] = await Promise.all([getFfmpegBinaryPath(), loadTakeSteps(videoPath)]);
+	const place: AgentStep = { id: "place", action: "click", startMs: ms, endMs: ms, at };
+	const targets = await findStepTargets([place], {
+		pictures: (timesMs) => readPictures(ffmpeg, videoPath, timesMs),
+		ocr: runTesseract,
+		recordedWidth: file?.target?.size?.width,
+	});
+	return targets.get(place.id) ?? {};
 }
 
 /** Adds what a step was on, unless it was changed while the video was being read. */

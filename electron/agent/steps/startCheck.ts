@@ -77,7 +77,8 @@ export async function checkStart(
 			// An empty place says nothing about the app, and a wrong move does no harm.
 			const canGuess = step.action === "move" || step.action === "scroll";
 			if (!found && !canGuess) return false;
-			return (sameScreen(was.screen, overviewOf(now.edges)) ?? 0) >= ALIKE;
+			const alike = was.screen && sameScreen(was.screen, overviewOf(now.edges));
+			return (alike ?? 0) >= ALIKE;
 		};
 		const deadline = Date.now() + patienceMs;
 		let ready = false;

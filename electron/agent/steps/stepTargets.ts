@@ -1,4 +1,9 @@
-import type { AgentStep, AgentStepBox, AgentStepPoint } from "../../../src/shared/agentSteps";
+import type {
+	AgentStep,
+	AgentStepBox,
+	AgentStepPoint,
+	StepTarget,
+} from "../../../src/shared/agentSteps";
 import { OCR_UPSCALE } from "../ocrImage";
 import type { ScreenLine, TesseractRunner, TextBox } from "../screenText";
 import { labelAt, neighbourOf, neighbourOfPoint } from "./labels";
@@ -17,8 +22,6 @@ const BEFORE_PRESS_MS = 20;
 const SURE = 80;
 /** Strips read at the same time. */
 const PARALLEL = 2;
-
-export type StepTarget = Pick<AgentStep, "label" | "box" | "near">;
 
 type Reading = { label: ScreenLine | null; near?: ScreenLine };
 

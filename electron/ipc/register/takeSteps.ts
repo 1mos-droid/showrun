@@ -1,7 +1,16 @@
 import { ipcMain } from "electron";
-import { type AgentStepsFile, readAgentSteps } from "../../../src/shared/agentSteps";
-import type { TakeStepsChange, TakeStepsCommand } from "../../../src/shared/takeSteps";
-import { changeTakeSteps, loadTakeSteps, readTakeTargets } from "../../agent/steps/takeSteps";
+import { type AgentStepsFile, readAgentSteps, readPoint } from "../../../src/shared/agentSteps";
+import {
+	applyStepsChange,
+	type TakeStepsChange,
+	type TakeStepsCommand,
+} from "../../../src/shared/takeSteps";
+import {
+	changeTakeSteps,
+	loadTakeSteps,
+	readLabelAt,
+	readTakeTargets,
+} from "../../agent/steps/takeSteps";
 import { readColorPicture } from "../../agent/steps/videoPictures";
 import { isTrustedRenderer } from "../../trustedRenderer";
 import { getFfmpegBinaryPath } from "../ffmpeg/binary";
@@ -12,14 +21,8 @@ import { normalizeVideoSourcePath } from "../utils";
 // The steps of a take for the editor.
 
 /** Only what makes sense is saved, whatever the editor sends. */
-function apply(now: AgentStepsFile, { next, reshot }: TakeStepsChange): AgentStepsFile {
-	const { next: planned, ...others } = now;
-	const plan = next === undefined ? planned : (next ?? undefined);
-	const changed = readAgentSteps({
-		...others,
-		...(plan ? { next: plan } : {}),
-		...(reshot ? { reshot } : {}),
-	});
+function apply(now: AgentStepsFile, change: TakeStepsChange): AgentStepsFile {
+	const changed = readAgentSteps(applyStepsChange(now, change));
 	if (!changed) throw new Error("These steps can't be saved.");
 	return changed;
 }
@@ -27,6 +30,8 @@ function apply(now: AgentStepsFile, { next, reshot }: TakeStepsChange): AgentSte
 /** JPEG is only made at sizes that make sense. */
 const widthOf = (width: unknown) =>
 	typeof width === "number" && width >= 64 && width <= 1920 ? Math.round(width) : 960;
+const momentOf = (ms: unknown) =>
+	typeof ms === "number" && Number.isFinite(ms) ? Math.max(0, ms) : 0;
 
 async function run(command: TakeStepsCommand): Promise<unknown> {
 	const videoPath = normalizeVideoSourcePath(command.videoPath);
@@ -40,10 +45,19 @@ async function run(command: TakeStepsCommand): Promise<unknown> {
 		case "change":
 			return changeTakeSteps(videoPath, (now) => apply(now, command.change));
 		case "picture": {
-			const ms = Number.isFinite(command.ms) ? Math.max(0, command.ms) : 0;
 			const ffmpeg = await getFfmpegBinaryPath();
-			const image = await readColorPicture(ffmpeg, videoPath, ms, widthOf(command.width));
+			const image = await readColorPicture(
+				ffmpeg,
+				videoPath,
+				momentOf(command.ms),
+				widthOf(command.width),
+			);
 			return `data:image/jpeg;base64,${image.toString("base64")}`;
+		}
+		case "label": {
+			const at = readPoint(command.at);
+			if (!at) throw new Error("That isn't a place in the picture.");
+			return readLabelAt(videoPath, momentOf(command.ms), at);
 		}
 	}
 }

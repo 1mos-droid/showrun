@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
+import type { Chord } from "../../../src/shared/keyChord";
 import type { ScreenPoint } from "../../ipc/cursor/linuxWaylandPointer";
 import type { InputDriver } from "../electronDesktop";
-import type { Chord } from "../keyChord";
 import { keepLineHelper, type LineHelper, startLineHelper } from "./lineHelper";
 
 // Windows, through its own SendInput, from one long-running PowerShell
