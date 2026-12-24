@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { paceOf } from "../../../src/components/video-editor/reshoot/pace";
 import { type PlannedStep, planNextTake } from "../../../src/shared/agentSteps";
+import type { ShootAnswer } from "../../../src/shared/shootAgain";
 import type { ScreenPoint } from "../../ipc/cursor/linuxWaylandPointer";
 import { glidePath } from "../hyprlandDesktop";
 import type { TextBox } from "../screenText";
@@ -8,7 +9,7 @@ import { createStepLog, type StepRecorder } from "../stepLog";
 import { boxOf, type Drawn, ICON, paint, readDrawn } from "./drawnScreen";
 import { edgesOf } from "./looks";
 import { readOldTake } from "./oldTake";
-import { type PlayAnswer, type PlayQuestion, PlayStopped, playSteps } from "./player";
+import { type PlayQuestion, PlayStopped, playSteps } from "./player";
 import type { Seen } from "./screenNow";
 
 const AREA = { x: 100, y: 50, width: 640, height: 400 };
@@ -205,7 +206,7 @@ async function shootAgain(
 		change = (plan) => plan,
 		...options
 	}: {
-		answers?: (PlayAnswer | ((app: App) => PlayAnswer))[];
+		answers?: (ShootAnswer | ((app: App) => ShootAnswer))[];
 		change?(plan: PlannedStep[]): PlannedStep[];
 		newLabels?: boolean;
 		texts?: ReadonlyMap<string, string>;
@@ -368,7 +369,7 @@ describe("playing a demo again", () => {
 				{ do: "same place" },
 				{ do: "label", label: "Add project" },
 				{ do: "point", at: { cx: 0.85, cy: 0.07 } },
-			] satisfies PlayAnswer[]) {
+			] satisfies ShootAnswer[]) {
 				const again = await shootAgain(take, renamed, { answers: [answer] });
 				expect(again.questions).toMatchObject([{ kind: "missing", says: "Add project" }]);
 				expect(again.error).toBeUndefined();

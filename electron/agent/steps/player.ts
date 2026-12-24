@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Pace } from "../../../src/components/video-editor/reshoot/pace";
-import type { AgentStepPoint, PlannedStep } from "../../../src/shared/agentSteps";
+import type { PlannedStep } from "../../../src/shared/agentSteps";
+import type { ShootAnswer, ShootProblem } from "../../../src/shared/shootAgain";
 import type { ScreenPoint } from "../../ipc/cursor/linuxWaylandPointer";
 import type { AgentDesktop } from "../electronDesktop";
 import { glidePath } from "../hyprlandDesktop";
@@ -25,36 +26,11 @@ import { isUnchanged, type Seen } from "./screenNow";
 // waits until the app is ready, finds the button wherever it is now, and keeps
 // the pace of the edited video. When it can't be sure what to do, it asks.
 
-/** Why it can't go on by itself. */
-export type PlayProblem =
-	/** The button isn't where it was, nor anywhere else. `says` is what is there now. */
-	| { kind: "missing"; says?: string }
-	/** The step before opened something in the last take, but nothing happened now. */
-	| { kind: "nothing happened" }
-	/** The window to bring to the front isn't open. */
-	| { kind: "window" }
-	/** It was done outside what was recorded, so where isn't known. */
-	| { kind: "outside" }
-	/** Someone else moved the mouse. */
-	| { kind: "mouse" }
-	| { kind: "failed"; message: string };
-
-export type PlayQuestion = PlayProblem & {
+export type PlayQuestion = ShootProblem & {
 	step: PlannedStep;
 	/** Its place in the plan. */
 	index: number;
 };
-
-export type PlayAnswer =
-	/** Look again, after someone put it right. */
-	| { do: "again" }
-	/** Do it where it was, or go on as if all were well. */
-	| { do: "same place" }
-	| { do: "label"; label: string }
-	/** At this place of the recording. */
-	| { do: "point"; at: AgentStepPoint }
-	| { do: "skip" }
-	| { do: "stop" };
 
 /** Thrown when the answer to a question was to stop. */
 export class PlayStopped extends Error {
@@ -96,8 +72,10 @@ export type PlayerOptions = {
 	/** The recording pauses while a question is open. */
 	pause(): Promise<void>;
 	resume(): Promise<void>;
-	ask(question: PlayQuestion): Promise<PlayAnswer>;
+	ask(question: PlayQuestion): Promise<ShootAnswer>;
 	onStep?(step: PlannedStep, index: number): void;
+	/** Every step is done. It only waits for what the last one did. */
+	onDone?(): void;
 	signal: AbortSignal;
 	/** Another clock for tests. */
 	clock?: { now(): number; wait(ms: number): Promise<void> };
@@ -211,7 +189,7 @@ export async function playSteps(options: PlayerOptions): Promise<void> {
 		}
 	}
 
-	async function ask(step: PlannedStep, index: number, problem: PlayProblem) {
+	async function ask(step: PlannedStep, index: number, problem: ShootProblem) {
 		const askedMs = clock.now();
 		const asked = seen;
 		await options.pause();
@@ -220,6 +198,8 @@ export async function playSteps(options: PlayerOptions): Promise<void> {
 		if (answer.do === "stop") throw new PlayStopped();
 		await pointerRests();
 		if (window) await desktop.focusWindow(window).catch(() => undefined);
+		// The video goes on as if nothing had happened.
+		if (distance(await desktop.cursor(), hand) > MOVED) await desktop.moveTo(hand);
 		if (answer.do !== "skip") await restore(asked);
 		await options.resume();
 		hand = await desktop.cursor();
@@ -523,6 +503,7 @@ export async function playSteps(options: PlayerOptions): Promise<void> {
 		await play(step, index);
 	}
 
+	options.onDone?.();
 	// What the last step did belongs to the video too.
 	for (let done = false; !done && clock.now() - acted.ms < PATIENCE_MS; ) {
 		const reaction = reactionOf(expected(null), {

@@ -1,5 +1,6 @@
 import type { AgentStartOptions } from "../../src/shared/agentStart";
 import type { AgentStepsTarget } from "../../src/shared/agentSteps";
+import type { RecordingChoice, ScreenPart } from "../../src/shared/shootAgain";
 import type { AgentDesktop } from "./electronDesktop";
 import { HyprlandDesktop } from "./hyprlandDesktop";
 import {
@@ -20,9 +21,6 @@ const STOP_TIMEOUT_MS = 30_000;
 /** How long a screen choice stays after capture starts. */
 const SELECTION_GRACE_MS = 15_000;
 
-/** A part of a screen, from its top left, in points. */
-export type RecordedArea = { x: number; y: number; width: number; height: number };
-
 export type AgentRecordingControl = {
 	isRecording(): boolean;
 	/** Logs what the agent does during a take; nothing is logged without it. */
@@ -33,7 +31,7 @@ export type AgentRecordingControl = {
 	 */
 	selectSource?(
 		target:
-			| { kind: "screen"; displayId: number; area?: RecordedArea }
+			| { kind: "screen"; displayId: number; area?: ScreenPart }
 			| { kind: "window"; address: string },
 	): Promise<boolean>;
 	/**
@@ -47,9 +45,6 @@ export type AgentRecordingControl = {
 };
 
 export type PickerContext = { scriptPath: string | null; env: NodeJS.ProcessEnv };
-
-/** What to record. A window goes by its address from the window list. */
-export type RecordingChoice = { screen: string; area?: RecordedArea } | { window: string };
 
 export function waitFor(
 	condition: () => boolean,

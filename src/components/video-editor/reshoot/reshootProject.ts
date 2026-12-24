@@ -88,6 +88,10 @@ function openedProject(
 	};
 }
 
+/** The clips that the finished video of a project is made of. */
+export const editedClips = (project: Editor, durationMs: number): ClipRegion[] =>
+	openedProject(project, durationMs).clipRegions;
+
 /** What is different about the steps themselves. */
 function reportSteps(match: StepMatch, cut: NewCut, context: Context) {
 	const { notes, crop } = context;

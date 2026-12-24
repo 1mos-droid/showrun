@@ -102,6 +102,8 @@ export type DesktopWindow = {
 	monitor: string;
 	workspace: string;
 	focused: boolean;
+	/** One of Showrun's own windows. Other desktops leave those out. */
+	own?: true;
 };
 
 type HyprlandClient = {
@@ -113,6 +115,7 @@ type HyprlandClient = {
 	monitor?: unknown;
 	workspace?: { name?: unknown };
 	focusHistoryID?: unknown;
+	pid?: unknown;
 };
 
 /** Visible windows from Hyprland's j/clients, with each one's monitor name. */
@@ -140,6 +143,7 @@ export function parseHyprlandClients(response: string, monitors: Monitor[]): Des
 			monitor,
 			workspace: typeof raw.workspace?.name === "string" ? raw.workspace.name : "",
 			focused: raw.focusHistoryID === 0,
+			...(raw.pid === process.pid ? { own: true } : {}),
 		});
 	}
 	return windows;

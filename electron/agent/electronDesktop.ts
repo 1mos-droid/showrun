@@ -36,6 +36,8 @@ export interface AgentDesktop {
 	focusWindow(address: string): Promise<void>;
 	/** Where a window is, on desktops that tell. */
 	windowBounds?(address: string): Promise<TextBox | null>;
+	/** Gives a window another size, on desktops that allow it. */
+	resizeWindow?(address: string, size: { width: number; height: number }): Promise<void>;
 	/**
 	 * Who chooses what gets recorded: Showrun itself, or the system's own
 	 * dialog. Hyprland has its own picker set-up and leaves this out.
@@ -55,6 +57,8 @@ export interface InputDriver {
 	type(text: string): Promise<void>;
 	keys(chord: Chord): Promise<void>;
 	focus(window: DesktopWindow): Promise<void>;
+	/** Gives a window another size, in display points, where the recorder can't. */
+	resize?(address: string, size: { width: number; height: number }): Promise<void>;
 	/**
 	 * Where the pointer is, in display coordinates, when the desktop can say
 	 * better than Electron. On X11 Electron only knows the last position its
@@ -92,6 +96,7 @@ export type ElectronDesktopOptions = {
 	listWindows(): Promise<Array<{ id: string; name: string; appName?: string }>>;
 	/** Where one of them is, in display coordinates. */
 	windowBounds?(id: string): Promise<TextBox | null>;
+	resizeWindow?(id: string, size: { width: number; height: number }): Promise<unknown>;
 	input: InputDriver;
 };
 
@@ -165,6 +170,11 @@ export class ElectronDesktop implements AgentDesktop {
 
 	async windowBounds(address: string) {
 		return (await this.options.windowBounds?.(address)) ?? null;
+	}
+
+	async resizeWindow(address: string, size: { width: number; height: number }) {
+		if (!this.options.resizeWindow) throw new Error("Windows can't be resized here");
+		await this.options.resizeWindow(address, size);
 	}
 
 	async cursor(): Promise<ScreenPoint> {

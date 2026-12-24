@@ -132,11 +132,15 @@ export async function takeSounds(videoPath: string, hasAudio: boolean) {
 	return [...(hasAudio ? [{ path: videoPath, delayMs: 0, isVoice: false }] : []), ...companions];
 }
 
-/** How long a take is, and whether its video has sound. */
+/** How long and how large a take is, and whether its video has sound. */
 export async function probeTake(videoPath: string, signal?: AbortSignal) {
 	const ffmpeg = await getFfmpegBinaryPath();
-	const { duration, hasAudio } = await probeNativeVideoMetadata(ffmpeg, videoPath, signal);
-	return { ffmpeg, durationMs: duration * 1000, hasAudio };
+	const { duration, hasAudio, width, height } = await probeNativeVideoMetadata(
+		ffmpeg,
+		videoPath,
+		signal,
+	);
+	return { ffmpeg, durationMs: duration * 1000, hasAudio, width, height };
 }
 
 async function findStill(videoPath: string, onProgress: (done: number) => void) {

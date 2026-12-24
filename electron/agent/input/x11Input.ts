@@ -164,5 +164,13 @@ export function createX11Input(options: {
 			return options.fromNative ? options.fromNative(point) : point;
 		},
 		focus: (window) => xdotool(["windowactivate", "--sync", x11WindowId(window.address)]),
+		resize: (address, { width, height }) => {
+			const [from, to] = [
+				{ x: 0, y: 0 },
+				{ x: width, y: height },
+			].map(options.toNative);
+			const size = [to.x - from.x, to.y - from.y].map((side) => String(Math.round(side)));
+			return xdotool(["windowsize", x11WindowId(address), ...size]);
+		},
 	};
 }

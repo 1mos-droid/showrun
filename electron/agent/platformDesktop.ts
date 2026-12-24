@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { desktopCapturer, nativeImage, screen } from "electron";
+import type { ScreenPart } from "../../src/shared/shootAgain";
 import { resolveLinuxWindowBounds, resolveMacWindowBounds } from "../ipc/cursor/bounds";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
 import { toDesktopPoints } from "../ipc/cursor/telemetry";
@@ -8,6 +9,7 @@ import { ensureMacInputBinary, getLinuxPortalCaptureBinaryPath } from "../ipc/pa
 import { broadcastSelectedSourceChange, getDesktopSources } from "../ipc/register/sources";
 import { createAreaSource, supportsAreaCapture, validateAreaOnDisplay } from "../ipc/sourceArea";
 import { setSelectedSource } from "../ipc/state";
+import { resizeCaptureWindow } from "../ipc/windowResize";
 import { resolveWindowsWindowBounds } from "../ipc/windowsWindowControl";
 import { desktopKind } from "./desktopKind";
 import { type AgentDesktop, ElectronDesktop, type InputDriver } from "./electronDesktop";
@@ -17,7 +19,6 @@ import { createMacInput } from "./input/macInput";
 import { createWindowsInput } from "./input/windowsInput";
 import { createX11Input } from "./input/x11Input";
 import { PortalDesktop, type PortalImage, startPortalHelper } from "./portalDesktop";
-import type { RecordedArea } from "./recordingControl";
 
 // Picks the desktop control that fits this session. Electron provides the
 // displays, cursor and screenshots everywhere but Wayland; the input driver
@@ -69,6 +70,8 @@ function electronDesktop(name: string, input: InputDriver): AgentDesktop {
 			const bounds = await resolve?.({ id, name: "" });
 			return bounds ? toDesktopPoints(bounds) : null;
 		},
+		resizeWindow: (id, size) =>
+			input.resize ? input.resize(id, size) : resizeCaptureWindow({ id }, size),
 		input,
 	});
 }
@@ -163,7 +166,7 @@ export function createAgentDesktop(env: NodeJS.ProcessEnv = process.env): AgentD
  */
 export async function selectAgentRecordingSource(
 	target:
-		| { kind: "screen"; displayId: number; area?: RecordedArea }
+		| { kind: "screen"; displayId: number; area?: ScreenPart }
 		| { kind: "window"; address: string },
 ): Promise<boolean> {
 	const displays = screen.getAllDisplays();

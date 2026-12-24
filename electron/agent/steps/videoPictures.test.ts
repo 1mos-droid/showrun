@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { readPictures } from "./videoPictures";
+import { readColorPicture, readPictures } from "./videoPictures";
 
 const ffmpeg = createRequire(import.meta.url)("ffmpeg-static") as string | null;
 const hasFfmpeg = Boolean(ffmpeg && fs.existsSync(ffmpeg));
@@ -29,6 +29,11 @@ describe.skipIf(!hasFfmpeg)("pictures from a video", () => {
 	});
 	afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 
+	const toArray = async <T>(items: AsyncIterable<T>) => {
+		const list: T[] = [];
+		for await (const item of items) list.push(item);
+		return list;
+	};
 	const middle = async (...timesMs: number[]) => {
 		const seen: number[] = [];
 		for await (const { luma, width, height } of readPictures(program, video, timesMs)) {
@@ -54,6 +59,27 @@ describe.skipIf(!hasFfmpeg)("pictures from a video", () => {
 		// All of them after the end of the video.
 		expect(await middle(20_000, 21_000)).toEqual([three, three]);
 		expect(await middle()).toEqual([]);
+	});
+
+	it("shows one in color, small enough to send along", async () => {
+		const file = path.join(dir, "shown.jpg");
+		const shown = async (ms: number, width?: number) => {
+			fs.writeFileSync(file, await readColorPicture(program, video, ms, width));
+			const [picture] = await toArray(readPictures(program, file, [0]));
+			return [
+				picture.width,
+				picture.height,
+				picture.luma[(picture.width * picture.height) >> 1],
+			];
+		};
+		const [width, height, dark] = await shown(1200, 32);
+		expect([width, height]).toEqual([32, 24]);
+		expect(dark).toBeGreaterThan(40);
+		expect(dark).toBeLessThan(110);
+		// It never gets larger than the video.
+		const [full, , light] = await shown(9000);
+		expect(full).toBe(64);
+		expect(light).toBeGreaterThan(150);
 	});
 
 	it("says when there is nothing to read", async () => {
