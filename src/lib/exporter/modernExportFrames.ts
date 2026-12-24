@@ -57,6 +57,7 @@ export async function renderExportFrames(
 							frameDuration,
 							timestamp,
 						);
+						session.capture.isRepeat = session.browser.renderer!.isRepeat;
 						// A confirmed capture failure can recover through another renderer.
 						session.capture.verify(
 							frameIndex,

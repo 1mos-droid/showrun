@@ -98,10 +98,12 @@ export function cleanup(
 		| "flow"
 		| "metrics"
 		| "progress"
+		| "capture"
 		| "effectiveDurationSec"
 		| "backpressureProfile"
 	>,
 ): void {
+	session.capture.release();
 	session.browser.cleanup(session.flow, session.metrics);
 	session.native.cleanup();
 	session.metrics.resetAttempt();

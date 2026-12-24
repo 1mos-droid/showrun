@@ -318,6 +318,7 @@ export async function prepareExportAttempt(
 			? "webgl"
 			: (session.config.preferredRenderBackend ?? getDefaultLightningRenderBackend()),
 		cpuFrameStaging: session.capture.cpuReadback,
+		reuseUnchangedFrames: true,
 		wallpaper: session.config.wallpaper,
 		zoomRegions: session.config.zoomRegions,
 		showShadow: session.config.showShadow,

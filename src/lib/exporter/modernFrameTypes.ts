@@ -85,6 +85,11 @@ export interface FrameRenderConfig extends Pick<ExportDiagnosticCallbacks, "onDi
 	nativeReadbackMode?: "pixels" | "canvas";
 	/** Stage decoded frames in CPU memory, for GPUs that return black canvas captures. */
 	cpuFrameStaging?: boolean;
+	/**
+	 * Without a graphics card, a frame that looks like the one before isn't drawn
+	 * again. The canvas keeps its picture then, and `isRepeat` says so.
+	 */
+	reuseUnchangedFrames?: boolean;
 }
 
 export interface AnimationState {
