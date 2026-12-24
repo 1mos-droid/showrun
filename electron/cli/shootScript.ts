@@ -184,7 +184,8 @@ export async function shootScript(
 		});
 		const status = session.status();
 		if (status?.phase === "failed") throw new Error(status.message ?? "It didn't work.");
-		if (status?.phase !== "done") throw new Error("Stopped before the last step.");
+		if (status?.phase !== "done")
+			throw new Error("Stopped before it was done, so nothing was made.");
 		for (const note of status.result?.report.notes ?? [])
 			terminal.say(`Note: ${sayReshootNote(note)}`);
 		return status.result?.projectPath ?? null;

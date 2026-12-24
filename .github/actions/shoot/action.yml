@@ -1,0 +1,46 @@
+name: Shoot a demo with Showrun
+description: Plays a demo script on a hidden screen and makes the video, the GIFs or the guide that it asks for.
+branding:
+  icon: video
+  color: blue
+
+inputs:
+  script:
+    description: The script to shoot, like docs/demo.yaml.
+    required: true
+  start:
+    description: >-
+      The command that starts your app, like "npm start". It runs on the hidden
+      screen, in the background, and ends when the demo is done. Leave it out if
+      the script records a web page or something that already runs.
+    default: ''
+  screen:
+    description: The size of the hidden screen. It should have some room around your app.
+    default: 1600x1000
+  version:
+    description: The Showrun release to use, like v2.0.0. Without one it is the latest.
+    default: ''
+  showrun:
+    description: A Showrun program or AppImage that is already there. Then nothing is downloaded.
+    default: ''
+  working-directory:
+    description: Where the script and the start command run.
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - name: Shoot the demo
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      # As variables, so that nothing in them can become a part of the command.
+      env:
+        SHOWRUN_ACTION_SCRIPT: ${{ inputs.script }}
+        SHOWRUN_ACTION_START: ${{ inputs.start }}
+        SHOWRUN_ACTION_SCREEN: ${{ inputs.screen }}
+        SHOWRUN_ACTION_VERSION: ${{ inputs.version }}
+        SHOWRUN_ACTION_PROGRAM: ${{ inputs.showrun }}
+        # Empty when a repository uses the action from its own files.
+        SHOWRUN_ACTION_REPOSITORY: ${{ github.action_repository || github.repository }}
+        GH_TOKEN: ${{ github.token }}
+      run: bash "$GITHUB_ACTION_PATH/shoot.sh"
