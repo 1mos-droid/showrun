@@ -114,9 +114,35 @@ export type ShootStatus = {
 	step?: { index: number; count: number; step: PlannedStep };
 	question?: ShootQuestion;
 	result?: { projectPath: string; report: ReshootReport };
-	/** Why it stopped or failed. */
+	/** Why it failed. */
 	message?: string;
+	/** The person was told how it ended. */
+	seen?: true;
 };
+
+/** What a window of Showrun can do with it. The project is always the one that is open. */
+export type ShootAgainApi = {
+	describe(): Promise<ShootPlan>;
+	start(request: Omit<ShootRequest, "projectPath">): Promise<ShootStatus>;
+	/** False when the question isn't open any more. */
+	answer(id: number, answer: ShootAnswer): Promise<boolean>;
+	stop(): Promise<void>;
+	status(): Promise<ShootStatus | null>;
+	/** The end was shown to the person, so it isn't shown again. */
+	seen(version: number): Promise<void>;
+	onStatus(callback: (status: ShootStatus) => void): () => void;
+	/** How high the small window with the question has to be. */
+	setQuestionHeight(height: number): void;
+};
+
+/** What such a window asks the main process. */
+export type ShootCommand =
+	| { do: "describe" }
+	| { do: "start"; request: Omit<ShootRequest, "projectPath"> }
+	| { do: "answer"; id: number; answer: ShootAnswer }
+	| { do: "stop" }
+	| { do: "status" }
+	| { do: "seen"; version: number };
 
 export const isOver = ({ phase }: Pick<ShootStatus, "phase">) =>
 	phase === "done" || phase === "stopped" || phase === "failed";

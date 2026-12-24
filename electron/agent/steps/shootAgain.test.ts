@@ -113,8 +113,8 @@ function setUp({
 			pause: async () => void log.push("pause"),
 			resume: async () => void log.push("resume"),
 		},
-		recordWebPage: async () => {
-			log.push("web page");
+		recordWebPage: async (url, steps) => {
+			log.push(`${url} ${steps.map(({ id, text = "" }) => id + text).join(" ")}`);
 			return "/videos/web.mp4";
 		},
 		projectsDir: async () => "/projects",
@@ -365,6 +365,45 @@ describe.concurrent("shooting a demo again", () => {
 		expect(log[log.length - 1]).toBe("back to the editor");
 	});
 
+	it("ends a recording that began although it was called off", async () => {
+		const { shoot, control, world, log, until, start } = setUp();
+		control.start.mockImplementation(
+			(_choice, _options, signal) =>
+				new Promise((_, reject) => {
+					signal?.addEventListener("abort", () => {
+						setTimeout(() => {
+							world.recording = true;
+							shoot.recordingBegan();
+						}, 300);
+						reject(new Error("It did not start"));
+					});
+				}),
+		);
+		await start();
+		await until(({ phase }) => phase === "starting");
+		await vi.waitFor(() => expect(control.start).toHaveBeenCalled());
+		shoot.stop();
+		await until(isOver).then(({ phase }) => expect(phase).toBe("stopped"));
+		expect(log[log.length - 1]).toBe("stop");
+		expect(await shoot.takeOver("/videos/part.mp4")).toBe(oldProject);
+	});
+
+	it("knows where a point of the desktop is in the recording", async () => {
+		const { shoot, until, start } = setUp({ play: forever });
+		expect(shoot.pointAt({ x: 440, y: 360 })).toBeNull();
+		await start();
+		await until(({ phase }) => phase === "playing");
+		expect(shoot.pointAt({ x: 440, y: 360 })).toEqual({ cx: 0.5, cy: 0.5 });
+		expect(shoot.pointAt({ x: 10, y: 360 })).toBeNull();
+		shoot.stop();
+		const { version } = await until(isOver);
+		// The person is told once how it ended.
+		shoot.markSeen(version - 1);
+		expect(shoot.status()?.seen).toBeUndefined();
+		shoot.markSeen(version);
+		expect(shoot.status()?.seen).toBe(true);
+	});
+
 	it("asks for a window that isn't open", async () => {
 		const { shoot, world, until, start } = setUp();
 		world.windows = [];
@@ -402,14 +441,19 @@ describe.concurrent("shooting a demo again", () => {
 			target: { kind: "web", url: "http://localhost:3000" },
 		});
 		disconnect();
-		await start();
+		await start({ texts: { b: "hunter2" } });
+		expect(shoot.isPlaying()).toBe(false);
 		expect(await until(isOver)).toMatchObject({ phase: "done" });
 		expect(log).toEqual([
-			"web page",
+			"http://localhost:3000 c a bhunter2 d",
 			"build /videos/web.mp4",
 			expect.stringMatching(/^library/),
 		]);
 		expect(await shoot.takeOver("/videos/mine.mp4")).toBeNull();
+		// Without its text, the step is left out.
+		await start();
+		await until(isOver);
+		expect(log).toContain("http://localhost:3000 c a d");
 	});
 
 	it("says what it needs before it starts", async () => {

@@ -43,6 +43,25 @@ function getBrowserMicrophoneProfileFromEnv() {
 	};
 }
 
+const countdown = createCountdownController((remaining) => {
+	setCountdownRemaining(remaining);
+	setCountdownInProgress(remaining !== null);
+	for (const win of BrowserWindow.getAllWindows()) {
+		if (win.isDestroyed() || win.webContents.isDestroyed()) continue;
+		try {
+			win.webContents.send("countdown-tick", remaining ?? 0);
+		} catch (error) {
+			console.warn("Could not deliver countdown tick:", error);
+		}
+	}
+});
+
+/** Calls off a countdown, so that it doesn't lead to a recording. */
+export function cancelCountdown() {
+	recordingFocus.stop();
+	return countdown.cancel();
+}
+
 export function registerSettingsHandlers() {
 	ipcMain.handle(
 		"get-window-fullscreen",
@@ -232,18 +251,6 @@ export function registerSettingsHandlers() {
 		}
 	});
 
-	const countdown = createCountdownController((remaining) => {
-		setCountdownRemaining(remaining);
-		setCountdownInProgress(remaining !== null);
-		for (const win of BrowserWindow.getAllWindows()) {
-			if (win.isDestroyed() || win.webContents.isDestroyed()) continue;
-			try {
-				win.webContents.send("countdown-tick", remaining ?? 0);
-			} catch (error) {
-				console.warn("Could not deliver countdown tick:", error);
-			}
-		}
-	});
 	ipcMain.handle("start-countdown", async (event, seconds: number) => {
 		if (countdownInProgress) return countdown.start(seconds);
 		const owner = event.sender;
@@ -260,10 +267,7 @@ export function registerSettingsHandlers() {
 			owner.removeListener("render-process-gone", cancel);
 		}
 	});
-	ipcMain.handle("cancel-countdown", () => {
-		recordingFocus.stop();
-		return countdown.cancel();
-	});
+	ipcMain.handle("cancel-countdown", cancelCountdown);
 
 	ipcMain.handle("get-active-countdown", () => {
 		return {

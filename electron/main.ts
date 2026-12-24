@@ -70,6 +70,7 @@ import {
 	drainAppProcessDiagnostics,
 	installAppProcessDiagnostics,
 } from "./ipc/register/exportDiagnostics";
+import { cancelCountdown } from "./ipc/register/settings";
 import {
 	confirmPortalDisplay,
 	isLikelyLinuxWaylandSession,
@@ -89,6 +90,7 @@ import { shouldGrantDisplayCapture, shouldGrantMediaPermission } from "./permiss
 import { createReleaseVersionCatalog } from "./releaseVersions";
 import { ensurePackagedRendererServer, getPackagedRendererBaseUrl } from "./rendererServer";
 import { createSaveBeforeCloseController } from "./saveBeforeClose";
+import { registerShootAgain } from "./shootAgain";
 import { isTrustedRenderer } from "./trustedRenderer";
 import { getUpdatePresentation } from "./updatePresentation";
 import {
@@ -1598,7 +1600,7 @@ app.whenReady().then(async () => {
 			return true;
 		},
 	);
-	const { showRecordingHud } = registerIpcHandlers(
+	const { showRecordingHud, leaveRecordingHud } = registerIpcHandlers(
 		() => {
 			if (getOnboardingWindow()) focusOnboardingWindow();
 			else createEditorWindowWrapper();
@@ -1616,12 +1618,21 @@ app.whenReady().then(async () => {
 			setDesktopPresenceRecording(recording);
 			if (recording) {
 				reassertHudOverlayMouseState();
+				shoot.session.recordingBegan();
 			}
 			// Idle updates also follow cancelled starts and discarded recordings.
 			// Only the explicit editor handoff should reveal/focus the editor.
 		},
 		authCallbacks.flowStorageHooks,
 	);
+	const shoot = registerShootAgain({
+		isRecording: () => desktopRecordingActive,
+		getHud: getHudOverlayWindow,
+		getEditor: getExistingEditorWindow,
+		canLeaveEditor: () => !editorHasUnsavedChanges && exportingRenderers.size === 0,
+		showRecordingHud,
+		leaveRecordingHud,
+	});
 	startupWindowsReady = true;
 	refreshHyprlandSharePicker();
 	const agentHudStarts = createHudStartRequests({
@@ -1650,9 +1661,13 @@ app.whenReady().then(async () => {
 				agentHudStarts.request(options);
 				return true;
 			},
-			cancelStart: () => agentHudStarts.cancel(),
+			cancelStart: () => {
+				agentHudStarts.cancel();
+				cancelCountdown();
+			},
 			requestStop: requestStopRecording,
 		},
+		shoot,
 	});
 	// Close the control server and any input helper with the app, so the port
 	// and the portal session are free for the next start.

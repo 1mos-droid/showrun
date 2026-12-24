@@ -5,6 +5,7 @@ import { readTakeCursor } from "../../agent/steps/takeSteps";
 import {
 	capturedDisplay,
 	getCursorCaptureElapsedMs,
+	isCursorCapturePaused,
 	recordedAreaBounds,
 } from "../cursor/telemetry";
 import { getSourceArea } from "../sourceArea";
@@ -46,14 +47,23 @@ function recordedSource(): AgentStepsTarget | undefined {
 	};
 }
 
+/**
+ * The recorded part of the desktop, in points. Unknown for a window that isn't
+ * found. A share being followed is the recording, even while it is off screen.
+ */
+export const recordedArea = () => (portalShare ? portalShareRect : recordedAreaBounds());
+
+/** Whether the running take stands still. */
+export const isTakePaused = () =>
+	isCursorCaptureActive ? isCursorCapturePaused() : pausedAtMs !== null;
+
 /** The running take's agent steps, timed like its cursor data. */
 export const agentSteps = createStepLog({
 	elapsedMs: () =>
 		isCursorCaptureActive
 			? getCursorCaptureElapsedMs()
 			: (pausedAtMs ?? Date.now()) - startedAtMs - pausedMs,
-	// A share being followed is the recording, even while it is off screen.
-	area: () => (portalShare ? portalShareRect : recordedAreaBounds()),
+	area: recordedArea,
 	source: recordedSource,
 	cursor: readTakeCursor,
 });

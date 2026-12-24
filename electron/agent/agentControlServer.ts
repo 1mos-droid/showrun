@@ -26,6 +26,7 @@ import {
 	type RecordingControl,
 } from "./recordingControl";
 import { configurePicker, installPickerScript, PORTAL_RESTART_COMMAND } from "./sharePicker";
+import { guardSteps, registerShootTools, type ShootService } from "./shootTools";
 import { createStepLog, describeSteps, type StepDraft } from "./stepLog";
 
 // A local MCP server that lets an agent see and drive the desktop and record
@@ -135,6 +136,10 @@ export const LITE_TOOLS = new Set([
 	"recording_status",
 	"start_recording",
 	"stop_recording",
+	"shoot_again",
+	"shoot_status",
+	"shoot_answer",
+	"shoot_stop",
 ]);
 
 /** The URL path for each tool set. */
@@ -152,10 +157,11 @@ type Control = {
 	/** Showrun's answer to Hyprland's screen-share picker, if it could be installed. */
 	pickerScript: string | null;
 	env: NodeJS.ProcessEnv;
+	shoot?: ShootService;
 };
 
 function createMcpServer(
-	{ desktop, recording, control, state, enqueue, pickerScript, env }: Control,
+	{ desktop, recording, control, state, enqueue, pickerScript, env, shoot }: Control,
 	options: { lite?: boolean } = {},
 ) {
 	const server = new McpServer({ name: "showrun-agent", version: "0.1.0" });
@@ -173,7 +179,8 @@ function createMcpServer(
 	// Pointer coordinates are in the pixels of the latest screenshot's size.
 	const monitorFor = async (name?: string) =>
 		withScreenshotEdge(await desktop.monitor(name ?? state.monitor), state.screenshotEdge);
-	const steps = recording.steps ?? createStepLog({ elapsedMs: () => 0, area: () => null });
+	const log = recording.steps ?? createStepLog({ elapsedMs: () => 0, area: () => null });
+	const steps = shoot ? guardSteps(log, shoot.session) : log;
 	const act = (work: () => Promise<string>) =>
 		enqueue(work).then(text, failure) as Promise<ReturnType<typeof text>>;
 	/** An action that belongs in the take's step log. */
@@ -508,6 +515,7 @@ function createMcpServer(
 		enqueue,
 		steps,
 	});
+	if (shoot) registerShootTools(server, { service: shoot, desktop, toDesktop: target });
 
 	if (options.lite) {
 		for (const [name, handle] of registered) {
@@ -582,6 +590,8 @@ export async function startAgentControlServer(options: {
 	port?: number;
 	/** The desktop to control; Hyprland's when not given. */
 	createDesktop?: () => AgentDesktop | null;
+	/** Shoots demos again, with this desktop. */
+	shoot?: ShootService;
 }): Promise<(() => Promise<void>) | null> {
 	const env = options.env ?? process.env;
 	// RECORDLY_AGENT_CONTROL still works for setups made before the rename.
@@ -603,7 +613,7 @@ export async function startAgentControlServer(options: {
 	} catch (error) {
 		console.warn("[agent-control] Could not install the screen-share picker:", error);
 	}
-	const { recording } = options;
+	const { recording, shoot } = options;
 	const shared: Control = {
 		desktop,
 		recording,
@@ -616,6 +626,7 @@ export async function startAgentControlServer(options: {
 		enqueue: createActionQueue(),
 		pickerScript,
 		env,
+		...(shoot ? { shoot } : {}),
 	};
 
 	const httpServer = http.createServer(async (request, response) => {
@@ -673,8 +684,10 @@ export async function startAgentControlServer(options: {
 		});
 	});
 	console.log(`[agent-control] Listening on ${url}; connection details in ${options.configPath}`);
+	const disconnect = shoot?.session.connect({ desktop, control: shared.control });
 	return () =>
 		new Promise<void>((resolve) => {
+			disconnect?.();
 			desktop.close?.();
 			httpServer.close(() => resolve());
 			// Idle keep-alive connections would otherwise hold the port open.

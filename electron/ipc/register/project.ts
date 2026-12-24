@@ -306,7 +306,10 @@ async function resolveComparablePath(filePath: string) {
 }
 
 // Once the project is durable, a cache failure must not trigger another save.
-async function updateSavedProjectLibrary(projectPath: string, thumbnailDataUrl?: string | null) {
+export async function updateSavedProjectLibrary(
+	projectPath: string,
+	thumbnailDataUrl?: string | null,
+) {
 	const warning = await persistRecentMetadata(() => rememberRecentProject(projectPath));
 	try {
 		await saveProjectThumbnail(projectPath, thumbnailDataUrl);

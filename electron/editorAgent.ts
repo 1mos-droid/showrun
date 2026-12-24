@@ -15,6 +15,7 @@ import { detectAgents } from "./detectAgents";
 import { getProjectsDir } from "./ipc/project/manager";
 import { currentProjectContextVersion, currentProjectPath } from "./ipc/state";
 import { approveUserPath } from "./ipc/utils";
+import { answerRendererRequest } from "./rendererRequests";
 import { isTrustedRenderer, isTrustedRendererDocument } from "./trustedRenderer";
 import { getHudOverlayWindow } from "./windows";
 
@@ -295,6 +296,7 @@ export function registerEditorAgent(
 		});
 	});
 	ipcMain.handle("agent-response", (event, id, result) => {
+		if (isTrustedRenderer(event) && answerRendererRequest(event.sender, id, result)) return;
 		if (
 			!pending ||
 			pending.id !== id ||

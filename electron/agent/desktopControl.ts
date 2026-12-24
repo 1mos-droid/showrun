@@ -10,6 +10,7 @@ import {
 import { DESKTOP_PROGRAMS, type DesktopKind, desktopKind } from "./desktopKind";
 import type { AgentDesktop } from "./electronDesktop";
 import type { AgentRecordingControl } from "./recordingControl";
+import type { ShootService } from "./shootTools";
 
 // Desktop control as a switch in Connect agents instead of a start-up
 // variable. Turning it on starts the local server; agents connected through
@@ -66,6 +67,8 @@ export function createDesktopControl(options: {
 	start?: typeof startAgentControlServer;
 	/** The desktop agents control; Hyprland's own when not given. */
 	createDesktop?: () => AgentDesktop | null;
+	/** Shoots demos again, for agents and for the button. */
+	shoot?: ShootService;
 }) {
 	const env = options.env ?? process.env;
 	const platform = options.platform ?? process.platform;
@@ -97,6 +100,7 @@ export function createDesktopControl(options: {
 				env,
 				port: forced() ?? DEFAULT_AGENT_CONTROL_PORT,
 				createDesktop: options.createDesktop,
+				...(options.shoot ? { shoot: options.shoot } : {}),
 			});
 			if (!stop) error = unsupportedReason(kind()) ?? "Desktop control could not start here.";
 		} catch (failure) {

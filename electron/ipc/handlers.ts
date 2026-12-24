@@ -73,7 +73,7 @@ export function registerIpcHandlers(
 	onRecordingStateChange?: (recording: boolean, sourceName: string) => void,
 	authFlowStorageHooks?: AuthFlowStorageHooks,
 ) {
-	const { pickSourceList, showRecordingHud } = registerSourceHandlers({
+	const { pickSourceList, ...recordingHud } = registerSourceHandlers({
 		createEditorWindow,
 		recordingEditor,
 		createSourceSelectorWindow,
@@ -99,5 +99,5 @@ export function registerIpcHandlers(
 	registerPreviewProxyHandlers();
 	registerProjectHandlers(cancelPendingEditorHide);
 	registerSettingsHandlers();
-	return { showRecordingHud };
+	return recordingHud;
 }

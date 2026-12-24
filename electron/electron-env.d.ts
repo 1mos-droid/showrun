@@ -1288,6 +1288,7 @@ interface Window {
 		desktopControl?: (
 			enabled?: boolean,
 		) => Promise<import("../src/shared/desktopControl").DesktopControlStatus>;
+		shootAgain?: import("../src/shared/shootAgain").ShootAgainApi;
 		agentSettings?: (
 			action?: import("../src/shared/editorAgent").AgentAction,
 		) => Promise<import("../src/shared/editorAgent").AgentStatus>;

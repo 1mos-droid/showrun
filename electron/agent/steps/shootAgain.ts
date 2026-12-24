@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import type { PlannedStep } from "../../../src/shared/agentSteps";
+import type { AgentStepPoint, PlannedStep } from "../../../src/shared/agentSteps";
 import {
 	isOver,
 	type RecordingChoice,
@@ -12,6 +12,7 @@ import {
 	type ShootRequest,
 	type ShootStatus,
 } from "../../../src/shared/shootAgain";
+import type { ScreenPoint } from "../../ipc/cursor/linuxWaylandPointer";
 import type { AgentDesktop } from "../electronDesktop";
 import { type RecordingControl, waitFor } from "../recordingControl";
 import type { TextBox } from "../screenText";
@@ -62,7 +63,12 @@ export type ShootParts = {
 		resume(): Promise<void>;
 	};
 	/** Records a demo of a web page and returns its video. */
-	recordWebPage(take: LastTake, signal: AbortSignal): Promise<string>;
+	recordWebPage(
+		url: string,
+		plan: PlannedStep[],
+		old: LastTake,
+		signal: AbortSignal,
+	): Promise<string>;
 	/** Where projects go when the old one's folder can't be written to. */
 	projectsDir(): Promise<string>;
 	addToLibrary(projectPath: string): Promise<unknown>;
@@ -107,7 +113,8 @@ type Session = {
 	abort: AbortController;
 	signal: AbortSignal;
 	open?: { question: ShootQuestion; resolve(answer: ShootAnswer): void; close(): void };
-	isBarOpen?: true;
+	/** The recording bar is there instead of the editor, and the mouse is its own. */
+	isOnDesktop?: true;
 	/** Every step was done. */
 	isDone?: true;
 	/** Its recording runs, or is on its way here. */
@@ -245,9 +252,12 @@ export function createShootAgain(parts: ShootParts) {
 	async function record(of: Session, control: RecordingControl, choice: RecordingChoice) {
 		if (parts.isRecording()) throw new Error("Something else is being recorded now.");
 		const calledOff = new AbortController();
-		let [wasBusy, idle] = [false, 0];
+		let [isAsking, wasBusy, idle] = [false, false, 0];
 		const watch = setInterval(async () => {
+			if (isAsking) return;
+			isAsking = true;
 			const isBusy = await parts.bar.isBusy().catch(() => true);
+			isAsking = false;
 			wasBusy ||= isBusy;
 			idle = isBusy || !wasBusy || parts.isRecording() ? 0 : idle + 1;
 			if (idle >= 3) calledOff.abort();
@@ -260,11 +270,23 @@ export function createShootAgain(parts: ShootParts) {
 			);
 			of.isRecorded = true;
 		} catch (error) {
+			of.isRecorded = await hasBegunAnyway();
 			of.signal.throwIfAborted();
 			throw calledOff.signal.aborted ? new PlayStopped() : error;
 		} finally {
 			clearInterval(watch);
 		}
+	}
+
+	/** Whether a start that was called off led to a recording, which has to end then. */
+	async function hasBegunAnyway(): Promise<boolean> {
+		const deadline = Date.now() + 10_000;
+		while (!parts.isRecording()) {
+			const isBusy = await parts.bar.isBusy().catch(() => false);
+			if (!isBusy || Date.now() > deadline) break;
+			await sleep(100);
+		}
+		return parts.isRecording();
 	}
 
 	/** Everything up to the last step. Throws when it was stopped or can't go on. */
@@ -286,7 +308,7 @@ export function createShootAgain(parts: ShootParts) {
 		signal.throwIfAborted();
 
 		change(of, { phase: "starting", progress: undefined });
-		of.isBarOpen = true;
+		of.isOnDesktop = true;
 		await parts.bar.open();
 		if (window) {
 			await desktop.focusWindow(window);
@@ -394,7 +416,7 @@ export function createShootAgain(parts: ShootParts) {
 		if (parts.isRecording() && of.isRecorded) {
 			const isStopped = await connected.control.stop();
 			if (!isStopped) problem ??= new Error("The recording didn't stop.");
-		} else if (of.isBarOpen && !of.isRecorded) parts.bar.close();
+		} else if (of.isOnDesktop && !of.isRecorded) parts.bar.close();
 		if (problem !== undefined) return end(of, problem);
 		if (!(await waitFor(() => !of.isRecorded || isOver(statusOf(of)), HAND_OVER_MS)))
 			end(of, new Error("The new recording didn't arrive."));
@@ -438,10 +460,14 @@ export function createShootAgain(parts: ShootParts) {
 	}
 
 	/** Records a web page in its own browser, without the desktop. */
-	async function runWebPage(of: Session) {
+	async function runWebPage(of: Session, url: string) {
 		try {
 			change(of, { phase: "playing", progress: undefined });
-			const videoPath = await parts.recordWebPage(of.last, of.signal);
+			const { texts = {} } = of.request;
+			const plan = of.last.plan
+				.map((step) => (texts[step.id] ? { ...step, text: texts[step.id] } : step))
+				.filter(({ action, text }) => action !== "type" || text);
+			const videoPath = await parts.recordWebPage(url, plan, of.last, of.signal);
 			of.signal.throwIfAborted();
 			change(of, { phase: "saving", progress: 0 });
 			await build(of, videoPath);
@@ -500,9 +526,10 @@ export function createShootAgain(parts: ShootParts) {
 				// The recording of one that was stopped may still be on its way.
 				if (before?.isRecorded) await waitFor(() => !before.isRecorded, 10_000);
 				const last = await loadLastTake(request.projectPath);
-				const isWebPage = last.file.target?.kind === "web";
+				const { target } = last.file;
+				const url = target?.kind === "web" ? target.url : undefined;
 				const connected = connection;
-				if (!isWebPage && !connected)
+				if (url === undefined && !connected)
 					throw new Error(
 						"Showrun needs desktop control to do this. Turn it on in Connect agents.",
 					);
@@ -530,8 +557,8 @@ export function createShootAgain(parts: ShootParts) {
 					progress: 0,
 				};
 				for (const listener of listeners) listener(status);
-				const running = connected && !isWebPage ? run(of, connected) : runWebPage(of);
-				void running.catch((error) => end(of, error));
+				if (url !== undefined) void runWebPage(of, url);
+				else if (connected) void run(of, connected).catch((error) => end(of, error));
 				return status;
 			} finally {
 				isStarting = false;
@@ -546,8 +573,17 @@ export function createShootAgain(parts: ShootParts) {
 				throw new Error(
 					`"${answer.do}" doesn't answer this. Possible: ${open.question.answers.join(", ")}.`,
 				);
+			if (session) change(session, { question: undefined });
 			open.resolve(answer);
 			return true;
+		},
+
+		/** Where a point of the desktop is in the recording, or null when it is outside. */
+		pointAt({ x, y }: ScreenPoint): AgentStepPoint | null {
+			const area = parts.recordedArea();
+			if (!area) return null;
+			const at = { cx: (x - area.x) / area.width, cy: (y - area.y) / area.height };
+			return Object.values(at).every((share) => share >= 0 && share <= 1) ? at : null;
 		},
 
 		/** Ends it. What was recorded stays, and the old project opens again. */
@@ -556,6 +592,10 @@ export function createShootAgain(parts: ShootParts) {
 		},
 
 		status: () => status,
+		/** The person was told how it ended. */
+		markSeen(version: number) {
+			if (status?.version === version && isOver(status)) status = { ...status, seen: true };
+		},
 		onChange(listener: (status: ShootStatus) => void): () => void {
 			listeners.add(listener);
 			return () => listeners.delete(listener);
@@ -568,7 +608,9 @@ export function createShootAgain(parts: ShootParts) {
 
 		/** Whether it moves the mouse now, so that nobody else should. */
 		isPlaying: () =>
-			(status?.phase === "starting" || status?.phase === "playing") && !status.question,
+			session?.isOnDesktop === true &&
+			(status?.phase === "starting" || status?.phase === "playing") &&
+			!status.question,
 		isAsking: () => status?.question !== undefined,
 
 		/** A recording began. Any that isn't this one's own ends what it waits for. */

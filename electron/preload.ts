@@ -6,6 +6,7 @@ import type { CloudBillingInput } from "../src/types/cloudBilling";
 import type { HudOverlayRegion } from "./hudOverlayBounds";
 import type { RecordingSessionData } from "./ipc/types";
 import { invokeWithDiagnostics, sendOperationDiagnostic } from "./preloadDiagnostics";
+import { shootAgainBridge } from "./shootAgainBridge";
 
 type NativeVideoExportWriteResult = { success: boolean; error?: string };
 type NativeVideoAudioMuxMetrics = {
@@ -1234,6 +1235,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		ipcRenderer.invoke("agent-checkpoint", request),
 	detectAgents: () => ipcRenderer.invoke("detect-agents"),
 	desktopControl: (enabled?: boolean) => ipcRenderer.invoke("desktop-control", enabled),
+	shootAgain: shootAgainBridge,
 	agentSettings: (action?: import("../src/shared/editorAgent").AgentAction) =>
 		ipcRenderer.invoke("agent-settings", action),
 	agentCaptureReceipt: (receipt: { recordingId: string; fileName: string }) =>
