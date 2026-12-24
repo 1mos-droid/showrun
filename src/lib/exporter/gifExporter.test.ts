@@ -5,6 +5,7 @@ import {
 	calculateOutputDimensions,
 	GifExporter,
 	type GifExporterConfig,
+	getGifFrameDelay,
 	getGifRepeat,
 } from "./gifExporter";
 import { GIF_SIZE_PRESETS, GifSizePreset } from "./types";
@@ -411,12 +412,13 @@ describe("Property 5: Valid GIF Output (Configuration)", () => {
 				fc.integer({ min: 100, max: 1080 }),
 				fc.boolean(),
 				(frameRate: number, width: number, height: number, loop: boolean) => {
-					// Validate frame delay calculation (gif.js uses milliseconds)
-					const frameDelay = Math.round(1000 / frameRate);
-
-					// Frame delay should be positive and reasonable
-					expect(frameDelay).toBeGreaterThan(0);
-					expect(frameDelay).toBeLessThanOrEqual(100); // 10fps = 100ms delay
+					// A GIF counts in hundredths of a second and takes as long as the video.
+					const delays = Array.from({ length: frameRate * 3 }, (_, frame) =>
+						getGifFrameDelay(frame, frameRate),
+					);
+					expect(delays.every((delay) => delay >= 30 && delay % 10 === 0)).toBe(true);
+					expect(Math.max(...delays) - Math.min(...delays)).toBeLessThanOrEqual(10);
+					expect(delays.reduce((sum, delay) => sum + delay, 0)).toBe(3000);
 
 					// Loop configuration
 					const repeat = loop ? 0 : 1;

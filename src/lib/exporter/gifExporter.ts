@@ -2,6 +2,7 @@ import {
 	buildGifFrameRendererConfig,
 	type GifExporterConfig,
 	type GifSizeEstimate,
+	getGifFrameDelay,
 	getGifRepeat,
 } from "./gifExporterConfig";
 
@@ -10,6 +11,7 @@ export {
 	calculateOutputDimensions,
 	type GifExporterConfig,
 	type GifSizeEstimate,
+	getGifFrameDelay,
 	getGifRepeat,
 } from "./gifExporterConfig";
 
@@ -137,7 +139,7 @@ export class GifExporter {
 							checkAbort();
 							await gif!.addFrame(
 								renderer!.getCanvas(),
-								Math.round(1000 / this.config.frameRate),
+								getGifFrameDelay(sampleFrames, this.config.frameRate),
 							);
 							sampleFrames++;
 						},
@@ -226,8 +228,6 @@ export class GifExporter {
 			);
 			const totalFrames = Math.ceil(effectiveDuration * this.config.frameRate);
 
-			// Calculate frame delay in milliseconds (gif.js uses ms)
-			const frameDelay = Math.round(1000 / this.config.frameRate);
 			let draining = false;
 			this.config.onStage?.("create-gif-encoder");
 			this.encoder = new StreamingGifEncoder({
@@ -243,7 +243,6 @@ export class GifExporter {
 			console.log("[GifExporter] Effective duration:", effectiveDuration, "s");
 			console.log("[GifExporter] Total frames to export:", totalFrames);
 			console.log("[GifExporter] Frame rate:", this.config.frameRate, "FPS");
-			console.log("[GifExporter] Frame delay:", frameDelay, "ms");
 			console.log("[GifExporter] Loop:", this.config.loop ? "infinite" : "once");
 			console.log("[GifExporter] Using streaming decode (web-demuxer + VideoDecoder)");
 
@@ -274,7 +273,10 @@ export class GifExporter {
 
 					if (this.cancelled) throw new Error("Export cancelled");
 					this.config.onStage?.("encode-gif-frame", frameIndex);
-					await this.encoder!.addFrame(this.renderer!.getCanvas(), frameDelay);
+					await this.encoder!.addFrame(
+						this.renderer!.getCanvas(),
+						getGifFrameDelay(frameIndex, this.config.frameRate),
+					);
 					frameIndex++;
 					this.config.onStage?.("decode-frame", frameIndex);
 				},

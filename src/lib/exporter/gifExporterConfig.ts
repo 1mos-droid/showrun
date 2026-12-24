@@ -125,6 +125,15 @@ export function calculateOutputDimensions(
 	};
 }
 
+/**
+ * How long a frame stays, in milliseconds. GIFs count in hundredths of a second, so at 15 or
+ * 30 frames per second some stay longer than others. All together take as long as the video.
+ */
+export function getGifFrameDelay(frame: number, frameRate: number): number {
+	const startOf = (index: number) => Math.round((index * 100) / frameRate) * 10;
+	return startOf(frame + 1) - startOf(frame);
+}
+
 export function getGifRepeat(loop: boolean): 0 | 1 {
 	return loop ? 0 : 1;
 }
