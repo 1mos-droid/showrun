@@ -75,6 +75,8 @@ export type ApplyProjectOptions = {
 	refreshLibrary?: boolean;
 };
 
+type Presentation = Parameters<Input["applySessionPresentation"]>[0];
+
 export function useProjectLifecycle(input: Input) {
 	const { project, appearance } = input;
 	const inputRef = useRef(input);
@@ -124,7 +126,8 @@ export function useProjectLifecycle(input: Input) {
 			const videoUrl = await resolveVideoUrl(sourcePath);
 			if (!isCurrent()) return false;
 			let checkpointToken: string | undefined;
-			let presentation: Parameters<Input["applySessionPresentation"]>[0] = null;
+			let presentation: Presentation = null;
+			let recording: Presentation = null;
 			if (restoringCheckpoint) {
 				const restored = await window.electronAPI.prepareCheckpointMedia({
 					videoPath: sourcePath,
@@ -134,6 +137,7 @@ export function useProjectLifecycle(input: Input) {
 				if (!restored.success) return false;
 				checkpointToken = restored.token;
 				presentation = restored.session;
+				recording = restored.session;
 			} else if (editor.webcam.sourcePath) {
 				const result = await window.electronAPI.setCurrentRecordingSession?.(
 					{
@@ -146,11 +150,14 @@ export function useProjectLifecycle(input: Input) {
 				if (result && !result.success) throw new Error("Could not load project media");
 				const session = await window.electronAPI.getCurrentRecordingSession?.();
 				presentation = session?.success ? session.session : null;
+				recording = presentation;
 			} else {
 				const result = await window.electronAPI.setCurrentVideoPath(sourcePath, {
 					preserveProjectPath: Boolean(path),
 				});
 				if (!result.success) throw new Error("Could not load project media");
+				const session = await window.electronAPI.getCurrentRecordingSession?.();
+				recording = session?.success ? session.session : null;
 			}
 			if (!isCurrent()) return false;
 			if (restoringCheckpoint) {
@@ -158,7 +165,14 @@ export function useProjectLifecycle(input: Input) {
 					return false;
 				beforeRestore?.();
 			}
-			current.applySessionPresentation(presentation);
+			// Off by itself while the system's pointer is in the picture, unless
+			// someone turned it on. Then a preset or a new default leaves it off too.
+			const isPointerInPicture =
+				Boolean(recording?.hideOverlayCursorByDefault) && !editor.showCursor;
+			current.applySessionPresentation({
+				...presentation,
+				hideOverlayCursorByDefault: isPointerInPicture,
+			});
 			// Keep the current edit intact until the replacement source is ready.
 			try {
 				current.videoPlaybackRef.current?.pause();
@@ -192,7 +206,7 @@ export function useProjectLifecycle(input: Input) {
 			appearance.setZoomInEasing(editor.zoomInEasing);
 			appearance.setZoomOutEasing(editor.zoomOutEasing);
 			appearance.setConnectedZoomEasing(editor.connectedZoomEasing);
-			appearance.setShowCursor(editor.showCursor);
+			appearance.setShowCursor(editor.showCursor || isPointerInPicture);
 			appearance.setLoopCursor(editor.loopCursor);
 			appearance.setAlwaysUsePointerCursor(editor.alwaysUsePointerCursor);
 			appearance.setCursorStyle(editor.cursorStyle);

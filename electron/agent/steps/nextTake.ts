@@ -14,6 +14,7 @@ import {
 } from "../../../src/shared/projectVersion";
 import type { ReshootReport } from "../../../src/shared/reshootReport";
 import { createProject } from "../../ipc/project/createUntitledProject";
+import { resolveRecordingSession } from "../../ipc/project/session";
 import { normalizeVideoSourcePath } from "../../ipc/utils";
 import { findPhrases, isVoice, leaveOut, readLevels } from "./stillParts";
 import {
@@ -46,6 +47,11 @@ async function readTake(videoPath: string, file: AgentStepsFile | null, duration
 		durationMs,
 		...(file.clicksOnly ? { clicksOnly: true } : {}),
 	} satisfies Take;
+}
+
+/** Whether the system's own pointer was recorded, so that Showrun's would be a second one. */
+async function hasPointerInPicture(videoPath: string) {
+	return Boolean((await resolveRecordingSession(videoPath))?.hideOverlayCursorByDefault);
 }
 
 /** Listens to the sounds in a project and the voice of the old take. */
@@ -148,6 +154,10 @@ export async function createNextTake({
 		to.steps.filter(({ action }) => action !== "chapter" && action !== "wait"),
 	);
 	const result = reshootProject(editor, from, { ...to, quiet }, sounds);
+	const [wasInPicture, isInPicture] = await Promise.all(
+		[oldVideo, videoPath].map(hasPointerInPicture),
+	);
+	if (wasInPicture !== isInPicture) result.editor.showCursor = !isInPicture;
 
 	const projectPath = await createProject(
 		directory,

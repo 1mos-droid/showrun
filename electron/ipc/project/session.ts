@@ -42,9 +42,10 @@ async function writeRecordingSessionManifest(session: RecordingSessionData): Pro
 
 	const normalizedWebcamPath = normalizeVideoSourcePath(session.webcamPath ?? null);
 	const captureSourceKind = normalizeCaptureSourceKind(session.captureSourceKind);
+	const hideOverlayCursorByDefault = session.hideOverlayCursorByDefault === true;
 	const manifestPath = getRecordingSessionManifestPath(normalizedVideoPath);
 
-	if (!normalizedWebcamPath && !captureSourceKind) {
+	if (!normalizedWebcamPath && !captureSourceKind && !hideOverlayCursorByDefault) {
 		await fs.rm(manifestPath, { force: true });
 		return;
 	}
@@ -55,6 +56,7 @@ async function writeRecordingSessionManifest(session: RecordingSessionData): Pro
 		webcamFileName: normalizedWebcamPath ? path.basename(normalizedWebcamPath) : null,
 		timeOffsetMs: normalizeRecordingTimeOffsetMs(session.timeOffsetMs),
 		...(captureSourceKind ? { captureSourceKind } : {}),
+		...(hideOverlayCursorByDefault ? { hideOverlayCursorByDefault } : {}),
 	};
 
 	await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2), "utf-8");
@@ -82,13 +84,18 @@ export async function resolveRecordingSessionManifest(
 				? parsed.webcamFileName.trim()
 				: null;
 		const captureSourceKind = normalizeCaptureSourceKind(parsed.captureSourceKind);
-		const kind = captureSourceKind ? { captureSourceKind } : {};
+		const facts = {
+			...(captureSourceKind ? { captureSourceKind } : {}),
+			...(parsed.hideOverlayCursorByDefault === true
+				? { hideOverlayCursorByDefault: true }
+				: {}),
+		};
 		if (!webcamFileName) {
 			return {
 				videoPath: normalizedVideoPath,
 				webcamPath: null,
 				timeOffsetMs: normalizeRecordingTimeOffsetMs(parsed.timeOffsetMs),
-				...kind,
+				...facts,
 			};
 		}
 
@@ -102,7 +109,7 @@ export async function resolveRecordingSessionManifest(
 			videoPath: normalizedVideoPath,
 			webcamPath: webcamExists ? webcamPath : null,
 			timeOffsetMs: normalizeRecordingTimeOffsetMs(parsed.timeOffsetMs),
-			...kind,
+			...facts,
 		};
 	} catch {
 		return null;

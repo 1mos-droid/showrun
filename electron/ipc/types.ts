@@ -95,6 +95,7 @@ export type RecordingSessionData = {
 	videoPath: string;
 	webcamPath?: string | null;
 	timeOffsetMs?: number;
+	/** The system's own pointer is in the picture, so Showrun's would be a second one. */
 	hideOverlayCursorByDefault?: boolean;
 	/** Display/area captures are "screen"; editor padding defaults differ per kind. */
 	captureSourceKind?: "screen" | "window";
@@ -111,6 +112,7 @@ export type RecordingSessionManifest = {
 	webcamFileName?: string | null;
 	timeOffsetMs?: number;
 	captureSourceKind?: RecordingSessionData["captureSourceKind"];
+	hideOverlayCursorByDefault?: boolean;
 };
 
 export type ProjectLibraryEntry = {

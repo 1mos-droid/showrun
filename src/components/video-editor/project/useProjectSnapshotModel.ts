@@ -14,6 +14,8 @@ type Input = {
 	t: (key: string, fallback?: string) => string;
 	project: ReturnType<typeof useProjectState>;
 	appearance: ReturnType<typeof useAppearanceState>;
+	/** Off for a take with the system's own pointer in its picture. */
+	effectiveShowCursor: boolean;
 	timeline: ReturnType<typeof useTimelineState>;
 	aspectRatio: AspectRatio;
 	projectNameInputRef: RefObject<HTMLInputElement | null>;
@@ -30,6 +32,7 @@ export function useProjectSnapshotModel({
 	t,
 	project,
 	appearance,
+	effectiveShowCursor,
 	timeline,
 	aspectRatio,
 	projectNameInputRef,
@@ -85,7 +88,7 @@ export function useProjectSnapshotModel({
 				zoomInEasing: appearance.zoomInEasing,
 				zoomOutEasing: appearance.zoomOutEasing,
 				connectedZoomEasing: appearance.connectedZoomEasing,
-				showCursor: appearance.showCursor,
+				showCursor: effectiveShowCursor,
 				loopCursor: appearance.loopCursor,
 				alwaysUsePointerCursor: appearance.alwaysUsePointerCursor,
 				cursorStyle: appearance.cursorStyle,
@@ -142,7 +145,7 @@ export function useProjectSnapshotModel({
 			appearance.zoomInEasing,
 			appearance.zoomOutEasing,
 			appearance.connectedZoomEasing,
-			appearance.showCursor,
+			effectiveShowCursor,
 			appearance.loopCursor,
 			appearance.alwaysUsePointerCursor,
 			appearance.cursorStyle,

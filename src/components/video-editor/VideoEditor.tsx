@@ -235,6 +235,7 @@ function VideoEditorContent({
 		importedMediaPath,
 		project,
 		appearance,
+		effectiveShowCursor,
 		timeline,
 		initialPreferences: initialEditorPreferences,
 		captureSourceKind: sessionCaptureSourceKind,

@@ -137,6 +137,24 @@ describe.skipIf(!hasFfmpeg)("the project for a new take", () => {
 		expect(path.basename(again.projectPath)).toBe("Demo (take 3).showrun");
 	});
 
+	it("shows one pointer, whichever take has the system's own in its picture", async () => {
+		const inPicture = (video: string) =>
+			fs.writeFileSync(
+				video.replace(".mp4", ".recordly-session.json"),
+				JSON.stringify({ version: 2, hideOverlayCursorByDefault: true }),
+			);
+		const shown = async (showCursor: boolean) =>
+			read((await build({ showCursor })).projectPath).editor.showCursor;
+		expect([await shown(true), await shown(false)]).toEqual([true, false]);
+		inPicture(now);
+		expect(await shown(true)).toBe(false);
+		// Then it is up to the person again.
+		inPicture(old);
+		expect([await shown(true), await shown(false)]).toEqual([true, false]);
+		fs.rmSync(now.replace(".mp4", ".recordly-session.json"));
+		expect(await shown(false)).toBe(true);
+	});
+
 	it("brings the voice along, split where it paused", async () => {
 		fs.copyFileSync(path.join(films, "voice.wav"), path.join(dir, "old.mic.wav"));
 		// The app is faster this time: the second click comes a second earlier.

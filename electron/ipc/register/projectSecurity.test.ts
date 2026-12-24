@@ -247,6 +247,23 @@ it("persists late sidecars without adopting a recording after the editor kept an
 	});
 });
 
+it("keeps what is known about a recording when a project with a webcam opens it", async () => {
+	const update = handlers.get("set-current-recording-session")!;
+	await update(trusted, { videoPath: "/another.mp4" });
+	const recorded = { captureSourceKind: "window", hideOverlayCursorByDefault: true };
+	mocks.resolveSession.mockResolvedValue({ videoPath: "/capture.mp4", ...recorded });
+	await update(
+		trusted,
+		{ videoPath: "/capture.mp4", webcamPath: "/camera.mp4", timeOffsetMs: 12 },
+		{ preserveProjectPath: true },
+	);
+	const kept = { videoPath: "/capture.mp4", webcamPath: "/camera.mp4", ...recorded };
+	expect(mocks.persistSession).toHaveBeenLastCalledWith(expect.objectContaining(kept));
+	expect(await handlers.get("get-current-recording-session")!(trusted)).toMatchObject({
+		session: kept,
+	});
+});
+
 it("does not restore a removed webcam after delayed approval", async () => {
 	const update = handlers.get("set-current-recording-session")!;
 	const pending = Promise.withResolvers<void>();
