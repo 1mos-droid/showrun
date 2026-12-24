@@ -1,6 +1,12 @@
 import { closeClipGaps, rippleRegionAnchors, rippleRegions } from "../clipSequence";
 import type { ProjectEditorState } from "../projectPersistenceTypes";
-import { type ClipRegion, clipsToTrims, DEFAULT_CROP_REGION, trimsToClips } from "../types";
+import {
+	type ClipRegion,
+	clipsToTrims,
+	DEFAULT_CROP_REGION,
+	mapTimelineTimeToSourceTime,
+	trimsToClips,
+} from "../types";
 import { captionAt, findOldNames, followCaptions } from "./captions";
 import { type Context, shownNow, shownSteps } from "./context";
 import { mapClips, type NewCut } from "./mapClips";
@@ -9,7 +15,7 @@ import { eventOf, isAct, matchSteps, type StepMatch, sameText } from "./matchSte
 import { followAnnotations } from "./notes";
 import { centerOf, placeOf } from "./places";
 import { count, nameOf, quote, type ReshootNote, type ReshootReport, sentence } from "./report";
-import { followSounds, type Sounds } from "./sounds";
+import { followSounds, type Sounds, voiceRegions } from "./sounds";
 import { lengthOf, sum } from "./spans";
 import { followZooms } from "./zooms";
 
@@ -20,8 +26,50 @@ type Editor = Partial<ProjectEditorState>;
 
 const endOf = (clips: readonly ClipRegion[]) => clips[clips.length - 1]?.endMs ?? 0;
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null;
+const areNumbers = (value: unknown, ...keys: string[]) =>
+	isRecord(value) && keys.every((key) => Number.isFinite(value[key]));
+
+/** Leaves out what the editor can't show either, as in a file that someone changed by hand. */
+function readable(editor: Editor): Editor {
+	const isTimed = <T>(region: T) =>
+		areNumbers(region, "startMs", "endMs") &&
+		typeof (region as { id?: unknown }).id === "string";
+	const lists = {
+		clipRegions: editor.clipRegions?.filter(isTimed),
+		trimRegions: editor.trimRegions?.filter(isTimed),
+		speedRegions: editor.speedRegions?.filter(isTimed),
+		zoomRegions: editor.zoomRegions?.filter(
+			(zoom) => isTimed(zoom) && areNumbers(zoom.focus, "cx", "cy"),
+		),
+		annotationRegions: editor.annotationRegions?.filter(
+			(note) =>
+				isTimed(note) &&
+				areNumbers(note.position, "x", "y") &&
+				areNumbers(note.size, "width", "height"),
+		),
+		audioRegions: editor.audioRegions?.filter(isTimed),
+		autoCaptions: editor.autoCaptions?.filter(
+			(cue) => isTimed(cue) && typeof cue.text === "string",
+		),
+	};
+	const { cropRegion, ...rest } = editor;
+	return {
+		...rest,
+		...Object.fromEntries(Object.entries(lists).filter(([, list]) => list)),
+		...(cropRegion && areNumbers(cropRegion, "x", "y", "width", "height")
+			? { cropRegion }
+			: {}),
+	};
+}
+
 /** The project as the editor shows it, also when an older version saved it. */
-function openedProject(editor: Editor, durationMs: number): Editor & { clipRegions: ClipRegion[] } {
+function openedProject(
+	project: Editor,
+	durationMs: number,
+): Editor & { clipRegions: ClipRegion[] } {
+	const editor = readable(project);
 	const saved = (editor.clipRegions ?? []).map((clip) => ({
 		...clip,
 		speed: Number.isFinite(clip.speed) && clip.speed > 0 ? clip.speed : 1,
@@ -159,11 +207,24 @@ export function reshootProject(
 	reportWaiting(parts, notes);
 	const zoomRegions = followZooms(editor.zoomRegions ?? [], context);
 	const annotationRegions = followAnnotations(editor.annotationRegions ?? [], context);
-	const { regions: audioRegions, voice } = followSounds(
-		editor.audioRegions ?? [],
-		context,
-		sounds,
-	);
+	const settings = editor.sourceAudioTrackSettingsByClip;
+	const imported = editor.audioRegions ?? [];
+	const spoken = sounds.voice
+		? voiceRegions(sounds.voice, oldClips, imported, settings, notes)
+		: [];
+	const { regions: audioRegions, voice } = followSounds([...imported, ...spoken], context, {
+		...sounds,
+		speech: new Map([
+			...(sounds.speech ?? []),
+			...spoken.map(({ id }) => [id, sounds.voice?.speech ?? []] as const),
+		]),
+	});
+	if (sounds.lost)
+		notes.push({
+			about: "sound",
+			text: "The old recording had sound of its own, which this one doesn't have. If you spoke, record your voice again.",
+			check: true,
+		});
 	const autoCaptions = followCaptions(
 		editor.autoCaptions ?? [],
 		context,
@@ -187,7 +248,6 @@ export function reshootProject(
 		context,
 	);
 
-	const settings = editor.sourceAudioTrackSettingsByClip;
 	const { webcam } = editor;
 	if (webcam?.enabled && webcam.sourcePath)
 		notes.push({
@@ -236,7 +296,16 @@ export function reshootProject(
 				: {}),
 		},
 		report: {
-			notes: [...notes.filter(({ check }) => check), ...notes.filter(({ check }) => !check)],
+			// Cuts can change afterwards. The recording's own clock never does.
+			notes: [
+				...notes.filter(({ check }) => check),
+				...notes.filter(({ check }) => !check),
+			].map(({ atMs, ...note }) => ({
+				...note,
+				...(atMs === undefined
+					? {}
+					: { atMs: Math.round(mapTimelineTimeToSourceTime(atMs, clips)) }),
+			})),
 			lengthMs: { before: context.oldEndMs, after: context.newEndMs },
 		},
 	};

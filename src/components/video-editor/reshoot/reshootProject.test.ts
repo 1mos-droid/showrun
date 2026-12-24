@@ -401,6 +401,97 @@ describe("an edit made again", () => {
 		expect(editor.autoCaptions).toMatchObject([{ startMs: 3000, endMs: 3800 }]);
 	});
 
+	it("takes the old take's own voice along, where it could be heard", () => {
+		const settings = { "clip-3": { mic: { volume: 0.4, normalize: true } } };
+		const sound: AudioRegion = {
+			id: "audio-4",
+			startMs: 100,
+			endMs: 300,
+			audioPath: "/click.wav",
+			volume: 1,
+		};
+		const { editor, report } = reshootProject(
+			{
+				clipRegions: [
+					{ id: "clip-1", startMs: 0, endMs: 1000, speed: 1 },
+					{ id: "clip-2", startMs: 1000, endMs: 3000, speed: 1 },
+					{ id: "clip-3", startMs: 3000, endMs: 5000, speed: 1 },
+					{ id: "clip-4", startMs: 5000, endMs: 6000, speed: 2, sourceStartMs: 5000 },
+					{
+						id: "clip-5",
+						startMs: 6000,
+						endMs: 11_000,
+						speed: 1,
+						sourceStartMs: 7000,
+						muted: true,
+					},
+				],
+				sourceAudioTrackSettingsByClip: settings,
+				audioRegions: [sound],
+			},
+			from,
+			from,
+			{
+				voice: {
+					audioPath: "/old.mic.wav",
+					// The microphone started 200 ms after the picture.
+					delayMs: 200,
+					speech: [
+						{ startMs: 100, endMs: 1500 },
+						{ startMs: 2500, endMs: 3500 },
+						{ startMs: 5000, endMs: 5500 },
+						{ startMs: 8000, endMs: 9000 },
+					],
+				},
+			},
+		);
+		const voice = { audioPath: "/old.mic.wav", trackIndex: 1 };
+		expect(editor.audioRegions).toEqual([
+			sound,
+			// The first two clips go on without a cut, so this is one sound.
+			{
+				...voice,
+				id: "audio-5",
+				startMs: 200,
+				endMs: 3000,
+				sourceStartMs: 0,
+				volume: 1,
+				normalize: false,
+			},
+			{
+				...voice,
+				id: "audio-6",
+				startMs: 3000,
+				endMs: 5000,
+				sourceStartMs: 2800,
+				volume: 0.4,
+				normalize: true,
+			},
+		]);
+		expect(texts(report, true)).toEqual([
+			"Your voice is missing where the old video ran at another speed.",
+		]);
+	});
+
+	it("leaves out what no editor could show", () => {
+		const broken = [{ id: "zoom-9" }, null, zoom(1500, 3000, Number.NaN, 0)];
+		const { editor } = reshootProject(
+			{
+				clipRegions: whole,
+				zoomRegions: [...broken, zoom(6500, 8000, 0.65, 0.62)] as ZoomRegion[],
+				annotationRegions: [
+					{ id: "annotation-1", startMs: 0, endMs: 5 },
+				] as AnnotationRegion[],
+				cropRegion: { x: 0 } as never,
+			},
+			from,
+			to,
+		);
+		expect(editor.zoomRegions).toHaveLength(1);
+		expect(editor.annotationRegions).toEqual([]);
+		expect(editor).not.toHaveProperty("cropRegion");
+	});
+
 	it("switches the camera off and keeps how it looked", () => {
 		const webcam = {
 			...DEFAULT_WEBCAM_OVERLAY,

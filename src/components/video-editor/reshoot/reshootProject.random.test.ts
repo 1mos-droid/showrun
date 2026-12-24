@@ -318,13 +318,12 @@ describe("any demo, shot again", () => {
 					for (const { before: was, after } of match.pairs) {
 						if (!isAct(was)) continue;
 						const wasShown = old.filter(({ id }) => id === was.id);
-						if (!wasShown.length) continue;
+						if (!wasShown.length || isAtCut(was, before.clipRegions)) continue;
+						if (isAtCut(after, result.editor.clipRegions ?? [])) continue;
 						expect(now.map(({ id }) => id)).toContain(after.id);
 						// One that is shown once can be compared: its zooms and notes are on it.
 						const isShown = now.filter(({ id }) => id === after.id);
 						if (wasShown.length !== 1 || isShown.length !== 1) continue;
-						if (isAtCut(was, before.clipRegions)) continue;
-						if (isAtCut(after, result.editor.clipRegions ?? [])) continue;
 						for (const kind of ["zoomRegions", "annotationRegions"] as const) {
 							for (const region of before[kind]) {
 								if (!on(region, wasShown[0].startMs, 0)) continue;

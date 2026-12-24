@@ -1,32 +1,6 @@
 import type { AgentStep } from "../../../shared/agentSteps";
 
-// What a person should know about the new video, in plain words.
-
-export type ReshootNote = {
-	about:
-		| "steps"
-		| "cut"
-		| "zoom"
-		| "note"
-		| "blur"
-		| "caption"
-		| "sound"
-		| "voice"
-		| "webcam"
-		| "crop";
-	text: string;
-	/** Worth a look before the video goes out. */
-	check?: true;
-	/** Where to look in the new video. */
-	atMs?: number;
-};
-
-export type ReshootReport = {
-	/** What there is to look at comes first. */
-	notes: ReshootNote[];
-	/** How long the finished video was, and is now. */
-	lengthMs: { before: number; after: number };
-};
+export type { ReshootNote, ReshootReport } from "../../../shared/reshootReport";
 
 const DONE: Record<AgentStep["action"], string> = {
 	chapter: "the chapter",

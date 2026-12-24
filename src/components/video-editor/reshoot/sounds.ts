@@ -1,7 +1,9 @@
-import type { AudioRegion } from "../types";
+import type { SourceAudioTrackSettings } from "../audio/audioTypes";
+import type { AudioRegion, ClipRegion } from "../types";
 import type { Context } from "./context";
+import { sourceSpan } from "./mapClips";
 import { follow } from "./mapTake";
-import { seconds } from "./report";
+import { type ReshootNote, seconds } from "./report";
 import { clamp, lengthOf, type Span, shared } from "./spans";
 
 // Imported sound and the old take's own voice. Music just plays on. A voice is
@@ -12,7 +14,69 @@ export type Sounds = {
 	speech?: ReadonlyMap<string, readonly Span[]>;
 	/** How long the sound files are, by region id. */
 	fileMs?: ReadonlyMap<string, number>;
+	/** What was spoken while the old take was recorded, if it is a file of its own. */
+	voice?: { audioPath: string; delayMs: number; speech: readonly Span[] };
+	/** The old recording had sound in it that the new one doesn't have. */
+	lost?: boolean;
 };
+
+/**
+ * The voice from the old take as sounds on the timeline, because the new
+ * recording has none. Only where it could be heard, at its own speed.
+ */
+export function voiceRegions(
+	{ audioPath, delayMs, speech }: NonNullable<Sounds["voice"]>,
+	clips: readonly ClipRegion[],
+	others: readonly AudioRegion[],
+	settings: Record<string, SourceAudioTrackSettings> | undefined,
+	notes: ReshootNote[],
+): AudioRegion[] {
+	const numbers = others.map(({ id }) => Number(/^audio-(\d+)$/.exec(id)?.[1] ?? 0));
+	let next = Math.max(0, ...numbers) + 1;
+	const trackIndex = Math.max(-1, ...others.map((region) => region.trackIndex ?? 0)) + 1;
+	const regions: AudioRegion[] = [];
+	let isSkipped = false;
+	for (const clip of clips) {
+		const { volume, normalize } = settings?.[clip.id]?.mic ?? { volume: 1, normalize: false };
+		const source = sourceSpan(clip);
+		/** On the clock of the sound file, which can start a little after the video. */
+		const file = { startMs: source.startMs - delayMs, endMs: source.endMs - delayMs };
+		if (clip.muted || volume <= 0 || !speech.some((phrase) => shared(phrase, file))) continue;
+		if (clip.speed !== 1) {
+			isSkipped = true;
+			continue;
+		}
+		const startMs = clip.startMs + Math.max(0, -file.startMs);
+		const sourceStartMs = Math.max(0, file.startMs);
+		const last = regions[regions.length - 1];
+		const goesOn =
+			last?.endMs === startMs &&
+			Math.abs((last.sourceStartMs ?? 0) + lengthOf(last) - sourceStartMs) <= 1 &&
+			last.volume === volume &&
+			last.normalize === normalize;
+		if (goesOn) last.endMs = clip.endMs;
+		else
+			regions.push({
+				id: `audio-${next++}`,
+				startMs,
+				endMs: clip.endMs,
+				audioPath,
+				sourceStartMs,
+				volume,
+				normalize,
+				trackIndex,
+			});
+	}
+	if (regions.length)
+		notes.push({ about: "voice", text: "Your voice from the last take is in the new video." });
+	if (isSkipped)
+		notes.push({
+			about: "voice",
+			text: "Your voice is missing where the old video ran at another speed.",
+			check: true,
+		});
+	return regions;
+}
 
 /** Sentences whose time changed by about the same stay in one piece. */
 const SAME_SHIFT_MS = 60;

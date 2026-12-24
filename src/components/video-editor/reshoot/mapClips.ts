@@ -122,10 +122,12 @@ export function mapClips(clips: readonly ClipRegion[], parts: readonly MapPart[]
 				first = false;
 			}
 			let last = start;
+			const footage = { startMs, endMs };
 			const shownNow = (ms: number) =>
-				endMs > startMs
-					? clamp(start + (ms - startMs) / clip.speed, start, timelineMs)
-					: start;
+				rescale(clamp(ms, startMs, endMs), footage, {
+					startMs: start,
+					endMs: timelineMs,
+				});
 			for (const { from, to } of run) {
 				const now = to
 					? { startMs: shownNow(to.startMs), endMs: shownNow(to.endMs) }

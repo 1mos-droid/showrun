@@ -8,12 +8,24 @@ import {
 } from "../../../src/shared/agentSteps";
 import { normalizeCursorTelemetrySamples } from "../../ipc/cursor/telemetry";
 import { getFfmpegBinaryPath } from "../../ipc/ffmpeg/binary";
+import { probeNativeVideoMetadata } from "../../ipc/ffmpeg/metadata";
+import {
+	getCompanionAudioStartDelayMs,
+	getUsableCompanionAudioCandidates,
+} from "../../ipc/recording/diagnostics";
 import type { CursorTelemetryPoint } from "../../ipc/types";
 import { getTelemetryPathForVideo } from "../../ipc/utils";
 import { runTesseract } from "../screenText";
 import { readStepsFile, writeStepsFile } from "./stepsFile";
 import { addPressTimes, stepsFromCursor } from "./stepsFromCursor";
 import { findStepTargets, lacksTarget, type StepTarget } from "./stepTargets";
+import {
+	findPhrases,
+	findPointerMoves,
+	findStillPicture,
+	leaveOut,
+	readLevels,
+} from "./stillParts";
 import { readPictures } from "./videoPictures";
 
 // The steps of a finished take: loading, changing, and naming what each was on.
@@ -38,7 +50,7 @@ export async function loadTakeSteps(videoPath: string): Promise<AgentStepsFile |
 	const cursor = await readTakeCursor(videoPath);
 	if (file) return { ...file, steps: addPressTimes(file.steps, cursor) };
 	const steps = stepsFromCursor(cursor);
-	return steps.length ? { version: AGENT_STEPS_VERSION, steps } : null;
+	return steps.length ? { version: AGENT_STEPS_VERSION, steps, clicksOnly: true } : null;
 }
 
 const lacksPress = ({ action, pressMs }: AgentStep) =>
@@ -70,33 +82,84 @@ export function changeTakeSteps(
 
 type Progress = (done: number, total: number) => void;
 
-/** Takes whose video is being read, for everyone who asks meanwhile. */
-const reading = new Map<
-	string,
-	{ result: Promise<AgentStepsFile | null>; listeners: Set<Progress> }
->();
+/** Reads each video once at a time, for everyone who asks meanwhile. */
+function onePerVideo<T>(read: (videoPath: string, onProgress: Progress) => Promise<T>) {
+	const reading = new Map<string, { result: Promise<T>; listeners: Set<Progress> }>();
+	return (videoPath: string, onProgress?: Progress): Promise<T> => {
+		const key = path.resolve(videoPath);
+		const current = reading.get(key);
+		if (current) {
+			if (onProgress) current.listeners.add(onProgress);
+			return current.result;
+		}
+		const listeners = new Set(onProgress ? [onProgress] : []);
+		const result = read(videoPath, (done, total) => {
+			for (const listener of listeners) listener(done, total);
+		}).finally(() => reading.delete(key));
+		reading.set(key, { result, listeners });
+		return result;
+	};
+}
 
 /**
  * A take's steps with what each was on, looked up in its video the first time.
  * That reads the whole video once, so it waits until someone looks at the steps
  * or shoots the take again.
  */
-export function readTakeTargets(
-	videoPath: string,
-	onProgress?: Progress,
-): Promise<AgentStepsFile | null> {
-	const key = path.resolve(videoPath);
-	const current = reading.get(key);
-	if (current) {
-		if (onProgress) current.listeners.add(onProgress);
-		return current.result;
+export const readTakeTargets = onePerVideo(findTargets);
+
+/** When nothing moved and nothing was heard in a take, looked up in its video the first time. */
+export const readTakeStill = onePerVideo(async (videoPath, onProgress) => {
+	const file = await loadTakeSteps(videoPath);
+	if (file?.still) return file.still;
+	const still = await findStill(videoPath, (done) => onProgress(done, 1));
+	// Without any steps there is no file to keep it in.
+	if (file) await changeTakeSteps(videoPath, (now) => ({ ...now, still }));
+	return still;
+});
+
+/** The sounds of a take, each a file with the time it starts at. */
+export async function takeSounds(videoPath: string, hasAudio: boolean) {
+	const candidates = await getUsableCompanionAudioCandidates(videoPath);
+	const paths = [...new Set(candidates.flatMap(({ usablePaths }) => usablePaths))];
+	const companions = await Promise.all(
+		paths.map(async (file) => ({
+			path: file,
+			delayMs: (await getCompanionAudioStartDelayMs(file)) ?? 0,
+			isVoice: candidates.some(({ micPath }) => micPath === file),
+		})),
+	);
+	return [...(hasAudio ? [{ path: videoPath, delayMs: 0, isVoice: false }] : []), ...companions];
+}
+
+/** How long a take is, and whether its video has sound. */
+export async function probeTake(videoPath: string, signal?: AbortSignal) {
+	const ffmpeg = await getFfmpegBinaryPath();
+	const { duration, hasAudio } = await probeNativeVideoMetadata(ffmpeg, videoPath, signal);
+	return { ffmpeg, durationMs: duration * 1000, hasAudio };
+}
+
+async function findStill(videoPath: string, onProgress: (done: number) => void) {
+	const { ffmpeg, durationMs, hasAudio } = await probeTake(videoPath);
+	const sounds = await takeSounds(videoPath, hasAudio);
+	const stop = new AbortController();
+	const reading = { ffmpeg, signal: stop.signal };
+	try {
+		const [picture, cursor, ...phrases] = await Promise.all([
+			findStillPicture(reading, videoPath, durationMs, onProgress),
+			readTakeCursor(videoPath),
+			...sounds.map(async ({ path: file, delayMs }) =>
+				findPhrases(await readLevels(reading, file)).map(({ startMs, endMs }) => ({
+					startMs: startMs + delayMs,
+					endMs: endMs + delayMs,
+				})),
+			),
+		]);
+		return leaveOut(picture, [...findPointerMoves(cursor), ...phrases.flat()]);
+	} finally {
+		// When one of them fails, the others needn't go on.
+		stop.abort();
 	}
-	const listeners = new Set(onProgress ? [onProgress] : []);
-	const result = findTargets(videoPath, (done, total) => {
-		for (const listener of listeners) listener(done, total);
-	}).finally(() => reading.delete(key));
-	reading.set(key, { result, listeners });
-	return result;
 }
 
 async function findTargets(videoPath: string, onProgress: Progress) {

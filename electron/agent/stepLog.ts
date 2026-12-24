@@ -214,10 +214,16 @@ export function createStepLog(options: {
 			if (!saved) return;
 			const { file } = saved;
 			const cursor = (await options.cursor?.(videoPath)) ?? [];
-			const steps = file.steps.length
+			const isLogged = file.steps.length > 0;
+			const steps = isLogged
 				? addPressTimes(placeSteps(file.steps, saved.unplaced, cursor), cursor)
 				: stepsFromCursor(cursor);
-			if (steps.length) await writeStepsFile(videoPath, { ...file, steps });
+			if (steps.length)
+				await writeStepsFile(videoPath, {
+					...file,
+					steps,
+					...(isLogged ? {} : { clicksOnly: true }),
+				});
 		},
 	};
 }

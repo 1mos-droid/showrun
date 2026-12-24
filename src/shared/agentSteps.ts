@@ -1,3 +1,5 @@
+import { type ReshootReport, readReshootReport } from "./reshootReport";
+
 /**
  * What happened during a take, saved next to the video as `<video>.steps.json`:
  * by an agent as it worked, or read afterwards from the clicks of a take you
@@ -92,6 +94,12 @@ export type AgentStepsFile = {
 	next?: PlannedStep[];
 	/** Labels missing from the log were looked up in the video. */
 	labelsRead?: true;
+	/** Read from the clicks of a take you recorded yourself. What else happened isn't known. */
+	clicksOnly?: true;
+	/** When nothing moved and nothing was heard, looked up in the video. */
+	still?: { startMs: number; endMs: number }[];
+	/** This take was shot again: how the edits of the last one were taken over. */
+	reshot?: ReshootReport;
 };
 
 export function agentStepsPath(videoPath: string) {
@@ -257,6 +265,14 @@ export function readAgentSteps(value: unknown): AgentStepsFile | null {
 	}
 	steps.sort((a, b) => a.startMs - b.startMs);
 	const target = readTarget(value.target);
+	const reshot = readReshootReport(value.reshot);
+	const still = Array.isArray(value.still)
+		? value.still.flatMap((part) =>
+				isRecord(part) && isNumber(part.startMs) && isNumber(part.endMs)
+					? [{ startMs: part.startMs, endMs: part.endMs }]
+					: [],
+			)
+		: undefined;
 	used.clear();
 	const next = Array.isArray(value.next)
 		? value.next.flatMap((entry) => {
@@ -270,5 +286,8 @@ export function readAgentSteps(value: unknown): AgentStepsFile | null {
 		steps,
 		...(next ? { next } : {}),
 		...(value.labelsRead === true ? { labelsRead: true } : {}),
+		...(value.clicksOnly === true ? { clicksOnly: true } : {}),
+		...(still ? { still } : {}),
+		...(reshot ? { reshot } : {}),
 	};
 }
