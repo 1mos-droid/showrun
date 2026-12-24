@@ -6,7 +6,7 @@ import {
 	newStepId,
 	type PlannedStep,
 } from "../src/shared/agentSteps";
-import { DemoError, height, type play, type Script, width } from "./agentDemoScript";
+import { DemoError, desktop, type play, type Script, type Viewport } from "./agentDemoScript";
 
 // Web demos keep their steps like any other take. What is played is the page's
 // own elements, so the same page can be recorded again after it has changed.
@@ -31,7 +31,7 @@ function targetOf({ selector, label, near, nearText, at, box }: PlannedStep) {
 }
 
 /** The script for the next take. Chapters aren't played, so they are left out. */
-export function demoFromPlan(url: string, plan: readonly PlannedStep[]): Script {
+export function demoFromPlan(url: string, plan: readonly PlannedStep[], device?: string): Script {
 	const steps = plan.flatMap((step): DemoStep[] => {
 		const target = targetOf(step);
 		const to = step.toSelector ?? step.to;
@@ -69,7 +69,7 @@ export function demoFromPlan(url: string, plan: readonly PlannedStep[]): Script 
 			`A web demo can't play this step: ${[step.action, step.note && `(${step.note})`].filter(Boolean).join(" ")}.`,
 		);
 	});
-	return { url, steps };
+	return { url, steps, ...(device ? { device } : {}) };
 }
 
 /**
@@ -80,6 +80,7 @@ export function stepsOfDemo(
 	script: Script,
 	{ actions, samples }: Played,
 	plan?: readonly PlannedStep[],
+	size: Viewport = desktop,
 ): AgentStepsFile {
 	/** Where the pointer was. */
 	const placeAt = (ms: number): AgentStepPoint => {
@@ -142,7 +143,12 @@ export function stepsOfDemo(
 	}
 	return {
 		version: AGENT_STEPS_VERSION,
-		target: { kind: "web", url: script.url, size: { width, height } },
+		target: {
+			kind: "web",
+			url: script.url,
+			size: { width: size.width, height: size.height },
+			...(script.device ? { device: script.device } : {}),
+		},
 		steps,
 	};
 }

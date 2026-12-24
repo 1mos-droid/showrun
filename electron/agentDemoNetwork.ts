@@ -101,6 +101,9 @@ async function readPublic(req: Request, signal: AbortSignal) {
 		upstream.end();
 	});
 }
+/** The empty page a phone loads first, so that DevTools can make it a phone before the real one. */
+export const BLANK_PAGE = "data:text/html,";
+
 export function restrictDemo(session: Session, initial: string, signal: AbortSignal) {
 	const offline = initial === "recordly:demo";
 	const origin = offline ? null : demoURL(initial).origin;
@@ -111,7 +114,8 @@ export function restrictDemo(session: Session, initial: string, signal: AbortSig
 	session.webRequest.onBeforeRequest((details, done) => {
 		let allow = false;
 		try {
-			if (offline)
+			if (details.url === BLANK_PAGE && details.resourceType === "mainFrame") allow = true;
+			else if (offline)
 				allow =
 					details.url.startsWith("data:text/html") &&
 					details.resourceType === "mainFrame";

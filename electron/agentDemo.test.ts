@@ -155,3 +155,93 @@ it.skipIf(!ffmpeg)("encodes a silent frame stream and decodes a changing picture
 		await rm(dir, { recursive: true, force: true });
 	}
 });
+
+it("validates the phone a demo is shown on", () => {
+	const steps = [{ action: "wait" as const, durationMs: 50 }];
+	validate({ url: "recordly:demo", steps, device: "rounded-notch" });
+	expect(() => validate({ url: "recordly:demo", steps, device: "iPhone 16" })).toThrow(
+		/Unknown phone/,
+	);
+});
+
+it(
+	"uses a finger on a phone: taps, a held drag, and swipes that stop where the step says",
+	{ timeout: 15000 },
+	async () => {
+		const mouse: string[] = [];
+		const touches: { type: string; y?: number }[] = [];
+		const start = performance.now();
+		const driver: BrowserDriver = {
+			async locate() {
+				return { x: 195, y: 300 };
+			},
+			async dispatch(input) {
+				mouse.push(input.type);
+			},
+			async touch(input) {
+				touches.push({ type: input.type, y: input.touchPoints[0]?.y });
+			},
+			async type() {},
+			async select() {},
+			async navigate() {},
+		};
+		const viewport = { width: 390, height: 844 };
+		const { samples, actions } = await play(
+			{
+				url: "recordly:demo",
+				device: "rounded-notch",
+				steps: [
+					{ action: "click", target: "#options" },
+					{
+						action: "drag",
+						target: "#slider",
+						to: { cx: 0.8, cy: 0.36 },
+						durationMs: 300,
+					},
+					{ action: "scroll", deltaY: 600 },
+				],
+			},
+			driver,
+			() => Math.round(performance.now() - start),
+			new AbortController().signal,
+			{ viewport, touch: true },
+		);
+		// No mouse at all: a finger only touches the glass when it presses.
+		expect(mouse).toEqual([]);
+		const kinds = touches.map((t) => t.type);
+		expect(kinds.filter((k) => k === "touchStart")).toHaveLength(4);
+		expect(kinds.filter((k) => k === "touchEnd")).toHaveLength(4);
+		// A tap is a start and an end with nothing between.
+		expect(kinds.slice(0, 2)).toEqual(["touchStart", "touchEnd"]);
+		// 600 points is more than one stroke on an 844-point screen, so it takes two,
+		// each with the finger moving up to bring the page down.
+		const strokes: number[][] = [];
+		let current: number[] | undefined;
+		for (const t of touches.slice(
+			touches.findIndex((t, i) => i > 2 && t.type === "touchEnd") + 1,
+		)) {
+			if (t.type === "touchStart") current = [t.y ?? 0];
+			else if (t.type === "touchMove" && current && t.y !== undefined) current.push(t.y);
+			else if (t.type === "touchEnd" && current) {
+				strokes.push(current);
+				current = undefined;
+			}
+		}
+		expect(strokes).toHaveLength(2);
+		const moved = strokes.map((s) => s[0] - s[s.length - 1]);
+		expect(moved[0] + moved[1]).toBeGreaterThan(590);
+		expect(moved[0] + moved[1]).toBeLessThan(610);
+		// Points are fractions of the phone's screen, and a swipe makes no click.
+		expect(samples.every((s) => s.cx >= 0 && s.cx <= 1 && s.cy >= 0 && s.cy <= 1)).toBe(true);
+		const scroll = actions[2];
+		expect(
+			samples.filter(
+				(s) =>
+					s.timeMs >= scroll.startMs &&
+					s.timeMs <= scroll.endMs &&
+					s.interactionType !== "move",
+			),
+		).toEqual([]);
+		expect(actions[0].pressMs).toBeDefined();
+	},
+);

@@ -77,9 +77,9 @@ export function registerShootAgain(windows: Windows): ShootService {
 		isPaused: isTakePaused,
 		recordedArea,
 		bar: recordingBar(windows),
-		async recordWebPage(url, plan, beside, signal) {
+		async recordWebPage(url, plan, beside, signal, device) {
 			const folder = beside ? path.dirname(beside) : await getRecordingsDir();
-			const result = await recordDemo(demoFromPlan(url, plan), folder, signal, plan);
+			const result = await recordDemo(demoFromPlan(url, plan, device), folder, signal, plan);
 			if ("error" in result) throw new Error(result.error);
 			return path.join(folder, result.file);
 		},

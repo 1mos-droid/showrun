@@ -72,6 +72,8 @@ export type ShootParts = {
 		plan: PlannedStep[],
 		beside: string | undefined,
 		signal: AbortSignal,
+		/** The built-in phone the page was shown on, if it was. */
+		device?: string,
 	): Promise<string>;
 	/** Where projects go when the old one's folder can't be written to. */
 	projectsDir(): Promise<string>;
@@ -512,7 +514,9 @@ export function createShootAgain(parts: ShootParts) {
 				.filter(({ action, text }) => action !== "type" || text);
 			const { script, last } = of;
 			const beside = script ? undefined : last.videoPath;
-			const videoPath = await parts.recordWebPage(url, plan, beside, of.signal);
+			const { target } = last.file;
+			const device = target?.kind === "web" ? target.device : undefined;
+			const videoPath = await parts.recordWebPage(url, plan, beside, of.signal, device);
 			of.signal.throwIfAborted();
 			if (script?.isRehearsal) {
 				for (const file of [videoPath, agentStepsPath(videoPath)])

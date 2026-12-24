@@ -2,6 +2,7 @@ import { FAILSAFE_SCHEMA, load, YAMLException } from "js-yaml";
 import type { AgentStepsTarget, PlannedStep } from "../../src/shared/agentSteps";
 import { parseChord } from "../../src/shared/keyChord";
 import { demoURL } from "../agentDemoNetwork";
+import { PHONES } from "../phone/devices";
 import { type Output, type OutputWords, readOutput, staysInside } from "./outputs";
 import { readArea, readPlace, readScroll, readSize, readTime, ScriptError } from "./scriptValues";
 
@@ -76,6 +77,17 @@ function checkPage(url: string) {
 	}
 }
 
+/** A built-in phone, by its id or the name people see. */
+function readPhone(said: string) {
+	const wanted = said.trim().toLowerCase();
+	const phone = PHONES.find(({ id, name }) => id === wanted || name.toLowerCase() === wanted);
+	if (!phone)
+		throw new ScriptError(
+			`Showrun has no phone called "${said}". Possible: ${quoted(PHONES.map(({ id }) => id))}.`,
+		);
+	return phone;
+}
+
 function readRecord(value: unknown): AgentStepsTarget {
 	if (value === "screen") return { kind: "screen", name: "" };
 	if (!isMap(value))
@@ -102,16 +114,19 @@ function readRecord(value: unknown): AgentStepsTarget {
 			return { kind, name, ...(area ? { area: readArea(area) } : {}) };
 		}
 		default: {
-			refuseOthers(words, ["web"]);
+			refuseOthers(words, ["web", "phone"]);
 			const url = need(words, "web", "https://example.com");
 			if (url !== SAMPLE_PAGE) checkPage(url);
-			return { kind: "web", url };
+			const phone = words.phone === undefined ? undefined : readPhone(words.phone);
+			return { kind: "web", url, ...(phone ? { device: phone.id } : {}) };
 		}
 	}
 }
 
 const CLICKS = {
 	click: {},
+	// On a phone a click is a tap, so a script can say either.
+	tap: {},
 	"double click": { count: 2 },
 	"right click": { button: "right" },
 	"middle click": { button: "middle" },
@@ -121,6 +136,7 @@ const CLICKS = {
 const ON_SOMETHING = ["note", "near", "at", "element"];
 const STEPS: Record<string, readonly string[]> = {
 	click: ON_SOMETHING,
+	tap: ON_SOMETHING,
 	"double click": ON_SOMETHING,
 	"right click": ON_SOMETHING,
 	"middle click": ON_SOMETHING,

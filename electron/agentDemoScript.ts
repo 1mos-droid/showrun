@@ -1,8 +1,12 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { onTheWay, travelMs, whileDragging } from "./agent/handPace";
+import { phoneDevice } from "./phone/devices";
 
-export const width = 1280,
-	height = 720;
+/** The page's size in CSS points. */
+export type Viewport = { width: number; height: number };
+export const desktop: Viewport = { width: 1280, height: 720 };
+export const width = desktop.width,
+	height = desktop.height;
 type Point = { x: number; y: number };
 type Place = { cx: number; cy: number };
 /** What it says, for when nobody knows a selector. */
@@ -25,7 +29,8 @@ type Step =
 	| { action: "scroll"; deltaY: number }
 	| { action: "wait"; durationMs: number }
 	| { action: "navigate"; path: string };
-export type Script = { url: string; steps: Step[] };
+/** `device` names a phone from `phone/devices`: the page is shown on it and used by touch. */
+export type Script = { url: string; steps: Step[]; device?: string };
 type Input = {
 	type: "mouseMoved" | "mousePressed" | "mouseReleased" | "mouseWheel";
 	button: "left" | "none";
@@ -34,10 +39,17 @@ type Input = {
 	deltaY?: number;
 	deltaX?: number;
 } & Point;
+/** A finger on the screen. An empty list lifts it. */
+export type TouchInput = {
+	type: "touchStart" | "touchMove" | "touchEnd";
+	touchPoints: Point[];
+};
 export type BrowserDriver = {
 	/** By a selector, or by what it says. */
 	locate: (target: string | Label) => Promise<Point>;
 	dispatch: (input: Input) => Promise<void>;
+	/** Only on a phone. */
+	touch?: (input: TouchInput) => Promise<void>;
 	type: (letter: string) => Promise<void>;
 	select: (selector: string, value: string) => Promise<void>;
 	navigate: (path: string) => Promise<void>;
@@ -67,6 +79,8 @@ export function validate(script: Script) {
 		!bounded(script.steps.length, 1, 75)
 	)
 		throw new DemoError("Invalid demo script.");
+	if (script.device !== undefined && !phoneDevice(script.device))
+		throw new DemoError("Unknown phone. Use one of Showrun's built-in phones.");
 	for (const step of script.steps) {
 		if ("target" in step && step.target && !valid(step.target))
 			throw new DemoError("Invalid target.");
@@ -121,14 +135,22 @@ export type Sample = {
 	interactionType: "move" | "click" | "mouseup";
 	cursorType: "arrow";
 };
+/** How far one swipe moves the page, as a part of the screen's height. */
+const SWIPE_SHARE = 0.55;
+
 // The encoder and input dispatcher share one monotonic clock. Use real dispatch times,
 // including layout or navigation waits, so a slow page cannot get ahead of the cursor.
+// With `touch`, the page is a phone's: a press is a finger on the glass, a move
+// without one only moves the finger above it, and a scroll is a swipe.
 export async function play(
 	script: Script,
 	driver: BrowserDriver,
 	clock: () => number,
 	signal: AbortSignal,
+	{ viewport = desktop, touch = false }: { viewport?: Viewport; touch?: boolean } = {},
 ) {
+	const { width, height } = viewport;
+	if (touch && !driver.touch) throw new DemoError("This browser can't take touches.");
 	let current = { x: Math.round(width * 0.47), y: Math.round(height * 0.77) };
 	const samples: Sample[] = [];
 	const actions = [];
@@ -137,19 +159,37 @@ export async function play(
 		typeof t === "string" || "label" in t
 			? driver.locate(t)
 			: { x: Math.round(t.cx * (width - 1)), y: Math.round(t.cy * (height - 1)) };
-	async function mouse(type: Input["type"], p: Point, held = false, deltaY = 0) {
+	async function mouse(type: Input["type"], p: Point, held = false, deltaY = 0, quiet = false) {
 		signal.throwIfAborted();
 		const timeMs = clock();
 		const press = type === "mousePressed",
 			release = type === "mouseReleased";
-		await driver.dispatch({
-			...p,
-			type,
-			button: press || release || held ? "left" : "none",
-			buttons: press || held ? 1 : 0,
-			...(press || release ? { clickCount: 1 } : {}),
-			...(type === "mouseWheel" ? { deltaX: 0, deltaY } : {}),
-		});
+		if (touch && driver.touch) {
+			// A finger only touches the page when it is down.
+			if (press) await driver.touch({ type: "touchStart", touchPoints: [p] });
+			else if (release) await driver.touch({ type: "touchEnd", touchPoints: [] });
+			else if (held) await driver.touch({ type: "touchMove", touchPoints: [p] });
+		} else
+			await driver.dispatch({
+				...p,
+				type,
+				button: press || release || held ? "left" : "none",
+				buttons: press || held ? 1 : 0,
+				...(press || release ? { clickCount: 1 } : {}),
+				...(type === "mouseWheel" ? { deltaX: 0, deltaY } : {}),
+			});
+		if (quiet) {
+			// A swipe's own press and release aren't clicks, so no zoom follows them.
+			samples.push({
+				timeMs,
+				cx: p.x / width,
+				cy: p.y / height,
+				interactionType: "move",
+				cursorType: "arrow",
+			});
+			current = p;
+			return timeMs;
+		}
 		samples.push({
 			timeMs,
 			cx: p.x / width,
@@ -179,6 +219,29 @@ export async function play(
 			await pause(15);
 		}
 	}
+	/**
+	 * Scrolls by dragging the page with a finger, in strokes of at most part of
+	 * the screen. The finger rests before it lifts, so the page doesn't fling
+	 * on by itself and stops where the step said.
+	 */
+	async function swipe(deltaY: number) {
+		const x = Math.round(width / 2);
+		const stroke = Math.round(height * SWIPE_SHARE);
+		let left = deltaY;
+		while (Math.abs(left) >= 1) {
+			const distance = Math.sign(left) * Math.min(Math.abs(left), stroke);
+			// The page goes down as the finger goes up.
+			const from = Math.round(height / 2 + distance / 2);
+			const to = Math.round(height / 2 - distance / 2);
+			await glide({ x, y: from });
+			await mouse("mousePressed", { x, y: from }, false, 0, true);
+			await glide({ x, y: to }, Math.max(250, Math.abs(distance) * 1.4));
+			await pause(120);
+			await mouse("mouseReleased", { x, y: to }, false, 0, true);
+			left -= distance;
+			if (Math.abs(left) >= 1) await pause(150);
+		}
+	}
 	await mouse("mouseMoved", current);
 	// Leave room for Showrun’s zoom ramps without altering press timestamps.
 	await pause(950);
@@ -188,6 +251,7 @@ export async function play(
 		try {
 			if (step.action === "wait") await pause(step.durationMs);
 			else if (step.action === "navigate") await driver.navigate(step.path);
+			else if (step.action === "scroll" && touch) await swipe(step.deltaY);
 			else if (step.action === "scroll") {
 				let total = 0;
 				for (let i = 1; i <= 24; i++) {

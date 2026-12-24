@@ -74,6 +74,7 @@ When a button is gone, Showrun waits half a minute, ends with an error, and save
 | `window: Taskbook` | The window with this title. `app: taskbook` helps when the title changes, and `size: 960x640` makes it this large first. |
 | `screen: DP-1` | This screen. `area: 1280x720 at 100,80` records only a part of it. |
 | `web: https://example.com` | A public web page, in a browser of its own that nobody sees. For a page on your computer or behind a login, open it in your browser and record that `window`. |
+| `web: https://example.com` with `phone: rounded-notch` | The same page on a phone: its screen size, its safe areas, a phone's browser name and touch. The video is the phone's screen in its own pixels. |
 
 `record: screen` takes the whole main screen.
 
@@ -93,6 +94,29 @@ When a button is gone, Showrun waits half a minute, ends with an error, and save
 | `switch to: Notes` | Brings a window to the front. |
 
 With `web` there are also `open: /pricing` for another page of the same site, `choose: Blue` for a list, and `element: "#color"` for something without a label. It has no keys, no private text and only simple clicks.
+
+#### Phones
+
+Showrun has four phones of its own. Write the id, or the name in the second column.
+
+| `phone` | Name | Screen | Looks like |
+| --- | --- | --- | --- |
+| `compact-punch-hole` | Compact, punch hole | 360 × 800 | Android |
+| `large-punch-hole` | Large, punch hole | 412 × 915 | Android |
+| `rounded-notch` | Rounded, notch | 390 × 844 | iOS |
+| `rounded-large-pill` | Rounded large, pill cutout | 430 × 932 | iOS |
+
+On a phone, `tap` does what `click` does, `drag` moves a finger that stays down, and `scroll` swipes the page and stops where it says. The page sees a touch screen, so it shows what it shows on a phone. It still runs in Showrun's own browser engine, so a page that only Safari draws in its own way can look a little different.
+
+```yaml
+record:
+  web: https://example.com/shop
+  phone: rounded-notch
+steps:
+  - tap: Products
+  - scroll: down 600
+  - tap: Kente scarf
+```
 
 Any step can have a `note`, which becomes a sentence in the guide. `near: Budget` chooses between several buttons with the same label. `at: 25% 50%` is a place in the picture, for things that have no label.
 

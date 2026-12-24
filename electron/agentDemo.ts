@@ -6,21 +6,22 @@ import { BrowserWindow, type Session, session, type WebContents } from "electron
 import { agentStepsPath, type PlannedStep } from "../src/shared/agentSteps";
 import { writeStepsFile } from "./agent/steps/stepsFile";
 import { startDemoEncoder } from "./agentDemoEncoder";
-import { restrictDemo } from "./agentDemoNetwork";
+import { BLANK_PAGE, restrictDemo } from "./agentDemoNetwork";
 import { type Found, findLabel } from "./agentDemoPage";
 import {
 	type BrowserDriver,
 	DemoError,
-	height,
+	desktop,
 	type Label,
 	play,
 	type Script,
 	sayTarget,
+	type Viewport,
 	validate,
-	width,
 } from "./agentDemoScript";
 import { stepsOfDemo } from "./agentDemoSteps";
 import { getFfmpegBinaryPath } from "./ipc/ffmpeg/binary";
+import { browserIdentity, type PhoneDevice, phoneDevice, videoSize } from "./phone/devices";
 
 const isolated = new WeakSet<Session>();
 export function isDemoSession(s: Session) {
@@ -41,7 +42,51 @@ summary{cursor:pointer;color:#fff;background:#3656cb}input{width:95%;accent-colo
 <label>Sort by<select id="sort"><option value="recent">Recently updated</option><option value="name">Project name</option></select></label>
 <details><summary id="options">Display options</summary><label>Thumbnail size<input type="range" id="slider"></label></details></main>`;
 
-function browserDriver(wc: WebContents, script: Script, signal: AbortSignal): BrowserDriver {
+// The same sample, laid out for a phone, with a list to swipe through.
+const phoneSample = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Showrun demo</title>
+<style>
+body{background:#f1f5fd;color:#17375a;font:17px system-ui;margin:0;padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px)}
+main{background:white;border:1px solid #d1d8e4;padding:20px;border-radius:20px}
+h1{font-size:26px;letter-spacing:-.8px;margin:0 0 14px}
+label,select,summary,input{display:block;font:inherit;width:100%;box-sizing:border-box}select,summary,input{margin:10px 0;padding:12px;border-radius:12px;border:1px solid #cad2e8}
+summary{cursor:pointer;color:#fff;background:#3656cb}input{accent-color:#3656cb}details{background:#f1f5fd;border-radius:12px}details label{padding:8px 16px}
+ul{list-style:none;margin:16px 0 0;padding:0}li{background:white;border:1px solid #d1d8e4;border-radius:14px;padding:16px;margin:0 0 10px}
+</style><main><h1>Project library</h1>
+<label>Find a project<input id="search" placeholder="Search"></label>
+<label>Sort by<select id="sort"><option value="recent">Recently updated</option><option value="name">Project name</option></select></label>
+<details><summary id="options">Display options</summary><label>Thumbnail size<input type="range" id="slider"></label></details></main>
+<ul>${Array.from({ length: 24 }, (_, i) => `<li>Project ${i + 1}</li>`).join("")}</ul>`;
+
+/** The page Showrun shows for the offline sample address. */
+const samplePage = (phone?: PhoneDevice) =>
+	"data:text/html;charset=utf-8," + encodeURIComponent(phone ? phoneSample : sample);
+
+/** Makes the hidden browser a phone: its screen, its touch, its name and its safe areas. */
+async function becomePhone(wc: WebContents, phone: PhoneDevice) {
+	const send = (method: string, params: object) => wc.debugger.sendCommand(method, params);
+	await send("Emulation.setDeviceMetricsOverride", {
+		width: phone.width,
+		height: phone.height,
+		deviceScaleFactor: phone.ratio,
+		mobile: true,
+		screenOrientation: { type: "portraitPrimary", angle: 0 },
+	});
+	await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
+	await send(
+		"Emulation.setUserAgentOverride",
+		browserIdentity(phone.style, process.versions.chrome.split(".")[0]),
+	);
+	await send("Emulation.setSafeAreaInsetsOverride", {
+		insets: { top: phone.safeArea.top, bottom: phone.safeArea.bottom, left: 0, right: 0 },
+	});
+}
+
+function browserDriver(
+	wc: WebContents,
+	script: Script,
+	signal: AbortSignal,
+	{ width, height }: Viewport = desktop,
+): BrowserDriver {
 	// Selectors and values are JSON data. The agent never supplies JavaScript.
 	async function inspect(selector: string, value?: string) {
 		const code = `(({selector,value})=>{
@@ -92,6 +137,10 @@ function browserDriver(wc: WebContents, script: Script, signal: AbortSignal): Br
 		async dispatch(input) {
 			await wc.debugger.sendCommand("Input.dispatchMouseEvent", input);
 		},
+		async touch(input) {
+			// Only touches: Input.synthesizeScrollGesture crashes Electron in a hidden window.
+			await wc.debugger.sendCommand("Input.dispatchTouchEvent", input);
+		},
 		async select(selector, value) {
 			if (!(await inspect(selector, value)))
 				throw new DemoError("Use a native select and an existing option value.");
@@ -137,21 +186,24 @@ export async function recordDemo(
 	try {
 		signal.throwIfAborted();
 		validate(script);
+		const phone = phoneDevice(script.device);
+		const viewport = phone ? { width: phone.width, height: phone.height } : desktop;
 		const binary = await getFfmpegBinaryPath();
 		controller.signal.throwIfAborted();
 		scoped = session.fromPartition("recordly-demo-" + randomUUID(), { cache: false });
 		isolated.add(scoped);
 		const allowed = restrictDemo(scoped, script.url, controller.signal);
 		window = new BrowserWindow({
-			width,
-			height,
+			...viewport,
 			useContentSize: true,
 			show: false,
 			focusable: false,
 			frame: false,
 			webPreferences: {
 				session: scoped,
-				offscreen: true,
+				// Without its own scale a hidden window paints at the page's size in
+				// points, which is too soft for a phone's video.
+				offscreen: phone ? { deviceScaleFactor: phone.ratio } : true,
 				backgroundThrottling: false,
 				nodeIntegration: false,
 				contextIsolation: true,
@@ -173,32 +225,46 @@ export async function recordDemo(
 		wc.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
 		wc.setAudioMuted(true);
 		wc.setFrameRate(30);
-		await wc.loadURL(
-			script.url === "recordly:demo"
-				? "data:text/html;charset=utf-8," + encodeURIComponent(sample)
-				: script.url,
-		);
+		const page = script.url === "recordly:demo" ? samplePage(phone) : script.url;
+		if (phone) {
+			// A phone must be one before the page first loads, which reads its
+			// size and name. DevTools need a page to attach to, so an empty one comes first.
+			await wc.loadURL(BLANK_PAGE);
+			wc.debugger.attach();
+			await becomePhone(wc, phone);
+			await wc.loadURL(page);
+		} else {
+			await wc.loadURL(page);
+		}
 		if (!allowed(wc.getURL())) throw new DemoError("Unsupported browser destination.");
-		// Electron needs an initialized renderer target before attaching DevTools.
-		wc.debugger.attach();
-		await wc.debugger.sendCommand("Emulation.setDeviceMetricsOverride", {
-			width,
-			height,
-			deviceScaleFactor: 1,
-			mobile: false,
-		});
+		if (!phone) {
+			// Electron needs an initialized renderer target before attaching DevTools.
+			wc.debugger.attach();
+			await wc.debugger.sendCommand("Emulation.setDeviceMetricsOverride", {
+				...desktop,
+				deviceScaleFactor: 1,
+				mobile: false,
+			});
+		}
 		await wc.debugger.sendCommand("Emulation.setFocusEmulationEnabled", { enabled: true });
 		await sleep(350, undefined, { signal: controller.signal });
 		const first = await wc.capturePage(undefined, { stayHidden: true });
 		if (first.isEmpty()) throw new DemoError("No frames received.");
 		controller.signal.throwIfAborted();
-		encoder = startDemoEncoder(binary, video, first, controller);
+		encoder = startDemoEncoder(
+			binary,
+			video,
+			first,
+			controller,
+			phone ? videoSize(phone) : desktop,
+		);
 		wc.on("paint", (_event, _rect, image) => encoder?.paint(image));
 		const played = await play(
 			script,
-			browserDriver(wc, script, controller.signal),
+			browserDriver(wc, script, controller.signal, viewport),
 			encoder.clock,
 			controller.signal,
+			{ viewport, touch: Boolean(phone) },
 		);
 		const durationMs = await encoder.finish();
 		controller.signal.throwIfAborted();
@@ -207,7 +273,7 @@ export async function recordDemo(
 			mode: 0o600,
 			signal: controller.signal,
 		});
-		await writeStepsFile(video, stepsOfDemo(script, played, plan));
+		await writeStepsFile(video, stepsOfDemo(script, played, plan, viewport));
 		controller.signal.throwIfAborted();
 		saved = true;
 		return { file, durationMs, actions: played.actions };

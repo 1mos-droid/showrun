@@ -42,10 +42,18 @@ const step = z.discriminatedUnion("action", [
 			.regex(/^\/(?![\\/])/),
 	}),
 ]);
+// Showrun's built-in phones, as electron/phone/devices.ts lists them. A test keeps the two the same.
+export const PHONE_IDS = [
+	"compact-punch-hole",
+	"large-punch-hole",
+	"rounded-notch",
+	"rounded-large-pill",
+];
+
 export function registerDemo({ tool, send, title, media, create, ProjectError }) {
 	tool(
 		"record_demo",
-		"Record a silent 1280×720 walkthrough in a fresh hidden browser. Use a user-approved public HTTPS URL, or recordly:demo for an offline sample (#options, #sort, #search, #slider). Use CSS selectors, {label} with the visible text of a control (add near, some text beside it, when the page shows it more than once), or normalized {cx,cy}. Click custom dropdowns twice (trigger then item). select changes a native select by value. Same-origin navigation only. No sign-in, credentials, form submission, purchases or other consequential actions. Inputs are visible. Each action and actual press is timed from the recording clock. After opening the result use native edit_timeline auto_zoom without offset or click effects. Limit 3 minutes.",
+		"Record a silent 1280×720 walkthrough in a fresh hidden browser, or on a phone with device (one of Showrun's built-in phones: the page gets the phone's screen, safe areas, mobile user agent and touch; clicks are taps, drags are swipes with the finger held, and scroll swipes the page). Use a user-approved public HTTPS URL, or recordly:demo for an offline sample (#options, #sort, #search, #slider). Use CSS selectors, {label} with the visible text of a control (add near, some text beside it, when the page shows it more than once), or normalized {cx,cy}. Click custom dropdowns twice (trigger then item). select changes a native select by value. Same-origin navigation only. No sign-in, credentials, form submission, purchases or other consequential actions. Inputs are visible. Each action and actual press is timed from the recording clock. After opening the result use native edit_timeline auto_zoom without offset or click effects. Limit 3 minutes.",
 		{
 			title,
 			url: z.union([
@@ -59,6 +67,12 @@ export function registerDemo({ tool, send, title, media, create, ProjectError })
 					}),
 			]),
 			steps: z.array(step).min(1).max(75),
+			device: z
+				.enum(PHONE_IDS)
+				.optional()
+				.describe(
+					"A built-in phone to show the page on: compact-punch-hole and large-punch-hole look like Android, rounded-notch and rounded-large-pill like iOS. Leave out for a desktop browser.",
+				),
 		},
 		async ({ title, ...script }) => {
 			const { file, durationMs, actions } = await send({ kind: "demo", script });

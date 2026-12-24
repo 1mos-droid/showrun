@@ -105,7 +105,8 @@ export type AgentStepsTarget = (
 			area?: { x: number; y: number; width: number; height: number };
 	  }
 	| { kind: "window"; title: string; app?: string }
-	| { kind: "web"; url: string }
+	/** `device`: the built-in phone it was shown on, used by touch. */
+	| { kind: "web"; url: string; device?: string }
 ) & {
 	/** Its size on the desktop, to notice a window that has another size now. */
 	size?: { width: number; height: number };
@@ -258,7 +259,13 @@ function readTarget(value: unknown): AgentStepsTarget | undefined {
 			...(isText(value.app) ? { app: value.app } : {}),
 			...size,
 		};
-	if (value.kind === "web" && isText(value.url)) return { kind: "web", url: value.url, ...size };
+	if (value.kind === "web" && isText(value.url))
+		return {
+			kind: "web",
+			url: value.url,
+			...(isText(value.device) ? { device: value.device } : {}),
+			...size,
+		};
 	return undefined;
 }
 
