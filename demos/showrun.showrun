@@ -1,0 +1,313 @@
+{
+  "version": 2,
+  "projectId": "db8efa18-86df-42e8-9a59-353d8acdde7b",
+  "videoPath": "showrun-take/recording.mp4",
+  "editor": {
+    "wallpaper": "/wallpapers/sequoia-blue.jpg",
+    "shadowIntensity": 0.6,
+    "backgroundBlur": 0,
+    "zoomMotionBlur": 0.35,
+    "connectZooms": true,
+    "zoomInDurationMs": 200,
+    "zoomInOverlapMs": 200,
+    "zoomOutDurationMs": 285.7142857142857,
+    "connectedZoomGapMs": 500,
+    "connectedZoomDurationMs": 1000,
+    "zoomInEasing": "recordly",
+    "zoomOutEasing": "recordly",
+    "connectedZoomEasing": "glide",
+    "showCursor": false,
+    "loopCursor": false,
+    "alwaysUsePointerCursor": false,
+    "cursorStyle": "tahoe",
+    "cursorSize": 2.5,
+    "cursorSmoothing": 0.67,
+    "cursorSpringStiffnessMultiplier": 1.35,
+    "cursorSpringDampingMultiplier": 0.79,
+    "cursorSpringMassMultiplier": 1.29,
+    "cameraSpringStiffnessMultiplier": 1,
+    "cameraSpringDampingMultiplier": 1.13,
+    "cameraSpringMassMultiplier": 1.12,
+    "zoomSmoothness": 0.5,
+    "zoomClassicMode": false,
+    "cursorMotionBlur": 0.6,
+    "cursorClickEffect": "none",
+    "cursorClickEffectColor": "#9CA3AF",
+    "cursorPerButtonClickEffects": {
+      "enabled": false,
+      "buttons": {}
+    },
+    "cursorClickEffectScale": 1,
+    "cursorClickEffectOpacity": 1,
+    "cursorClickEffectDurationMs": 600,
+    "cursorClickBounce": 1.5,
+    "cursorClickBounceDuration": 230,
+    "cursorSway": 0.4,
+    "cursorZoomScaling": 1,
+    "cursorIdleHide": {
+      "enabled": true,
+      "idleThresholdMs": 2000,
+      "fadeDelayMs": 500,
+      "fadeDurationMs": 300,
+      "movementTolerancePx": 2
+    },
+    "borderRadius": 4,
+    "padding": {
+      "top": 14,
+      "bottom": 14,
+      "left": 14,
+      "right": 14,
+      "linked": true
+    },
+    "cropRegion": {
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 1
+    },
+    "webcam": {
+      "previewFrame": "soft-blur",
+      "shape": "circle",
+      "enabled": false,
+      "sourcePath": null,
+      "loop": false,
+      "mirror": true,
+      "cropRegion": {
+        "x": 0,
+        "y": 0,
+        "width": 1,
+        "height": 1
+      },
+      "positionPreset": "bottom-right",
+      "positionX": 1,
+      "positionY": 1,
+      "corner": "bottom-right",
+      "size": 50,
+      "width": 50,
+      "height": 50,
+      "reactToZoom": true,
+      "roundness": 20,
+      "roundnessVersion": 1,
+      "shadow": 0.2,
+      "timeOffsetMs": 0,
+      "margin": 24
+    },
+    "zoomRegions": [
+      {
+        "id": "zoom-1",
+        "startMs": 1878,
+        "endMs": 3223,
+        "depth": 3,
+        "focus": {
+          "cx": 0.77,
+          "cy": 0.034
+        },
+        "mode": "manual",
+        "focusSpace": "source"
+      },
+      {
+        "id": "zoom-2",
+        "startMs": 3623,
+        "endMs": 5321,
+        "depth": 2,
+        "focus": {
+          "cx": 0.5,
+          "cy": 0.5
+        },
+        "mode": "manual",
+        "focusSpace": "source"
+      },
+      {
+        "id": "zoom-3",
+        "startMs": 7921,
+        "endMs": 11672,
+        "depth": 3,
+        "focus": {
+          "cx": 0.14,
+          "cy": 0.5
+        },
+        "mode": "manual",
+        "focusSpace": "source"
+      },
+      {
+        "id": "zoom-4",
+        "startMs": 22060,
+        "endMs": 30209,
+        "depth": 3,
+        "focus": {
+          "cx": 0.345,
+          "cy": 0.41
+        },
+        "mode": "manual",
+        "focusSpace": "source"
+      }
+    ],
+    "trimRegions": [
+      {
+        "id": "trim-gap-1",
+        "startMs": 3323,
+        "endMs": 5076
+      },
+      {
+        "id": "trim-gap-2",
+        "startMs": 7174,
+        "endMs": 8600
+      },
+      {
+        "id": "trim-gap-3",
+        "startMs": 10900,
+        "endMs": 17105
+      },
+      {
+        "id": "trim-gap-4",
+        "startMs": 19756,
+        "endMs": 20607
+      },
+      {
+        "id": "trim-gap-5",
+        "startMs": 45219,
+        "endMs": 47608
+      },
+      {
+        "id": "trim-gap-6",
+        "startMs": 58341,
+        "endMs": 59589
+      }
+    ],
+    "clipRegions": [
+      {
+        "id": "clip-1",
+        "startMs": 0,
+        "endMs": 3323,
+        "sourceStartMs": 0,
+        "speed": 1,
+        "muted": false,
+        "showSourceAudio": false
+      },
+      {
+        "id": "clip-2",
+        "startMs": 3323,
+        "endMs": 5421,
+        "sourceStartMs": 5076,
+        "speed": 1,
+        "muted": false,
+        "showSourceAudio": false
+      },
+      {
+        "id": "clip-3",
+        "startMs": 5421,
+        "endMs": 7721,
+        "sourceStartMs": 8600,
+        "speed": 1,
+        "muted": false,
+        "showSourceAudio": false
+      },
+      {
+        "id": "clip-4",
+        "startMs": 7721,
+        "endMs": 10721,
+        "sourceStartMs": 17105,
+        "speed": 0.5,
+        "muted": false,
+        "showSourceAudio": false
+      },
+      {
+        "id": "clip-5",
+        "startMs": 10721,
+        "endMs": 11872,
+        "sourceStartMs": 18605,
+        "speed": 1,
+        "muted": false,
+        "showSourceAudio": false
+      },
+      {
+        "id": "clip-6",
+        "startMs": 11872,
+        "endMs": 20076,
+        "sourceStartMs": 20607,
+        "speed": 3,
+        "muted": false,
+        "showSourceAudio": false
+      },
+      {
+        "id": "clip-7",
+        "startMs": 20076,
+        "endMs": 22010,
+        "sourceStartMs": 47608,
+        "speed": 1,
+        "muted": false,
+        "showSourceAudio": false
+      },
+      {
+        "id": "clip-8",
+        "startMs": 22010,
+        "endMs": 30809,
+        "sourceStartMs": 49542,
+        "speed": 1,
+        "muted": false,
+        "showSourceAudio": false
+      }
+    ],
+    "speedRegions": [],
+    "annotationRegions": [],
+    "audioRegions": [],
+    "autoCaptions": [
+      {
+        "id": "note-script-2",
+        "startMs": 150,
+        "endMs": 3273,
+        "text": "This demo is out of date: the app has changed."
+      },
+      {
+        "id": "note-script-3",
+        "startMs": 5076,
+        "endMs": 7174,
+        "text": "One click plays it again in the new version."
+      },
+      {
+        "id": "note-script-5",
+        "startMs": 17105,
+        "endMs": 19756,
+        "text": "A button has a new name, so Showrun asks."
+      },
+      {
+        "id": "note-script-6",
+        "startMs": 20607,
+        "endMs": 45218,
+        "text": "It does the same steps and records them."
+      },
+      {
+        "id": "note-script-8",
+        "startMs": 47608,
+        "endMs": 49542,
+        "text": "The new take has the same zooms and text."
+      },
+      {
+        "id": "note-script-10",
+        "startMs": 49542,
+        "endMs": 58341,
+        "text": "Every edit moved along with its button."
+      }
+    ],
+    "autoCaptionSettings": {
+      "style": "reveal",
+      "enabled": true,
+      "timelineQuickAdd": true,
+      "language": "auto",
+      "fontFamily": "\"SF Pro Text\", \"SF Pro Display\", \"Helvetica Neue\", sans-serif",
+      "fontSize": 30,
+      "bottomOffset": 3,
+      "horizontalPosition": 50,
+      "maxWidth": 62,
+      "maxRows": 2,
+      "animationStyle": "none",
+      "boxRadius": 8,
+      "textColor": "#FFFFFF",
+      "inactiveTextColor": "#FFFFFF",
+      "backgroundOpacity": 1
+    },
+    "aspectRatio": "native",
+    "sourceAudioTrackSettingsByClip": {},
+    "defaultSourceAudioTrackSettings": {}
+  }
+}

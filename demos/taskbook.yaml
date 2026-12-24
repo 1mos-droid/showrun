@@ -1,0 +1,19 @@
+# Shoot it with: showrun shoot taskbook.yaml
+# Its zooms, cuts and texts are in taskbook.showrun. Open that in Showrun to change them.
+
+record:
+  window: Taskbook
+  size: 960x640
+
+look: taskbook.showrun
+
+steps:
+  - chapter: Create a project
+  - click: New project
+    note: Every project begins here.
+  - type: Website
+  - click: Create
+    note: It is in the list right away.
+
+outputs:
+  - taskbook.mp4

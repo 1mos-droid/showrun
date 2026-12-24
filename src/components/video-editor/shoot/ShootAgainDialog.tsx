@@ -201,6 +201,7 @@ function ControlSwitch({
 	const [problem, setProblem] = useState("");
 	if (!state) return null;
 	const { supported, enabled, running, desktop } = state;
+	const reason = problem || (enabled && !running && state.error);
 	const label = t("shootAgain.allowControl", "Let Showrun use the mouse and keyboard");
 	async function turn(isOn: boolean) {
 		const result = await change(isOn);
@@ -235,9 +236,9 @@ function ControlSwitch({
 					)}
 				</p>
 			)}
-			{problem && (
+			{reason && (
 				<p role="alert" className="text-xs text-danger">
-					{problem}
+					{reason}
 				</p>
 			)}
 		</div>

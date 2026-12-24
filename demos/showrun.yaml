@@ -1,0 +1,33 @@
+# Showrun's own demo: Showrun records Showrun, while that one shoots an old demo
+# again in a new version of its app. README.md in this folder says how to make it.
+
+record: screen
+
+look: showrun.showrun
+
+steps:
+  - chapter: Your app has changed
+  - click: Shoot again
+    near: Export
+    note: 'This demo is out of date: the app has changed.'
+  - click: Shoot again
+    near: Cancel
+    note: One click plays it again in the new version.
+
+  - chapter: It asks when something is gone
+  - click: Use “Create project”
+    note: A button has a new name, so Showrun asks.
+  # The Showrun in the film has the mouse now.
+  - wait: 25s
+    note: It does the same steps and records them.
+
+  - chapter: The same demo, with your edits
+  - point at: Export
+    note: The new take has the same zooms and text.
+  - press: Space
+  - wait: 7s
+    note: Every edit moved along with its button.
+
+outputs:
+  - file: showrun.mp4
+    size: 720p

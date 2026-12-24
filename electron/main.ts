@@ -161,7 +161,8 @@ const givenProject = command ? null : takeProject();
 // The recording bar sends newcomers to the welcome steps first. A command, which
 // often runs on a computer that has never seen Showrun, can't go through them.
 if (command) answerAppSetting(ONBOARDING_COMPLETED_KEY, true);
-if (command?.do === "hiddenScreen") neverShowHud();
+// On Linux the recording bar would be in the picture of a whole screen.
+if (command && process.platform === "linux") neverShowHud();
 let startupWindowsReady = false;
 let firstRunIntroStarted = false;
 let devOnboardingShown = false;

@@ -1,0 +1,320 @@
+{
+	"version": 2,
+	"target": {
+		"kind": "screen",
+		"name": "display-60",
+		"size": {
+			"width": 1280,
+			"height": 800
+		}
+	},
+	"steps": [
+		{
+			"id": "script-1",
+			"action": "chapter",
+			"note": "Your app has changed",
+			"startMs": 74,
+			"endMs": 74
+		},
+		{
+			"id": "script-2",
+			"action": "click",
+			"note": "This demo is out of date: the app has changed.",
+			"label": "Shoot again",
+			"count": 1,
+			"button": "left",
+			"at": {
+				"cx": 0.770703125,
+				"cy": 0.0340625
+			},
+			"box": {
+				"x": 0.74296875,
+				"y": 0.026875,
+				"width": 0.05546875,
+				"height": 0.014375
+			},
+			"near": {
+				"text": "Export",
+				"box": {
+					"x": 0.853125,
+					"y": 0.026875,
+					"width": 0.03046875,
+					"height": 0.014375
+				}
+			},
+			"startMs": 2178,
+			"endMs": 2896,
+			"pressMs": 2823
+		},
+		{
+			"id": "script-3",
+			"action": "click",
+			"note": "One click plays it again in the new version.",
+			"label": "Shoot again",
+			"count": 1,
+			"button": "left",
+			"at": {
+				"cx": 0.6208984375,
+				"cy": 0.705625
+			},
+			"box": {
+				"x": 0.5875,
+				"y": 0.68875,
+				"width": 0.066796875,
+				"height": 0.03375
+			},
+			"near": {
+				"text": "Cancel",
+				"box": {
+					"x": 0.505078125,
+					"y": 0.68875,
+					"width": 0.03515625,
+					"height": 0.025625
+				}
+			},
+			"startMs": 5976,
+			"endMs": 6776,
+			"pressMs": 6674
+		},
+		{
+			"id": "script-4",
+			"action": "chapter",
+			"note": "It asks when something is gone",
+			"startMs": 6776,
+			"endMs": 6776
+		},
+		{
+			"id": "script-5",
+			"action": "click",
+			"note": "A button has a new name, so Showrun asks.",
+			"label": "Use “Create project”",
+			"count": 1,
+			"button": "left",
+			"at": {
+				"cx": 0.11640625,
+				"cy": 0.6525
+			},
+			"box": {
+				"x": 0.065234375,
+				"y": 0.645,
+				"width": 0.10234375,
+				"height": 0.015
+			},
+			"startMs": 18605,
+			"endMs": 19356,
+			"pressMs": 19273
+		},
+		{
+			"id": "script-6",
+			"action": "wait",
+			"note": "It does the same steps and records them.",
+			"startMs": 20107,
+			"endMs": 45418
+		},
+		{
+			"id": "script-7",
+			"action": "chapter",
+			"note": "The same demo, with your edits",
+			"startMs": 45418,
+			"endMs": 45418
+		},
+		{
+			"id": "script-8",
+			"action": "move",
+			"note": "The new take has the same zooms and text.",
+			"label": "Export",
+			"at": {
+				"cx": 0.868359375,
+				"cy": 0.0340625
+			},
+			"box": {
+				"x": 0.853125,
+				"y": 0.026875,
+				"width": 0.03046875,
+				"height": 0.014375
+			},
+			"startMs": 48208,
+			"endMs": 48866
+		},
+		{
+			"id": "script-9",
+			"action": "keys",
+			"keys": "Space",
+			"startMs": 49542,
+			"endMs": 49616
+		},
+		{
+			"id": "script-10",
+			"action": "wait",
+			"note": "Every edit moved along with its button.",
+			"startMs": 50417,
+			"endMs": 57441
+		}
+	],
+	"still": [
+		{
+			"startMs": 0,
+			"endMs": 2239
+		},
+		{
+			"startMs": 2702,
+			"endMs": 3300
+		},
+		{
+			"startMs": 3650,
+			"endMs": 6040
+		},
+		{
+			"startMs": 6800,
+			"endMs": 7100
+		},
+		{
+			"startMs": 7150,
+			"endMs": 7500
+		},
+		{
+			"startMs": 7600,
+			"endMs": 8550
+		},
+		{
+			"startMs": 8600,
+			"endMs": 9350
+		},
+		{
+			"startMs": 9400,
+			"endMs": 9700
+		},
+		{
+			"startMs": 10000,
+			"endMs": 16950
+		},
+		{
+			"startMs": 17150,
+			"endMs": 18634
+		},
+		{
+			"startMs": 19350,
+			"endMs": 20740
+		},
+		{
+			"startMs": 21500,
+			"endMs": 24450
+		},
+		{
+			"startMs": 24800,
+			"endMs": 26840
+		},
+		{
+			"startMs": 27550,
+			"endMs": 28300
+		},
+		{
+			"startMs": 28600,
+			"endMs": 30850
+		},
+		{
+			"startMs": 31550,
+			"endMs": 32850
+		},
+		{
+			"startMs": 32950,
+			"endMs": 33200
+		},
+		{
+			"startMs": 33250,
+			"endMs": 34650
+		},
+		{
+			"startMs": 34700,
+			"endMs": 35050
+		},
+		{
+			"startMs": 36250,
+			"endMs": 36650
+		},
+		{
+			"startMs": 37750,
+			"endMs": 38000
+		},
+		{
+			"startMs": 38550,
+			"endMs": 38900
+		},
+		{
+			"startMs": 40050,
+			"endMs": 40400
+		},
+		{
+			"startMs": 41700,
+			"endMs": 42050
+		},
+		{
+			"startMs": 42100,
+			"endMs": 43750
+		},
+		{
+			"startMs": 43800,
+			"endMs": 44200
+		},
+		{
+			"startMs": 44600,
+			"endMs": 44850
+		},
+		{
+			"startMs": 45150,
+			"endMs": 45750
+		},
+		{
+			"startMs": 46200,
+			"endMs": 48242
+		},
+		{
+			"startMs": 48850,
+			"endMs": 49900
+		},
+		{
+			"startMs": 51050,
+			"endMs": 51350
+		},
+		{
+			"startMs": 51600,
+			"endMs": 51850
+		},
+		{
+			"startMs": 52350,
+			"endMs": 52700
+		},
+		{
+			"startMs": 52750,
+			"endMs": 53600
+		},
+		{
+			"startMs": 53650,
+			"endMs": 53950
+		},
+		{
+			"startMs": 54450,
+			"endMs": 54700
+		},
+		{
+			"startMs": 55350,
+			"endMs": 55700
+		},
+		{
+			"startMs": 55750,
+			"endMs": 56050
+		},
+		{
+			"startMs": 56300,
+			"endMs": 56650
+		},
+		{
+			"startMs": 58250,
+			"endMs": 58500
+		},
+		{
+			"startMs": 58550,
+			"endMs": 59600
+		}
+	]
+}

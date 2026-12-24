@@ -655,7 +655,7 @@ registerHudNativeMenuIpc({
 });
 
 let isHudForNobody = false;
-/** On the hidden screen the bar only records. In the picture it would be in the way. */
+/** The bar still records, but where nobody needs it, it would only be in the picture. */
 export function neverShowHud() {
 	isHudForNobody = true;
 }

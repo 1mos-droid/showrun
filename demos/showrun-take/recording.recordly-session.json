@@ -1,0 +1,8 @@
+{
+  "version": 2,
+  "videoFileName": "recording.mp4",
+  "webcamFileName": null,
+  "timeOffsetMs": 0,
+  "captureSourceKind": "screen",
+  "hideOverlayCursorByDefault": true
+}
