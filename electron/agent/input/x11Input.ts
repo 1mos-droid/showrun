@@ -70,7 +70,8 @@ const ACCENTED_CAPITAL = /([\u00c0-\u00d6\u00d8-\u00de])/;
  * unless Shift is down, so those are pressed with Shift, between the runs of text.
  */
 export function xdotoolTypeSteps(text: string): string[][] {
-	const delayMs = String(letterMs(text));
+	// xdotool waits only half as long as it is told.
+	const delayMs = String(letterMs(text) * 2);
 	return text
 		.split(ACCENTED_CAPITAL)
 		.filter(Boolean)

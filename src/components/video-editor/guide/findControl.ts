@@ -54,15 +54,21 @@ function straight(distances: readonly (number | null)[]): number | null {
 export function findControl(pixels: Pixels, words: Rect): Rect | null {
 	const { x, y, width, height } = words;
 	if (width < 1 || height < 1) return null;
+	// The letters' own edges are soft, too, and stand out a little.
+	const gap = Math.max(2, Math.round(height * 0.2));
 	const across = Array.from({ length: LINES }, (_, line) => x + ((line + 0.5) * width) / LINES);
-	const upOrDown = (fromY: number, direction: 1 | -1) =>
-		straight(
+	const upOrDown = (fromY: number, direction: 1 | -1) => {
+		const from = fromY + direction * gap;
+		const limit = FAR_ABOVE * height - gap;
+		const distance = straight(
 			across.map((lineX) =>
-				toEdge(pixels, { x: lineX, y: fromY }, { x: 0, y: direction }, FAR_ABOVE * height),
+				toEdge(pixels, { x: lineX, y: from }, { x: 0, y: direction }, limit),
 			),
 		);
-	const above = upOrDown(y - 1, -1);
-	const below = upOrDown(y + height + 1, 1);
+		return distance === null ? null : distance + gap;
+	};
+	const above = upOrDown(y, -1);
+	const below = upOrDown(y + height, 1);
 	if (above === null || below === null) return null;
 
 	// Beside the words may be an icon, so most lines go above and below of it.

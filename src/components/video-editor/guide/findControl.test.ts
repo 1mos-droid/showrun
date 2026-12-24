@@ -80,6 +80,13 @@ describe("the button around some words", () => {
 		expectPlace(findControl(button, WORDS), at);
 	});
 
+	it("is found when the letters stand out a little", () => {
+		const at = around({ x: 28, y: 18 });
+		const taller = { ...WORDS, y: WORDS.y - 2, height: WORDS.height + 4 };
+		const button = draw({ at, color: GREEN }, ...letters(taller, PAGE));
+		expectPlace(findControl(button, WORDS), at);
+	});
+
 	it("can be a long field, with an icon in it and the pointer on it", () => {
 		const at = { x: 240, y: 126, width: 300, height: 48 };
 		const field = draw(
