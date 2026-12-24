@@ -98,6 +98,7 @@ function setUp({
 			steps: new Map([
 				["a", { target: { label: "New project", looks: [] }, screen: {} as never }],
 			]),
+			labels: async () => [],
 		}),
 		picture: async (step) => `data:${step?.id ?? "start"}`,
 	};
@@ -235,10 +236,9 @@ describe.concurrent("shooting a demo again", () => {
 			kind: "start",
 			step: { id: "a" },
 			picture: { url: "data:start", at: { cx: 0.8, cy: 0.1 } },
-			answers: ["again", "same place", "stop"],
+			answers: ["again", "label", "point", "same place", "skip", "stop"],
 		});
 		expect(log).not.toContain("record");
-		expect(() => shoot.answer(question?.id ?? 0, { do: "skip" })).toThrow("doesn't answer");
 		world.isThere = true;
 		expect(shoot.answer(question?.id ?? 0, { do: "again" })).toBe(true);
 		await until(({ phase }) => phase === "saving");
@@ -246,6 +246,32 @@ describe.concurrent("shooting a demo again", () => {
 		// The question is closed.
 		expect(shoot.answer(question?.id ?? 0, { do: "stop" })).toBe(false);
 		expect(shoot.status()?.question).toBeUndefined();
+	});
+
+	it("passes on what was said about the first button before the recording", async () => {
+		const played: PlayerOptions[] = [];
+		const play = async (options: PlayerOptions) => void played.push(options);
+		const renamed = setUp({ isThere: false, play });
+		await renamed.start();
+		const first = await renamed.until((status) => !!status.question);
+		renamed.shoot.answer(first.question?.id ?? 0, { do: "label", label: "Settings" });
+		await renamed.until(({ phase }) => phase === "saving");
+		expect(played[0].renamed).toEqual(new Map([["New project", "Settings"]]));
+		expect(played[0].plan[1].label).toBe("Settings");
+		expect(played[0].old.steps.get("a")?.target?.label).toBe("Settings");
+
+		const moved = setUp({ isThere: false, play });
+		await moved.start();
+		const { question } = await moved.until((status) => !!status.question);
+		// Nothing is being recorded yet, but it is known what will be.
+		expect(moved.shoot.pointAt({ x: 440, y: 360 })).toEqual({ cx: 0.5, cy: 0.5 });
+		moved.shoot.answer(question?.id ?? 0, {
+			do: "point",
+			at: { cx: 530 / 640, cy: 27 / 400 },
+		});
+		await moved.until(({ phase }) => phase === "saving");
+		expect(played[1].plan[1].label).toBe("Settings");
+		expect(played[1].old.steps.get("a")?.target?.looks).toHaveLength(1);
 	});
 
 	it("goes back to the editor when it is stopped before anything was recorded", async () => {
@@ -265,7 +291,7 @@ describe.concurrent("shooting a demo again", () => {
 			play: async (options) => {
 				await options.pause();
 				answers.push(
-					await options.ask({ kind: "missing", says: "Add", step: plan[1], index: 1 }),
+					await options.ask({ kind: "missing", maybe: "Add", step: plan[1], index: 1 }),
 				);
 				await options.resume();
 				await options.ask({
@@ -278,7 +304,7 @@ describe.concurrent("shooting a demo again", () => {
 		await start();
 		const first = await until((status) => !!status.question?.picture);
 		expect(first.question).toMatchObject({
-			says: "Add",
+			maybe: "Add",
 			picture: { url: "data:a" },
 			answers: ["again", "same place", "label", "point", "skip", "stop"],
 		});
@@ -414,6 +440,7 @@ describe.concurrent("shooting a demo again", () => {
 			window: "Taskbook",
 			answers: ["again", "stop"],
 		});
+		expect(() => shoot.answer(question?.id ?? 0, { do: "skip" })).toThrow("doesn't answer");
 		world.windows = [theWindow];
 		shoot.answer(question?.id ?? 0, { do: "again" });
 		await until(({ phase }) => phase === "saving");

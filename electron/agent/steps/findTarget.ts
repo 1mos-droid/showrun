@@ -1,7 +1,7 @@
 import type { ScreenPoint } from "../../ipc/cursor/linuxWaylandPointer";
 import type { ScreenLine, TextBox } from "../screenText";
 import { findLabel, labelAt, pointBeside, pointOnLabel } from "./labels";
-import { type Edges, findLook, type Look, type Match, matchAt } from "./looks";
+import { type Edges, findLook, type Look, lookOf, type Match, matchAt } from "./looks";
 
 // Where to click now. An app changes between two takes: buttons move, get other
 // names or other colours. A target is looked for by how it looked where it was,
@@ -212,3 +212,29 @@ export async function findTarget(
 	const beside = near && pointBeside(await screen.read(), place, shift(near, minus(place, at)));
 	return { at: beside ?? place, how: "place" };
 }
+
+/** A place that someone chose, with the label that is there now. */
+export async function placeAt(at: ScreenPoint, screen: ScreenNow): Promise<Found> {
+	const label = labelAt(await screen.read(stripAround(at)), at);
+	return { at, how: "place", ...(label ? { label: label.text, box: asBox(label) } : {}) };
+}
+
+/** What was found once, to find it again. */
+export function targetFrom({ at, label, box }: Found, { edges }: ScreenNow): Target {
+	const look = lookOf(edges, at, box);
+	return {
+		at,
+		...(label ? { label } : {}),
+		...(box ? { box } : {}),
+		looks: look ? [look] : [],
+		size: { width: edges.width, height: edges.height },
+	};
+}
+
+/** A target that has another name now, so that it doesn't look as it did. */
+export const withName = ({ at, near, size }: Target, label: string): Target => ({
+	label,
+	looks: [],
+	...(at && size ? { at, size } : {}),
+	...(near ? { near } : {}),
+});

@@ -51,10 +51,13 @@ export type ShootSources = {
 
 /** Why it can't go on by itself. */
 export type ShootProblem =
-	/** The app doesn't show what the first step needs. Nothing is being recorded yet. */
-	| { kind: "start" }
-	/** The button isn't where it was, nor anywhere else. `says` is what is there now. */
-	| { kind: "missing"; says?: string }
+	/**
+	 * The app doesn't show what the first step needs. Nothing is being recorded
+	 * yet. `maybe` is what the button could be called now.
+	 */
+	| { kind: "start"; maybe?: string }
+	/** The button isn't on the screen. `maybe` is what it could be called now. */
+	| { kind: "missing"; maybe?: string }
 	/** The step before opened something in the last take, but nothing happened now. */
 	| { kind: "nothing happened" }
 	/** The window to record or to bring to the front isn't open. */
@@ -150,19 +153,34 @@ export const isOver = ({ phase }: Pick<ShootStatus, "phase">) =>
 /** What is wrong, in a sentence or two. */
 export function describeProblem(question: ShootQuestion, t: Words = inEnglish): string {
 	switch (question.kind) {
-		case "start":
-			return t(
-				"shootAgain.problemStart",
-				"Your app doesn't look like it did at the start of the demo. Bring it back to that point.",
-			);
-		case "missing": {
-			const { says } = question;
+		case "start": {
+			const { maybe } = question;
 			const { label } = question.step;
-			if (label && says)
+			if (label && maybe)
+				return t(
+					"shootAgain.problemStartRenamed",
+					"“{{label}}” isn't on the screen. Is it called “{{maybe}}” now? If not, bring your app to where the demo starts.",
+					{ label, maybe },
+				);
+			return label
+				? t(
+						"shootAgain.problemStartMissing",
+						"“{{label}}” isn't on the screen. Bring your app to where the demo starts.",
+						{ label },
+					)
+				: t(
+						"shootAgain.problemStart",
+						"Your app doesn't look like it did at the start of the demo. Bring it back to that point.",
+					);
+		}
+		case "missing": {
+			const { maybe } = question;
+			const { label } = question.step;
+			if (label && maybe)
 				return t(
 					"shootAgain.problemRenamed",
-					"“{{label}}” isn't there any more. “{{says}}” is in its place now.",
-					{ label, says },
+					"“{{label}}” isn't on the screen. Is it called “{{maybe}}” now?",
+					{ label, maybe },
 				);
 			return label
 				? t("shootAgain.problemMissing", "“{{label}}” isn't on the screen.", { label })

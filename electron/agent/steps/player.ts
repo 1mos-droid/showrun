@@ -11,13 +11,15 @@ import {
 	type Found,
 	findInPlace,
 	findTarget,
+	placeAt,
 	placesOf,
-	stripAround,
 	type Target,
+	targetFrom,
+	withName,
 } from "./findTarget";
 import { findWindow } from "./findWindow";
-import { labelAt } from "./labels";
-import { changedTiles, lookOf, type Overview, overviewOf, sameScreen } from "./looks";
+import { changedTiles, type Overview, overviewOf, sameScreen } from "./looks";
+import { newNameOf } from "./newName";
 import { type OldTake, targetOf } from "./oldTake";
 import { type Reaction, reactionOf } from "./readiness";
 import { isUnchanged, type Seen } from "./screenNow";
@@ -52,6 +54,8 @@ export type PlayerOptions = {
 	texts?: ReadonlyMap<string, string>;
 	/** The app has another language now: other labels in the same places are fine. */
 	newLabels?: boolean;
+	/** New names of buttons by their old ones. It adds what the answers say. */
+	renamed?: Map<string, string>;
 	desktop: Pick<
 		AgentDesktop,
 		| "cursor"
@@ -103,18 +107,6 @@ const shift = <T extends ScreenPoint>(thing: T, by: ScreenPoint): T => ({
 	y: thing.y + by.y,
 });
 
-/** What was found once, to see quickly whether it is still there. */
-function asTarget({ at, label, box }: Found, { edges }: Seen): Target {
-	const look = lookOf(edges, at, box);
-	return {
-		at,
-		...(label ? { label } : {}),
-		...(box ? { box } : {}),
-		looks: look ? [look] : [],
-		size: { width: edges.width, height: edges.height },
-	};
-}
-
 /** Whether the app is done with the step before, so that this one can follow. */
 function isDone(
 	reaction: Reaction,
@@ -134,7 +126,7 @@ function isDone(
 }
 
 export async function playSteps(options: PlayerOptions): Promise<void> {
-	const { plan, old, size, pace, desktop, steps, signal } = options;
+	const { plan, old, size, pace, desktop, steps, signal, renamed = new Map() } = options;
 	const clock = options.clock ?? {
 		now: () => performance.now(),
 		wait: (ms: number) => sleep(ms, undefined, { signal }),
@@ -189,11 +181,17 @@ export async function playSteps(options: PlayerOptions): Promise<void> {
 		}
 	}
 
-	async function ask(step: PlannedStep, index: number, problem: ShootProblem) {
+	async function ask(
+		step: PlannedStep,
+		index: number,
+		/** Found out while the recording is paused, when that takes a moment. */
+		problem: ShootProblem | (() => Promise<ShootProblem>),
+	) {
 		const askedMs = clock.now();
 		const asked = seen;
 		await options.pause();
-		const answer = await options.ask({ ...problem, step, index });
+		const given = typeof problem === "function" ? await problem() : problem;
+		const answer = await options.ask({ ...given, step, index });
 		signal.throwIfAborted();
 		if (answer.do === "stop") throw new PlayStopped();
 		await pointerRests();
@@ -224,6 +222,20 @@ export async function playSteps(options: PlayerOptions): Promise<void> {
 		stillMs: clock.now() - stillSince,
 		busyMs,
 	});
+
+	/** Finds a target by what it was, then by the name that it is known to have now. */
+	async function find(target: Target, now: Seen): Promise<Found | null> {
+		const found = await findTarget(target, now);
+		if (found) return found;
+		const name = target.label && renamed.get(target.label);
+		const byName = name ? await findTarget(withName(target, name), now) : null;
+		return byName ?? (options.newLabels ? findTarget(target, now, options) : null);
+	}
+
+	/** The next steps on the same button don't have to ask. */
+	function learn({ label }: Target, now?: string) {
+		if (label && now) renamed.set(label, now);
+	}
 
 	/** Finds what a drag ends on. */
 	async function endOf(step: PlannedStep, start: Found, now: Seen) {
@@ -272,10 +284,12 @@ export async function playSteps(options: PlayerOptions): Promise<void> {
 				const last: { found: Found | null; seen: Seen } | null = search;
 				const isSame = last && isUnchanged(last.seen.picture, now.picture);
 				if (last?.found)
-					found = isSame ? last.found : findInPlace(asTarget(last.found, last.seen), now);
+					found = isSame
+						? last.found
+						: findInPlace(targetFrom(last.found, last.seen), now);
 				const time = timeSoFar();
 				if (!found && !isSame && (time.stillMs >= 300 || time.sinceMs >= GUESS_MS)) {
-					search = { found: await findTarget(target, now, options), seen: now };
+					search = { found: await find(target, now), seen: now };
 					// Reading takes a while, and the screen may have changed.
 					if (search.found) continue;
 				}
@@ -300,23 +314,30 @@ export async function playSteps(options: PlayerOptions): Promise<void> {
 					return { seen: now, ...(found ? { at: found } : {}) };
 				}
 			} else if (clock.now() - sinceMs >= PATIENCE_MS) {
-				const problem = target
-					? { kind: "missing" as const, ...(await whatIsThere(target, now)) }
-					: { kind: "nothing happened" as const };
-				const answer = await ask(step, index, problem);
+				const missing = async (): Promise<ShootProblem> => {
+					const maybe = await newNameOf(target ?? undefined, old, step.id, now);
+					return { kind: "missing", ...(maybe ? { maybe } : {}) };
+				};
+				const answer = await ask(
+					step,
+					index,
+					target ? missing : { kind: "nothing happened" },
+				);
 				again();
 				if (answer.do === "skip") return null;
 				if (answer.do === "same place") {
 					if (!target?.at) return { seen: await look() };
-					return onPoint(placesOf(target.at, target.size ?? now.edges, now.edges)[0]);
+					const [at] = placesOf(target.at, target.size ?? now.edges, now.edges);
+					return onPoint(at, target);
 				}
 				if (answer.do === "point") {
 					const { width, height } = now.edges;
-					return onPoint({ x: answer.at.cx * width, y: answer.at.cy * height });
+					const at = { x: answer.at.cx * width, y: answer.at.cy * height };
+					return onPoint(at, target);
 				}
 				if (answer.do === "label" && target) {
-					const { at, size: large } = target;
-					target = { label: answer.label, looks: [], ...(at ? { at, size: large } : {}) };
+					learn(target, answer.label);
+					target = withName(target, answer.label);
 				}
 			}
 			await clock.wait(Math.max(20, POLL_MS - (clock.now() - startedMs)));
@@ -328,26 +349,16 @@ export async function playSteps(options: PlayerOptions): Promise<void> {
 		return { width, height };
 	};
 
-	/** A place that someone chose, with the label that is there now. */
-	async function onPoint(at: ScreenPoint | undefined): Promise<Ready | null> {
+	/** Takes a place that someone chose for a target. */
+	async function onPoint(
+		at: ScreenPoint | undefined,
+		target: Target | null,
+	): Promise<Ready | null> {
 		if (!at) return null;
 		const now = await look();
-		const label = labelAt(await now.read(stripAround(at)), at);
-		const { x, y, width, height } = label ?? { x: 0, y: 0, width: 0, height: 0 };
-		return {
-			seen: now,
-			at: {
-				at,
-				how: "place",
-				...(label ? { label: label.text, box: { x, y, width, height } } : {}),
-			},
-		};
-	}
-
-	async function whatIsThere({ at, size: large }: Target, now: Seen) {
-		const [place] = at ? placesOf(at, large ?? now.edges, now.edges) : [];
-		const label = place && labelAt(await now.read(stripAround(place)), place);
-		return label ? { says: label.text } : {};
+		const found = await placeAt(at, now);
+		if (target) learn(target, found.label);
+		return { seen: now, at: found };
 	}
 
 	/** Does a step. The time that it took to find its button isn't part of it. */

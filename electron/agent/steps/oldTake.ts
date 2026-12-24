@@ -4,7 +4,7 @@ import type {
 	AgentStepPoint,
 	PlannedStep,
 } from "../../../src/shared/agentSteps";
-import type { TextBox } from "../screenText";
+import { runTesseract, type ScreenLine, type TextBox } from "../screenText";
 import type { Target } from "./findTarget";
 import {
 	type Edges,
@@ -16,6 +16,7 @@ import {
 	overviewOf,
 	resize,
 } from "./looks";
+import { readerOf } from "./screenNow";
 import type { GrayPicture } from "./videoPictures";
 
 // What the last take showed at each step: what the step was on, to find it
@@ -36,6 +37,8 @@ export type OldTake = {
 	steps: ReadonlyMap<string, OldStep>;
 	/** The screen at the end. */
 	last?: Overview;
+	/** The labels that were on the screen right before a step. */
+	labels(id: string): Promise<ScreenLine[]>;
 };
 
 /** Just before the button went down, when the app has not reacted yet. */
@@ -92,12 +95,15 @@ export async function readOldTake(
 	{
 		pictures,
 		size,
+		read = (picture) => readerOf(picture, runTesseract)(),
 		onProgress,
 	}: {
 		/** The pictures of the take at these moments, in order. */
 		pictures(timesMs: number[]): AsyncIterable<GrayPicture>;
 		/** How large the recorded part of the desktop was, in points. */
 		size: Size;
+		/** Reads the labels in a picture. */
+		read?(picture: GrayPicture): Promise<ScreenLine[]>;
 		onProgress?(done: number, total: number): void;
 	},
 ): Promise<OldTake> {
@@ -142,5 +148,15 @@ export async function readOldTake(
 		}
 		onProgress?.(next, moments.length);
 	}
-	return { steps: found, ...(last ? { last } : {}) };
+	return {
+		steps: found,
+		...(last ? { last } : {}),
+		async labels(id) {
+			const moment = moments.find(({ job, isLast }) => isLast && job?.step.id === id);
+			if (moment)
+				for await (const picture of pictures([moment.ms]))
+					return read(resize(picture, size));
+			return [];
+		},
+	};
 }

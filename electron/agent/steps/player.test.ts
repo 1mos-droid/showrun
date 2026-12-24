@@ -11,6 +11,7 @@ import { edgesOf } from "./looks";
 import { readOldTake } from "./oldTake";
 import { type PlayQuestion, PlayStopped, playSteps } from "./player";
 import type { Seen } from "./screenNow";
+import type { GrayPicture } from "./videoPictures";
 
 const AREA = { x: 100, y: 50, width: 640, height: 400 };
 
@@ -31,6 +32,7 @@ function openApp({ views, rules, closes = {} }: AppDesign) {
 	let cursor: ScreenPoint = { x: 103, y: 53 };
 	let due: { ms: number; view: string }[] = [];
 	const history: { ms: number; drawn: Drawn }[] = [];
+	const painted = new Map<GrayPicture, Drawn>();
 	const log: string[] = [];
 
 	const drawn = (): Drawn => {
@@ -137,9 +139,12 @@ function openApp({ views, rules, closes = {} }: AppDesign) {
 		async *pictures(timesMs: number[]) {
 			for (const ms of timesMs) {
 				const shown = [...history].reverse().find((entry) => entry.ms <= ms) ?? history[0];
-				yield paint(shown.drawn);
+				const picture = paint(shown.drawn);
+				painted.set(picture, shown.drawn);
+				yield picture;
 			}
 		},
+		read: async (picture: GrayPicture) => readDrawn(painted.get(picture) ?? {}),
 	};
 }
 
@@ -219,10 +224,11 @@ async function shootAgain(
 	const questions: PlayQuestion[] = [];
 	const recording: string[] = [];
 	const size = { width: AREA.width, height: AREA.height };
+	const { pictures, read } = take.app;
 	const playing = playSteps({
 		...options,
 		plan,
-		old: await readOldTake(take, plan, { pictures: take.app.pictures, size }),
+		old: await readOldTake(take, plan, { pictures, read, size }),
 		size,
 		pace: paceOf(take, plan),
 		desktop: app.desktop,
@@ -371,7 +377,7 @@ describe("playing a demo again", () => {
 				{ do: "point", at: { cx: 0.85, cy: 0.07 } },
 			] satisfies ShootAnswer[]) {
 				const again = await shootAgain(take, renamed, { answers: [answer] });
-				expect(again.questions).toMatchObject([{ kind: "missing", says: "Add project" }]);
+				expect(again.questions).toMatchObject([{ kind: "missing", maybe: "Add project" }]);
 				expect(again.error).toBeUndefined();
 				expect(again.app.log.filter((line) => !line.startsWith("focus"))).toEqual([
 					"click Add project",
@@ -382,6 +388,52 @@ describe("playing a demo again", () => {
 					label: "Add project",
 				});
 				expect(again.recording).toEqual(["pause", "resume"]);
+			}
+		});
+
+		it("asks only once for a button that is used again", async () => {
+			const twice = (text: string, x: number): AppDesign => {
+				const moved = main.labels?.map((label) =>
+					label.text === "New project" ? { ...label, text, x } : label,
+				);
+				const { dialog } = taskbook.views;
+				const again = { ...main, labels: moved };
+				return {
+					views: {
+						main: {
+							...main,
+							labels: moved?.map((l) => (l.text === text ? { ...l, x: 500 } : l)),
+						},
+						dialog,
+						again,
+						second: dialog,
+					},
+					rules: {
+						[`main/${text}`]: { view: "dialog" },
+						"dialog/Cancel": { view: "again" },
+						[`again/${text}`]: { view: "second" },
+					},
+				};
+			};
+			const design = twice("New project", 500);
+			const take = await firstTake(design, async ({ click }) => {
+				await click("main", "New project");
+				await click("dialog", "Cancel");
+				await click("again", "New project");
+			});
+			const now = twice("Add project", 320);
+			for (const answer of [
+				{ do: "same place" },
+				{ do: "label", label: "Add project" },
+			] satisfies ShootAnswer[]) {
+				const again = await shootAgain(take, now, { answers: [answer] });
+				expect(again.error).toBeUndefined();
+				expect(again.questions).toHaveLength(1);
+				expect(again.app.log.filter((line) => line.startsWith("click"))).toEqual([
+					"click Add project",
+					"click Cancel",
+					"click Add project",
+				]);
 			}
 		});
 
@@ -431,7 +483,7 @@ describe("playing a demo again", () => {
 				},
 			],
 		});
-		expect(again.questions).toMatchObject([{ kind: "missing", says: "Save a copy" }]);
+		expect(again.questions).toMatchObject([{ kind: "missing", maybe: "Save a copy" }]);
 		expect(again.app.log).toEqual([
 			"click File",
 			"focus 7",

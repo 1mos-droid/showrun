@@ -18,8 +18,6 @@ import { type RecordingControl, waitFor } from "../recordingControl";
 import type { TextBox } from "../screenText";
 import type { StepRecorder } from "../stepLog";
 import { findSources, giveSize, guessSize, placeOfChoice } from "./findSource";
-import { findInPlace, findTarget } from "./findTarget";
-import { findWindow } from "./findWindow";
 import {
 	type LastTake,
 	loadLastTake,
@@ -30,9 +28,9 @@ import {
 	warmUp,
 } from "./lastTake";
 import { createNextTake } from "./nextTake";
-import type { OldTake } from "./oldTake";
 import { type PlayQuestion, PlayStopped, playSteps } from "./player";
 import { lookAtScreen } from "./screenNow";
+import { checkStart, firstStep } from "./startCheck";
 import { createTakeClock } from "./takeClock";
 import { probeTake } from "./takeSteps";
 
@@ -98,7 +96,7 @@ class RecordingEnded extends Error {}
 
 /** What makes sense to answer, the best first. */
 const ANSWERS: Record<ShootProblem["kind"], ShootAnswer["do"][]> = {
-	start: ["again", "same place", "stop"],
+	start: ["again", "label", "point", "same place", "skip", "stop"],
 	missing: ["again", "same place", "label", "point", "skip", "stop"],
 	"nothing happened": ["again", "same place", "skip", "stop"],
 	window: ["again", "skip", "stop"],
@@ -115,6 +113,8 @@ type Session = {
 	open?: { question: ShootQuestion; resolve(answer: ShootAnswer): void; close(): void };
 	/** The recording bar is there instead of the editor, and the mouse is its own. */
 	isOnDesktop?: true;
+	/** What will be recorded, before it is. */
+	area?: TextBox;
 	/** Every step was done. */
 	isDone?: true;
 	/** Its recording runs, or is on its way here. */
@@ -218,36 +218,6 @@ export function createShootAgain(parts: ShootParts) {
 		}
 	}
 
-	/** Makes sure that the app is where the demo starts, before anything is recorded. */
-	async function checkStart(
-		of: Session,
-		desktop: AgentDesktop,
-		step: PlannedStep,
-		old: OldTake,
-		look: () => ReturnType<typeof lookAtScreen>,
-		picture: Asking["picture"],
-	) {
-		const target = old.steps.get(step.id)?.target;
-		const isReady = async () => {
-			if (step.action === "focus_window")
-				return !step.window || findWindow(await desktop.windows(), step.window) !== null;
-			if (!target) return true;
-			const now = await look();
-			const found = findInPlace(target, now) ?? (await findTarget(target, now, of.request));
-			return found !== null && found.how !== "place";
-		};
-		for (;;) {
-			const deadline = Date.now() + patienceMs;
-			do {
-				of.signal.throwIfAborted();
-				if (await isReady()) return;
-				await sleep(250);
-			} while (Date.now() < deadline);
-			const answer = await ask(of, { kind: "start", step }, { picture });
-			if (answer.do === "same place") return;
-		}
-	}
-
 	/** Begins to record. A countdown that someone calls off ends it all. */
 	async function record(of: Session, control: RecordingControl, choice: RecordingChoice) {
 		if (parts.isRecording()) throw new Error("Something else is being recorded now.");
@@ -297,10 +267,7 @@ export function createShootAgain(parts: ShootParts) {
 			(share) => change(of, { progress: share * 0.7 }),
 			signal,
 		);
-		const first =
-			read.plan.find(({ action }) => action !== "chapter" && action !== "wait") ??
-			read.plan[0];
-		const choice = await choose(of, desktop, read, first);
+		const choice = await choose(of, desktop, read, firstStep(read.plan) ?? read.plan[0]);
 		const window = "window" in choice ? choice.window : undefined;
 		const place = await placeOfChoice(desktop, choice);
 		const size = read.size ?? guessSize(read.videoSize, place, await desktop.monitors());
@@ -316,19 +283,22 @@ export function createShootAgain(parts: ShootParts) {
 		}
 		/** Null for a window on a desktop that doesn't tell where it is. */
 		const placeNow = () => placeOfChoice(desktop, choice);
+		const { newLabels } = request;
+		const renamed = new Map<string, string>();
+		let play = { plan: read.plan, old };
 		if (await placeNow())
-			await checkStart(
-				of,
-				desktop,
-				first,
-				old,
-				async () => {
+			play = await checkStart({
+				...play,
+				...{ newLabels, renamed, desktop, patienceMs, signal },
+				async look() {
 					const area = await placeNow();
 					if (!area) throw new Error("The window to record isn't open any more.");
+					of.area = area;
 					return lookAtScreen({ desktop }, area);
 				},
-				() => read.picture(),
-			);
+				ask: (problem) =>
+					ask(of, problem, problem.kind === "start" ? { picture: read.picture } : {}),
+			});
 		const from = await placeNow();
 		if (from && read.start)
 			await desktop.moveTo({
@@ -348,13 +318,13 @@ export function createShootAgain(parts: ShootParts) {
 		}, 100);
 		try {
 			await playSteps({
-				plan: read.plan,
-				old,
+				...play,
 				size,
 				reactions: read.reactions,
 				pace: read.pace,
 				texts: new Map(Object.entries(request.texts ?? {})),
-				newLabels: request.newLabels,
+				newLabels,
+				renamed,
 				desktop,
 				look: () => {
 					const area = parts.recordedArea() ?? from;
@@ -375,7 +345,7 @@ export function createShootAgain(parts: ShootParts) {
 				ask: (question) => ask(of, question, askingFor(question, read)),
 				onStep(step, index) {
 					if (step.action === "chapter") return;
-					change(of, { step: { ...placeInPlan(read.plan, index), step } });
+					change(of, { step: { ...placeInPlan(play.plan, index), step } });
 				},
 				onDone: () => {
 					of.isDone = true;
@@ -580,7 +550,7 @@ export function createShootAgain(parts: ShootParts) {
 
 		/** Where a point of the desktop is in the recording, or null when it is outside. */
 		pointAt({ x, y }: ScreenPoint): AgentStepPoint | null {
-			const area = parts.recordedArea();
+			const area = parts.recordedArea() ?? session?.area;
 			if (!area) return null;
 			const at = { cx: (x - area.x) / area.width, cy: (y - area.y) / area.height };
 			return Object.values(at).every((share) => share >= 0 && share <= 1) ? at : null;

@@ -22,7 +22,7 @@ const asking: ShootStatus = {
 	question: {
 		id: 7,
 		kind: "missing",
-		says: "Add project",
+		maybe: "Add project",
 		step: click,
 		answers: ["again", "label", "point", "skip", "stop"],
 	},
@@ -106,7 +106,7 @@ describe("shooting a demo again for an agent", () => {
 			"agent",
 		);
 		expect(said).toContain("Question 7, Step 3 of 12: Click “New project”");
-		expect(said).toContain("“Add project” is in its place now.");
+		expect(said).toContain("Is it called “Add project” now?");
 		expect(said).toContain("- label: it has another name now");
 		expect(said).not.toContain("same_place");
 		expect(await call("shoot_status")).toBe(said);
