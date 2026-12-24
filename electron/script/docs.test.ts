@@ -25,7 +25,7 @@ describe("the page about demo scripts", () => {
 		const read = (record: string, step: string, output = "demo.mp4") =>
 			readDemoScript(`record: ${record}\nsteps:\n  - ${step}\noutputs:\n  - ${output}\n`);
 		const [records, steps, outputs] = ["record", "steps", "outputs"].map(rows);
-		expect(records.length + steps.length + outputs.length).toBe(17);
+		expect(records.length + steps.length + outputs.length).toBe(18);
 		for (const [record] of records) read(`\n  ${record}`, "click: Save");
 		for (const lines of steps) read("screen", lines.join("\n    "));
 		for (const [file] of outputs) read("screen", "click: Save", file);
@@ -33,5 +33,8 @@ describe("the page about demo scripts", () => {
 		read("\n  screen: DP-1\n  area: 1280x720 at 100,80", "scroll: down 5\n    over: Projects");
 		read("\n  web: https://example.com", 'choose: Blue\n    element: "#color"');
 		read("\n  web: https://example.com", "open: /pricing");
+		read("\n  web: https://example.com\n  phone: rounded-notch", "tap: Save");
+		const phone = examples.find((yaml) => yaml.includes("phone:"));
+		expect(readDemoScript(phone ?? "").record).toMatchObject({ device: "rounded-notch" });
 	});
 });

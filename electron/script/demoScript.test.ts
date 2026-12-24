@@ -302,3 +302,31 @@ outputs:
 		);
 	});
 });
+
+describe("phone scripts", () => {
+	it("show a web page on a built-in phone, found by its id or its name, and tap", () => {
+		const script = readDemoScript(
+			"record:\n  web: https://example.com/shop\n  phone: Rounded, notch\nsteps:\n  - tap: Buy\n  - scroll: down 400",
+		);
+		expect(script.record).toEqual({
+			kind: "web",
+			url: "https://example.com/shop",
+			device: "rounded-notch",
+		});
+		expect(script.steps.map(({ id: _, ...step }) => step)).toEqual([
+			{ action: "click", label: "Buy" },
+			{ action: "scroll", dx: 0, dy: 400 },
+		]);
+		const again = readDemoScript(writeDemoScript(script));
+		expect(again.record).toEqual(script.record);
+	});
+
+	it("say which phones there are", () => {
+		expect(
+			problem("record: { web: recordly:demo, phone: iPhone 16 }\nsteps: [{ tap: Save }]"),
+		).toContain('no phone called "iPhone 16"');
+		expect(
+			problem("record: { window: Notes, phone: rounded-notch }\nsteps: [{ tap: Save }]"),
+		).toContain("phone");
+	});
+});

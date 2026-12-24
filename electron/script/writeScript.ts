@@ -30,7 +30,10 @@ function writeRecord(target: AgentStepsTarget): Line[] {
 				["area", target.area && writeArea(target.area)],
 			];
 		case "web":
-			return [["web", target.url]];
+			return [
+				["web", target.url],
+				["phone", target.device],
+			];
 	}
 }
 

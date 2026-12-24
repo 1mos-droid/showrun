@@ -133,3 +133,32 @@ describe("steps that are found by what they say", () => {
 		expect(typed.pressMs).toBeUndefined();
 	});
 });
+
+describe("the steps of a phone demo", () => {
+	it("keep the phone, so the next take is on the same one", { timeout: 20_000 }, async () => {
+		const phone: Script = {
+			url: "recordly:demo",
+			device: "compact-punch-hole",
+			steps: [{ action: "click", target: { cx: 0.5, cy: 0.5 } }],
+		};
+		const start = performance.now();
+		const played = await play(
+			phone,
+			{ ...driver, touch: async () => undefined },
+			() => performance.now() - start,
+			new AbortController().signal,
+			{ viewport: { width: 360, height: 800 }, touch: true },
+		);
+		const file = stepsOfDemo(phone, played, undefined, { width: 360, height: 800 });
+		expect(file.target).toEqual({
+			kind: "web",
+			url: "recordly:demo",
+			size: { width: 360, height: 800 },
+			device: "compact-punch-hole",
+		});
+		expect(file.steps[0].at).toEqual({ cx: 0.5, cy: 0.5 });
+		const next = demoFromPlan(phone.url, planNextTake(file), "compact-punch-hole");
+		expect(next.device).toBe("compact-punch-hole");
+		validate(next);
+	});
+});

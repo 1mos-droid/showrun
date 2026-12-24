@@ -3,11 +3,15 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { NativeImage } from "electron";
 import { DemoError, height, width } from "./agentDemoScript";
 
+/** The video's size in pixels: the page's, or on a phone its screen's at its pixel ratio. */
+export type VideoSize = { width: number; height: number };
+
 export function startDemoEncoder(
 	binary: string,
 	path: string,
 	first: NativeImage,
 	controller: AbortController,
+	size: VideoSize = { width, height },
 ) {
 	const fps = 30;
 	const ff = spawn(
@@ -27,7 +31,7 @@ export function startDemoEncoder(
 			"pipe:0",
 			"-an",
 			"-vf",
-			`scale=${width}:${height}:flags=bicubic,setsar=1`,
+			`scale=${size.width}:${size.height}:flags=bicubic,setsar=1`,
 			"-c:v",
 			"libx264",
 			"-pix_fmt",
