@@ -10,8 +10,8 @@ import { plainResult } from "./ipc/plainResult";
 import { getProjectsDir } from "./ipc/project/manager";
 import { agentSteps, isTakePaused, recordedArea } from "./ipc/recording/agentSteps";
 import { updateSavedProjectLibrary } from "./ipc/register/project";
-import { currentProjectPath } from "./ipc/state";
 import { getRecordingsDir } from "./ipc/utils";
+import { openProject } from "./openProject";
 import { recordingHandover } from "./recordingHandover";
 import { askRenderer } from "./rendererRequests";
 import { chooseScriptFile } from "./script/chooseScriptFile";
@@ -110,21 +110,18 @@ export function registerShootAgain(windows: Windows): ShootService {
 		questions.show(status.question, session.area());
 	}
 
-	const openProject = () => ({
-		path: currentProjectPath,
-		isUnsaved: !windows.canLeaveEditor(),
-	});
-	function current() {
-		const { path: projectPath, isUnsaved } = openProject();
+	const project = () => openProject(windows.canLeaveEditor);
+	async function current() {
+		const { path: projectPath, isUnsaved } = await project();
 		if (!projectPath) throw new Error("Save this project first.");
 		return { projectPath, isUnsaved };
 	}
 	async function run(command: ShootCommand, sender: Electron.WebContents): Promise<unknown> {
 		switch (command.do) {
 			case "describe":
-				return session.describe(current().projectPath);
+				return session.describe((await current()).projectPath);
 			case "start": {
-				const { projectPath, isUnsaved } = current();
+				const { projectPath, isUnsaved } = await current();
 				if (isUnsaved) throw new Error("Save this project first.");
 				return session.start({ ...command.request, projectPath }, "person");
 			}
@@ -139,7 +136,7 @@ export function registerShootAgain(windows: Windows): ShootService {
 			case "seen":
 				return session.markSeen(command.version);
 			case "saveScript": {
-				const { projectPath } = current();
+				const { projectPath } = await current();
 				const file = await chooseScriptFile(sender, projectPath, command.title);
 				return file && saveScript(projectPath, file);
 			}
@@ -149,5 +146,5 @@ export function registerShootAgain(windows: Windows): ShootService {
 		if (!isTrustedRenderer(event)) throw new Error("Invalid renderer");
 		return plainResult(() => run(command, event.sender));
 	});
-	return { session, openProject, saveScript };
+	return { session, openProject: project, saveScript };
 }

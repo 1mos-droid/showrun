@@ -22,11 +22,11 @@ import type { ShootAgain } from "./steps/shootAgain";
 // "Shoot again" for agents: one tool to start it, one to wait for it, and one
 // to answer when a step can't be done.
 
-type OpenProject = { path: string | null; isUnsaved: boolean };
+export type OpenProject = { path: string | null; isUnsaved: boolean };
 
 export type ShootService = {
 	session: ShootAgain;
-	/** The project in the editor. */
+	/** The project in the editor, once it has saved what it can. */
 	openProject(): OpenProject | Promise<OpenProject>;
 	/** Writes a project as a script that can be shot from the command line. */
 	saveScript(projectPath: string, file: string): Promise<SavedDemoScript>;

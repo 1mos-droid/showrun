@@ -82,12 +82,7 @@ import {
 	isLikelyLinuxWaylandSession,
 	resolveDisplayMediaSource,
 } from "./ipc/register/sourceMapping";
-import {
-	beginPortalPicker,
-	currentProjectPath,
-	selectedSource,
-	setCurrentProjectPath,
-} from "./ipc/state";
+import { beginPortalPicker, selectedSource, setCurrentProjectPath } from "./ipc/state";
 import { validateAppLocaleRequest } from "./localeIpc";
 import { ensureMediaServer } from "./mediaServer";
 import { nativeT, setNativeLocale } from "./nativeI18n";
@@ -97,6 +92,7 @@ import {
 	shouldHardenWebContentsType,
 } from "./navigationPolicy";
 import { getOnboardingInstallStamp } from "./onboardingIntro";
+import { openProject } from "./openProject";
 import { shouldGrantDisplayCapture, shouldGrantMediaPermission } from "./permissionPolicy";
 import { createReleaseVersionCatalog } from "./releaseVersions";
 import { askRenderer } from "./rendererRequests";
@@ -1333,6 +1329,8 @@ function createEditorWindowWrapper(inactive = false, background = false) {
 		if (process.platform === "win32" && !isAppQuitting && !getOnboardingWindow())
 			closeEditorWindowToHud(editorWindow);
 		else closeEditorWindowBypassingUnsavedPrompt(editorWindow);
+		// Saving first had stopped it, and macOS goes on without windows.
+		if (isAppQuitting) app.quit();
 	};
 	let closeSaveRequestId = 0;
 	const closeSave = createSaveBeforeCloseController({
@@ -1713,10 +1711,7 @@ app.whenReady().then(async () => {
 			? createHiddenScreen({
 					startShowrun: startOnHiddenScreen,
 					answers: {
-						openProject: () => ({
-							path: currentProjectPath,
-							isUnsaved: editorHasUnsavedChanges,
-						}),
+						openProject: () => openProject(() => !editorHasUnsavedChanges),
 						editedSteps: () => recordingControl.editedSteps?.() ?? null,
 						openTake(take) {
 							openHiddenTake(take, {

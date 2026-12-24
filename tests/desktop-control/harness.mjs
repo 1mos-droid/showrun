@@ -18,11 +18,16 @@ function electronEnv(extra) {
 const flags = process.platform === "linux" ? ["--no-sandbox"] : [];
 
 /** Ends a program that was started here. On Windows its helpers would go on without it. */
-export function stopProgram({ pid, exitCode, signalCode }) {
-	if (pid === undefined || exitCode !== null || signalCode !== null) return;
-	if (process.platform === "win32")
-		spawnSync("taskkill", ["/pid", String(pid), "/t", "/f"], { stdio: "ignore" });
-	else process.kill(pid);
+export function stopProgram(child) {
+	const isRunning = () => child.exitCode === null && child.signalCode === null;
+	if (child.pid === undefined || !isRunning()) return;
+	if (process.platform === "win32") {
+		spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore" });
+		return;
+	}
+	child.kill();
+	// The report about a test only comes when everything it started has ended.
+	setTimeout(() => isRunning() && child.kill("SIGKILL"), 10_000).unref();
 }
 
 /** Bundles one of the Electron programs here, with the app's own code. */
