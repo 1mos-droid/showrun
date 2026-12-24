@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
-import type { AgentStepAction, AgentStepsTarget } from "../../src/shared/agentSteps";
+import type { AgentStepAction } from "../../src/shared/agentSteps";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
 import type { AgentDesktop } from "./electronDesktop";
 import { globalToImage, HyprlandDesktop, imageToGlobal, type Monitor } from "./hyprlandDesktop";
@@ -20,15 +20,13 @@ import {
 	withScreenshotEdge,
 } from "./liteTools";
 import {
-	clearPendingSelection,
-	configurePicker,
-	installPickerScript,
-	isPickerConfigured,
-	PORTAL_RESTART_COMMAND,
-	type ShareTarget,
-	writePendingSelection,
-} from "./sharePicker";
-import { createStepLog, describeSteps, type StepDraft, type StepRecorder } from "./stepLog";
+	type AgentRecordingControl,
+	createRecordingControl,
+	describeSources,
+	type RecordingControl,
+} from "./recordingControl";
+import { configurePicker, installPickerScript, PORTAL_RESTART_COMMAND } from "./sharePicker";
+import { createStepLog, describeSteps, type StepDraft } from "./stepLog";
 
 // A local MCP server that lets an agent see and drive the desktop and record
 // what it does. It is off unless SHOWRUN_AGENT_CONTROL is set, listens only on
@@ -36,34 +34,6 @@ import { createStepLog, describeSteps, type StepDraft, type StepRecorder } from 
 
 export const DEFAULT_AGENT_CONTROL_PORT = 47615;
 const MAX_BODY_BYTES = 1024 * 1024;
-const RECORDING_START_TIMEOUT_MS = 90_000;
-/** The person answers the system's sharing dialog, which can take a while. */
-const SYSTEM_PICKER_TIMEOUT_MS = 180_000;
-const RECORDING_STOP_TIMEOUT_MS = 30_000;
-/** How long an agent's screen choice stays after capture starts. */
-const SELECTION_GRACE_MS = 15_000;
-
-export type AgentRecordingControl = {
-	isRecording(): boolean;
-	/** Logs what the agent does during a take; nothing is logged without it. */
-	steps?: StepRecorder;
-	/**
-	 * Chooses what the next recording captures, on desktops where Showrun picks
-	 * the source itself (not Hyprland, whose screen-share picker chooses).
-	 */
-	selectSource?(
-		target: { kind: "screen"; displayId: number } | { kind: "window"; address: string },
-	): Promise<boolean>;
-	/**
-	 * Asks the recorder to start, opening the recording bar first when it is
-	 * closed; false when no recorder can take the request.
-	 */
-	requestStart(): boolean;
-	/** Withdraws a start request that did not lead to a recording. */
-	cancelStart?(): void;
-	requestStop(): void;
-};
-
 /** The port to serve on, or null when agent control is disabled. */
 export function agentControlPort(value: string | undefined): number | null {
 	const setting = value?.trim().toLowerCase();
@@ -118,18 +88,6 @@ function writeConfig(configPath: string, url: string, token: string) {
 	fs.chmodSync(configPath, 0o600);
 }
 
-function waitFor(condition: () => boolean, timeoutMs: number): Promise<boolean> {
-	return new Promise((resolve) => {
-		const deadline = Date.now() + timeoutMs;
-		const check = () => {
-			if (condition()) return resolve(true);
-			if (Date.now() >= deadline) return resolve(false);
-			setTimeout(check, 200);
-		};
-		check();
-	});
-}
-
 const text = (value: string) => ({ content: [{ type: "text" as const, text: value }] });
 const failure = (error: unknown) => ({
 	isError: true,
@@ -159,13 +117,9 @@ function createActionQueue() {
 	};
 }
 
-type PickerContext = { scriptPath: string | null; env: NodeJS.ProcessEnv };
-
 type ControlState = {
 	monitor?: string;
 	screenshotEdge?: number;
-	/** A start_recording call is waiting for capture to begin. */
-	startingRecording?: boolean;
 };
 
 /**
@@ -188,12 +142,20 @@ export const AGENT_CONTROL_PATHS = { full: "/mcp", lite: "/mcp/lite" } as const;
 
 const runFile = promisify(execFile);
 
+/** What every connection shares. */
+type Control = {
+	desktop: AgentDesktop;
+	recording: AgentRecordingControl;
+	control: RecordingControl;
+	state: ControlState;
+	enqueue: ReturnType<typeof createActionQueue>;
+	/** Showrun's answer to Hyprland's screen-share picker, if it could be installed. */
+	pickerScript: string | null;
+	env: NodeJS.ProcessEnv;
+};
+
 function createMcpServer(
-	desktop: AgentDesktop,
-	recording: AgentRecordingControl,
-	state: ControlState,
-	enqueue: ReturnType<typeof createActionQueue>,
-	picker: PickerContext,
+	{ desktop, recording, control, state, enqueue, pickerScript, env }: Control,
 	options: { lite?: boolean } = {},
 ) {
 	const server = new McpServer({ name: "showrun-agent", version: "0.1.0" });
@@ -455,24 +417,6 @@ function createMcpServer(
 			}),
 	);
 
-	const choicesText = async () => {
-		const [monitors, windows] = await Promise.all([desktop.monitors(), desktop.windows()]);
-		const screens = monitors.map((m) => `- screen "${m.name}"${m.focused ? " (focused)" : ""}`);
-		const apps = windows
-			.slice(0, 20)
-			.map(
-				(w) =>
-					`- window "${w.address}": ${w.title || "(untitled)"}${w.appClass ? ` [${w.appClass}]` : ""}`,
-			);
-		const note =
-			desktop.sourcePicker === "system"
-				? [
-						`On ${desktop.name} the system's own dialog asks the user what to record, a screen or a window. Pass any screen; the user picks in the dialog.`,
-					]
-				: [];
-		return [...screens, ...apps, ...note].join("\n");
-	};
-
 	server.registerTool(
 		"start_recording",
 		{
@@ -492,133 +436,17 @@ function createMcpServer(
 			},
 		},
 		async ({ screen, window }) => {
-			// Two starts at once would race for the same picker choice and recorder.
-			if (state.startingRecording)
-				return failure(
-					"Another recording is already starting. Wait for it, then call recording_status.",
-				);
-			state.startingRecording = true;
 			try {
-				if (recording.isRecording()) return text("Already recording");
-				if (screen && window) return failure("Give either screen or window, not both");
-				if (!screen && !window) {
-					return failure(
-						`Ask the user which screen or window to record, then call start_recording again with their choice.\n${await choicesText()}`,
+				if (recording.isRecording() && !control.isStarting())
+					return text("Already recording");
+				if (screen && window) throw new Error("Give either screen or window, not both");
+				if (!screen && !window)
+					throw new Error(
+						`Ask the user which screen or window to record, then call start_recording again with their choice.\n${await describeSources(desktop)}`,
 					);
-				}
-				let shareTarget: ShareTarget;
-				let monitorId: number | undefined;
-				let stepsTarget: AgentStepsTarget;
-				if (screen) {
-					monitorId = (await desktop.monitor(screen)).id;
-					shareTarget = { kind: "screen", monitor: screen };
-					stepsTarget = { kind: "screen", name: screen };
-				} else {
-					const windows = await desktop.windows();
-					const match = windows.find(
-						(w) => w.address.toLowerCase() === String(window).toLowerCase(),
-					);
-					if (!match) {
-						return failure(
-							`No open window has address ${window}. Choices:\n${await choicesText()}`,
-						);
-					}
-					shareTarget = { kind: "window", address: match.address };
-					stepsTarget = {
-						kind: "window",
-						title: match.title,
-						...(match.appClass ? { app: match.appClass } : {}),
-					};
-				}
-				steps.setTarget(stepsTarget);
-				if (desktop.sourcePicker === "system") {
-					// The system's own dialog asks the person what to share.
-					if (!recording.requestStart())
-						return failure("The recorder window is not open");
-					const started = await waitFor(
-						() => recording.isRecording(),
-						SYSTEM_PICKER_TIMEOUT_MS,
-					);
-					if (!started) recording.cancelStart?.();
-					return started
-						? text(
-								`Recording started. On ${desktop.name} the system asks the user what to share, so check with them that ${screen ? `screen ${screen}` : "the right window"} was picked.`,
-							)
-						: failure(
-								"Recording did not start. The system's screen-sharing dialog may be waiting for the user: ask them to pick what to record there.",
-							);
-				}
-				if (!(desktop instanceof HyprlandDesktop)) {
-					// Showrun picks the source itself here; no system picker is involved.
-					const chosen =
-						shareTarget.kind === "screen"
-							? monitorId !== undefined &&
-								(await recording.selectSource?.({
-									kind: "screen",
-									displayId: monitorId,
-								}))
-							: await recording.selectSource?.({
-									kind: "window",
-									address: shareTarget.address,
-								});
-					if (!chosen)
-						return failure("Showrun could not select that screen or window to record");
-					if (!recording.requestStart())
-						return failure("The recorder window is not open");
-					const started = await waitFor(
-						() => recording.isRecording(),
-						RECORDING_START_TIMEOUT_MS,
-					);
-					if (!started) recording.cancelStart?.();
-					return started
-						? text(`Recording ${screen ? `screen ${screen}` : `window ${window}`}`)
-						: failure(
-								"Recording did not start. A permission prompt or error may be waiting: take a screenshot.",
-							);
-				}
-				const automatic =
-					picker.scriptPath !== null && isPickerConfigured(picker.scriptPath, picker.env);
-				const selection = automatic
-					? writePendingSelection(shareTarget, picker.env)
-					: undefined;
-				if (!recording.requestStart()) {
-					if (selection) clearPendingSelection(picker.env, selection);
-					return failure("The recorder window is not open");
-				}
-				const started = await waitFor(
-					() => recording.isRecording(),
-					RECORDING_START_TIMEOUT_MS,
-				);
-				const label = screen ? `screen ${screen}` : `window ${window}`;
-				if (selection) {
-					// The cursor-tracking session can ask the portal just after capture
-					// starts, so keep the choice briefly before withdrawing it. Only this
-					// choice goes, never one a later recording made.
-					const withdraw = setTimeout(
-						() => clearPendingSelection(picker.env, selection),
-						started ? SELECTION_GRACE_MS : 0,
-					);
-					withdraw.unref?.();
-				}
-				if (!started) {
-					recording.cancelStart?.();
-					return failure(
-						automatic
-							? "Recording did not start. An error dialog or permission prompt may be waiting: take a screenshot."
-							: "Recording did not start. Hyprland's screen-share picker is waiting for a choice: take a screenshot and pick the same screen or window, or call set_up_screen_picker so Showrun answers it next time.",
-					);
-				}
-				return text(
-					automatic
-						? `Recording ${label}`
-						: `Recording started. Showrun could not choose ${label} for you because Hyprland's picker is not set up for it, so check that the right one was picked. Call set_up_screen_picker, with the user's agreement, to skip the picker next time.`,
-				);
+				return text(await control.start(screen ? { screen } : { window: String(window) }));
 			} catch (error) {
 				return failure(error);
-			} finally {
-				state.startingRecording = false;
-				// A take started by hand later on records something else.
-				if (!recording.isRecording()) steps.setTarget(undefined);
 			}
 		},
 	);
@@ -637,8 +465,8 @@ function createMcpServer(
 		},
 		({ restart_portal }) =>
 			act(async () => {
-				if (!picker.scriptPath) throw new Error("Showrun could not install its picker.");
-				const result = configurePicker(picker.scriptPath, picker.env);
+				if (!pickerScript) throw new Error("Showrun could not install its picker.");
+				const result = configurePicker(pickerScript, env);
 				const lines = [
 					result.changed
 						? `Added custom_picker_binary to ${result.configPath}${result.backupPath ? ` (old copy at ${result.backupPath})` : ""}.`
@@ -665,12 +493,9 @@ function createMcpServer(
 		{ description: "Stop the recording; the editor opens with the result." },
 		async () => {
 			if (!recording.isRecording()) return text("Not recording");
-			recording.requestStop();
-			const stopped = await waitFor(
-				() => !recording.isRecording(),
-				RECORDING_STOP_TIMEOUT_MS,
-			);
-			return stopped ? text("Recording stopped") : failure("Recording did not stop in time");
+			return (await control.stop())
+				? text("Recording stopped")
+				: failure("Recording did not stop in time");
 		},
 	);
 
@@ -772,15 +597,26 @@ export async function startAgentControlServer(options: {
 	}
 	const url = `http://127.0.0.1:${port}/mcp`;
 	const token = loadOrCreateToken(options.configPath, url);
-	const state: ControlState = {};
-	const enqueue = createActionQueue();
-	let scriptPath: string | null = null;
+	let pickerScript: string | null = null;
 	try {
-		scriptPath = installPickerScript(path.dirname(options.configPath));
+		pickerScript = installPickerScript(path.dirname(options.configPath));
 	} catch (error) {
 		console.warn("[agent-control] Could not install the screen-share picker:", error);
 	}
-	const picker: PickerContext = { scriptPath, env };
+	const { recording } = options;
+	const shared: Control = {
+		desktop,
+		recording,
+		control: createRecordingControl({
+			desktop,
+			recording,
+			picker: { scriptPath: pickerScript, env },
+		}),
+		state: {},
+		enqueue: createActionQueue(),
+		pickerScript,
+		env,
+	};
 
 	const httpServer = http.createServer(async (request, response) => {
 		if (!isLoopbackRequest(request.headers, port)) return reply(response, 403, "Forbidden");
@@ -799,9 +635,7 @@ export async function startAgentControlServer(options: {
 			return reply(response, status, error instanceof Error ? error.message : "Bad request");
 		}
 		// Stateless: a fresh server and transport per request.
-		const server = createMcpServer(desktop, options.recording, state, enqueue, picker, {
-			lite,
-		});
+		const server = createMcpServer(shared, { lite });
 		const transport = new StreamableHTTPServerTransport({
 			sessionIdGenerator: undefined,
 			enableJsonResponse: true,

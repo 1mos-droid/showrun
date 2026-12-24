@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import { useAgentCapture } from "./agentCapture";
 import { useRecorderCaptureSetup } from "./useRecorderCaptureSetup";
 import { useRecorderClock } from "./useRecorderClock";
@@ -80,9 +81,24 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 	// startRecording ignores requests while a start, recording or finalize is in flight.
 	const startFromAgent = useRef(startup.startRecording);
 	startFromAgent.current = startup.startRecording;
+	const { setWithoutPerson } = preferences;
+	const { recordingActive } = state;
 	useEffect(
-		() => window.electronAPI?.onStartRecordingFromAgent?.(() => void startFromAgent.current()),
-		[],
+		() =>
+			window.electronAPI?.onStartRecordingFromAgent?.(({ withoutPerson = false }) => {
+				if (recordingActive.current) return;
+				// The start reads the settings of the last render.
+				flushSync(() => setWithoutPerson(withoutPerson));
+				void startFromAgent.current().finally(() => {
+					if (!recordingActive.current) setWithoutPerson(false);
+				});
+			}),
+		[setWithoutPerson, recordingActive],
+	);
+	// The next take is yours again.
+	useEffect(
+		() => (state.recording ? () => setWithoutPerson(false) : undefined),
+		[state.recording, setWithoutPerson],
 	);
 	const {
 		recording,

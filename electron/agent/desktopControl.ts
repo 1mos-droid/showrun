@@ -3,13 +3,13 @@ import path from "node:path";
 import type { DesktopControlStatus } from "../../src/shared/desktopControl";
 import {
 	AGENT_CONTROL_PATHS,
-	type AgentRecordingControl,
 	agentControlPort,
 	DEFAULT_AGENT_CONTROL_PORT,
 	startAgentControlServer,
 } from "./agentControlServer";
 import { DESKTOP_PROGRAMS, type DesktopKind, desktopKind } from "./desktopKind";
 import type { AgentDesktop } from "./electronDesktop";
+import type { AgentRecordingControl } from "./recordingControl";
 
 // Desktop control as a switch in Connect agents instead of a start-up
 // variable. Turning it on starts the local server; agents connected through

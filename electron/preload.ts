@@ -775,14 +775,19 @@ contextBridge.exposeInMainWorld("electronAPI", {
 		ipcRenderer.on("stop-recording-from-tray", listener);
 		return () => ipcRenderer.removeListener("stop-recording-from-tray", listener);
 	},
-	onStartRecordingFromAgent: (callback: () => void) => {
-		const listener = () => callback();
+	onStartRecordingFromAgent: (
+		callback: (options: import("../src/shared/agentStart").AgentStartOptions) => void,
+	) => {
+		const listener = (
+			_event: Electron.IpcRendererEvent,
+			options: import("../src/shared/agentStart").AgentStartOptions,
+		) => callback(options);
 		ipcRenderer.on("start-recording-from-agent", listener);
 		// An agent may have asked while this bar was closed or loading.
 		void ipcRenderer
 			.invoke("agent-start-listener-ready")
-			.then((pending: unknown) => {
-				if (pending === true) callback();
+			.then((options: import("../src/shared/agentStart").AgentStartOptions | null) => {
+				if (options) callback(options);
 			})
 			.catch(() => undefined);
 		return () => ipcRenderer.removeListener("start-recording-from-agent", listener);

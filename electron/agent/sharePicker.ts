@@ -21,6 +21,8 @@ export const SELECTION_USES = 2;
 
 export type ShareTarget =
 	| { kind: "screen"; monitor: string }
+	/** A part of a screen, from its top left, in Hyprland's logical pixels. */
+	| { kind: "region"; monitor: string; x: number; y: number; width: number; height: number }
 	/** A Hyprland window address as hyprctl prints it, such as 0x55d1c0e4a2b0. */
 	| { kind: "window"; address: string };
 
@@ -41,10 +43,14 @@ export function xdphConfigPath(env: NodeJS.ProcessEnv = process.env): string {
 
 /** The picker's selection text for a target, as xdph parses it. */
 export function selectionLine(target: ShareTarget): string {
-	if (target.kind === "screen") {
+	if (target.kind !== "window") {
 		if (!/^[\w.:-]+$/.test(target.monitor))
 			throw new Error(`Bad monitor name "${target.monitor}"`);
-		return `screen:${target.monitor}`;
+		if (target.kind === "screen") return `screen:${target.monitor}`;
+		const numbers = [target.x, target.y, target.width, target.height].map(Math.round);
+		if (!numbers.every((value) => Number.isSafeInteger(value) && value >= 0))
+			throw new Error("Bad region");
+		return `region:${target.monitor}@${numbers.join(",")}`;
 	}
 	// xdph lists windows by the address Hyprland uses, written in decimal.
 	if (!/^0x[0-9a-f]+$/i.test(target.address)) {
@@ -94,7 +100,7 @@ if [ -f "$pending" ] && [ ! -L "$pending" ]; then
 				mv -f "$pending.$$" "$pending"
 		fi
 		case "$target" in
-			screen:*)
+			screen:*|region:*)
 				remember "$target"
 				printf '[SELECTION]/%s\\n' "$target"
 				exit 0

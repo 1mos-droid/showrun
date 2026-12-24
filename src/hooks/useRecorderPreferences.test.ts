@@ -137,3 +137,22 @@ it("preserves explicit false/default-device edits even when state values have no
 		[{ webcamDeviceId: undefined }],
 	]);
 });
+
+it("leaves your voice and face out of one take, and keeps your settings", async () => {
+	hooks.render(useRecorderPreferences);
+	preferences({ ...stored, microphoneEnabled: true });
+	countdown({ success: true, delay: 0 });
+	await flush();
+	hooks.render(useRecorderPreferences).setWithoutPerson(true);
+	expect(hooks.render(useRecorderPreferences)).toMatchObject({
+		microphoneEnabled: false,
+		webcamEnabled: false,
+		systemAudioEnabled: true,
+	});
+	hooks.render(useRecorderPreferences).setWithoutPerson(false);
+	expect(hooks.render(useRecorderPreferences)).toMatchObject({
+		microphoneEnabled: true,
+		webcamEnabled: true,
+	});
+	expect(savedPreferences).not.toHaveBeenCalled();
+});

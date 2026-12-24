@@ -4,6 +4,7 @@ import { desktopCapturer, nativeImage, screen } from "electron";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
 import { ensureMacInputBinary, getLinuxPortalCaptureBinaryPath } from "../ipc/paths/binaries";
 import { broadcastSelectedSourceChange, getDesktopSources } from "../ipc/register/sources";
+import { createAreaSource, supportsAreaCapture, validateAreaOnDisplay } from "../ipc/sourceArea";
 import { setSelectedSource } from "../ipc/state";
 import { desktopKind } from "./desktopKind";
 import { type AgentDesktop, ElectronDesktop, type InputDriver } from "./electronDesktop";
@@ -13,6 +14,7 @@ import { createMacInput } from "./input/macInput";
 import { createWindowsInput } from "./input/windowsInput";
 import { createX11Input } from "./input/x11Input";
 import { PortalDesktop, type PortalImage, startPortalHelper } from "./portalDesktop";
+import type { RecordedArea } from "./recordingControl";
 
 // Picks the desktop control that fits this session. Electron provides the
 // displays, cursor and screenshots everywhere but Wayland; the input driver
@@ -148,13 +150,28 @@ export function createAgentDesktop(env: NodeJS.ProcessEnv = process.env): AgentD
  * the source list would. Hyprland is not handled here: its picker chooses.
  */
 export async function selectAgentRecordingSource(
-	target: { kind: "screen"; displayId: number } | { kind: "window"; address: string },
+	target:
+		| { kind: "screen"; displayId: number; area?: RecordedArea }
+		| { kind: "window"; address: string },
 ): Promise<boolean> {
+	const displays = screen.getAllDisplays();
+	if (target.kind === "screen" && target.area) {
+		const { area } = target;
+		const display = displays.find(({ id }) => id === target.displayId);
+		if (!display || !supportsAreaCapture()) return false;
+		const pick = validateAreaOnDisplay(
+			{ ...area, x: display.bounds.x + area.x, y: display.bounds.y + area.y },
+			display,
+		);
+		if (!pick) return false;
+		setSelectedSource(createAreaSource(pick));
+		broadcastSelectedSourceChange();
+		return true;
+	}
 	const sources = await getDesktopSources(
 		{ types: [target.kind], thumbnailSize: { width: 0, height: 0 } },
 		{ strict: true },
 	);
-	const displays = screen.getAllDisplays();
 	const source =
 		target.kind === "window"
 			? sources.find((entry) => entry.id === target.address)

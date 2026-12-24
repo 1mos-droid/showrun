@@ -1643,11 +1643,11 @@ app.whenReady().then(async () => {
 			selectSource: (target) => selectAgentRecordingSource(target),
 			steps: agentSteps,
 			isRecording: () => desktopRecordingActive,
-			requestStart: () => {
+			requestStart: (options) => {
 				// On Hyprland the system picker chooses the screen; without a source
 				// the recorder would block on an alert. Elsewhere the agent chose one.
 				if (!selectedSource && process.platform === "linux") selectLinuxPortalSource();
-				agentHudStarts.request();
+				agentHudStarts.request(options);
 				return true;
 			},
 			cancelStart: () => agentHudStarts.cancel(),

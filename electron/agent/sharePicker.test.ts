@@ -59,6 +59,14 @@ describe("Showrun's share picker", () => {
 		expect(fs.existsSync(pendingSelectionPath(env))).toBe(false);
 	});
 
+	it("answers with a part of a screen, and notes it for the pointer", () => {
+		const area = { x: 10, y: 20, width: 640, height: 360 };
+		const started = Date.now() - 1000;
+		writePendingSelection({ kind: "region", monitor: "DP-1", ...area }, env);
+		expect(runPicker()).toBe("[SELECTION]/region:DP-1@10,20,640,360");
+		expect(readShareRecord(started, env)).toEqual({ kind: "region", monitor: "DP-1", ...area });
+	});
+
 	it("finds the portal handle of the chosen window", () => {
 		writePendingSelection({ kind: "window", address: "0x17" }, env);
 		const windows = "41[HC>]kitty[HT>]shell[HE>]5[HA>]42[HC>]firefox[HT>]Docs [HE>]23[HA>]";
@@ -131,6 +139,8 @@ describe("Showrun's share picker", () => {
 	it("refuses names that could inject another selection", () => {
 		expect(() => selectionLine({ kind: "screen", monitor: "DP-1\n[SELECTION]/x" })).toThrow();
 		expect(() => selectionLine({ kind: "window", address: "12; rm -rf" })).toThrow();
+		const outside = { x: -5, y: 0, width: 100, height: 100 };
+		expect(() => selectionLine({ kind: "region", monitor: "DP-1", ...outside })).toThrow();
 	});
 });
 

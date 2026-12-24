@@ -763,7 +763,9 @@ interface Window {
 			error?: string;
 		}>;
 		onStopRecordingFromTray: (callback: () => void) => () => void;
-		onStartRecordingFromAgent: (callback: () => void) => () => void;
+		onStartRecordingFromAgent: (
+			callback: (options: import("../src/shared/agentStart").AgentStartOptions) => void,
+		) => () => void;
 		onRecordingStateChanged: (
 			callback: (state: { recording: boolean; sourceName: string }) => void,
 		) => () => void;

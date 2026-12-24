@@ -29,6 +29,9 @@ export function useRecorderPreferences() {
 
 	const [countdownDelay, setCountdownDelayState] = useState(3);
 
+	/** One take without your voice and face: Showrun works on its own. Your settings stay. */
+	const [withoutPerson, setWithoutPerson] = useState(false);
+
 	const countdownDelayLoaded = useRef(false);
 
 	const recordingPrefsLoaded = useRef(false);
@@ -175,11 +178,12 @@ export function useRecorderPreferences() {
 	}, []);
 	return {
 		isMacOS,
-		microphoneEnabled,
+		setWithoutPerson,
+		microphoneEnabled: microphoneEnabled && !withoutPerson,
 		setMicrophoneEnabled,
 		microphoneDeviceId,
 		systemAudioEnabled,
-		webcamEnabled,
+		webcamEnabled: webcamEnabled && !withoutPerson,
 		webcamDeviceId,
 		countdownDelay,
 		browserMicrophoneProfile,
