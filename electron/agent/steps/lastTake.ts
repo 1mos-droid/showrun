@@ -58,6 +58,9 @@ export type ReadTake = {
 	picture(step?: PlannedStep): Promise<string>;
 };
 
+/** Wide enough to read a button on it when it is shown larger. */
+const PICTURE_WIDTH = 1600;
+
 /** Whether a step does something, so that it is worth to be played. */
 const isPlayed = ({ action }: PlannedStep) => action !== "chapter";
 
@@ -157,7 +160,8 @@ export async function readLastTake(
 			}),
 		async picture(step) {
 			const old = step && steps.find(({ id }) => id === step.id);
-			const image = await readColorPicture(ffmpeg, videoPath, old ? momentOf(old) : 0);
+			const ms = old ? momentOf(old) : 0;
+			const image = await readColorPicture(ffmpeg, videoPath, ms, PICTURE_WIDTH);
 			return `data:image/jpeg;base64,${image.toString("base64")}`;
 		},
 	};

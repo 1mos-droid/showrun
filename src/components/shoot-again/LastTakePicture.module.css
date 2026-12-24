@@ -1,0 +1,67 @@
+.frame {
+	position: relative;
+	container-type: size;
+	overflow: hidden;
+	width: 100%;
+	aspect-ratio: 2 / 1;
+	border-radius: 8px;
+	background: oklch(18% 0 0);
+	outline: 1px solid oklch(100% 0 0 / 0.1);
+	outline-offset: -1px;
+}
+
+/* The place in question is in the middle, unless that would show what is beyond an edge. */
+.picture {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: calc(var(--zoom) * 100cqw);
+	transform: translate(
+		clamp(100cqw - 100%, 50cqw - var(--cx), 0px),
+		clamp(min(100cqh - 100%, 0px), 50cqh - var(--cy), 0px)
+	);
+}
+
+.picture img {
+	display: block;
+	width: 100%;
+	user-select: none;
+}
+
+/* Everything but the button is a little darker. */
+.mark {
+	position: absolute;
+	box-sizing: content-box;
+	margin: -9px -13px;
+	padding: 9px 13px;
+	border-radius: 3px;
+	box-shadow: 0 0 0 100vmax oklch(0% 0 0 / 0.38);
+}
+
+.mark[data-point] {
+	width: 38px;
+	height: 22px;
+	translate: -50% -50%;
+	margin: 0;
+}
+
+/* The viewfinder's brackets. */
+.mark::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	--size: 9px;
+	--line: 2px;
+	--ink: linear-gradient(oklch(100% 0 0), oklch(100% 0 0));
+	background:
+		var(--ink) top left / var(--size) var(--line),
+		var(--ink) top left / var(--line) var(--size),
+		var(--ink) top right / var(--size) var(--line),
+		var(--ink) top right / var(--line) var(--size),
+		var(--ink) bottom left / var(--size) var(--line),
+		var(--ink) bottom left / var(--line) var(--size),
+		var(--ink) bottom right / var(--size) var(--line),
+		var(--ink) bottom right / var(--line) var(--size);
+	background-repeat: no-repeat;
+	filter: drop-shadow(0 0 1px oklch(0% 0 0 / 0.7));
+}

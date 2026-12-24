@@ -10,6 +10,7 @@ export const shootAgainBridge: ShootAgainApi = {
 	describe: () => invoke({ do: "describe" }),
 	start: (request) => invoke({ do: "start", request }),
 	answer: (id, answer) => invoke({ do: "answer", id, answer }),
+	pointer: () => invoke({ do: "pointer" }),
 	stop: () => invoke({ do: "stop" }),
 	status: () => invoke({ do: "status" }),
 	seen: (version) => invoke({ do: "seen", version }),

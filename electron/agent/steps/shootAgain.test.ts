@@ -38,16 +38,24 @@ const [home, elsewhere] = ["New project", "Settings"].map((text) =>
 	show({ labels: [{ text, x: 500, y: 20 }] }),
 );
 
+const monitor = {
+	name: "one",
+	...{ x: 0, y: 0, width: 1280, height: 800, imageScale: 1, focused: true },
+};
+
 function setUp({
 	target = { kind: "window", title: "Taskbook", size: { width: 800, height: 600 } },
 	play = async () => undefined,
 	isThere = true,
+	sourcePicker = "showrun",
 }: {
 	target?: AgentStepsTarget;
 	/** What happens instead of playing the steps. */
 	play?(options: PlayerOptions, world: { recording: boolean }): Promise<void>;
 	/** Whether the app shows what the first step is on. */
 	isThere?: boolean;
+	/** The system hides the pointer from apps where it chooses what to record. */
+	sourcePicker?: AgentDesktop["sourcePicker"];
 } = {}) {
 	const log: string[] = [];
 	const world = {
@@ -57,12 +65,13 @@ function setUp({
 		isThere,
 		windows: [theWindow],
 		bounds: area as TextBox,
+		pointer: { x: 0, y: 0 },
 	};
 	const desktop = {
 		name: "Test",
-		monitors: async () => [
-			{ name: "one", x: 0, y: 0, width: 1280, height: 800, imageScale: 1, focused: true },
-		],
+		sourcePicker,
+		monitors: async () => [monitor],
+		monitor: async () => monitor,
 		windows: async () =>
 			world.windows.map((window) => ({
 				...window,
@@ -77,7 +86,7 @@ function setUp({
 			world.bounds = { ...world.bounds, width, height };
 		},
 		moveTo: async ({ x, y }: TextBox) => void log.push(`move ${x},${y}`),
-		cursor: async () => ({ x: 0, y: 0 }),
+		cursor: async () => world.pointer,
 	} as unknown as AgentDesktop;
 	const last = {
 		projectPath: oldProject,
@@ -428,6 +437,30 @@ describe.concurrent("shooting a demo again", () => {
 		expect(shoot.status()?.seen).toBeUndefined();
 		shoot.markSeen(version);
 		expect(shoot.status()?.seen).toBe(true);
+	});
+
+	it("knows where someone points, unless the system hides the pointer", async () => {
+		const play = (options: PlayerOptions) =>
+			options.ask({ kind: "missing", step: plan[1], index: 1 }).then(() => undefined);
+		const { shoot, world, start, until } = setUp({ play });
+		await start();
+		const { question } = await until(({ question }) => question !== undefined);
+		expect(question?.answers).toContain("point");
+		expect(await shoot.pointer()).toBeNull();
+		// The middle of the window that is recorded.
+		world.pointer = {
+			x: world.bounds.x + world.bounds.width / 2,
+			y: world.bounds.y + world.bounds.height / 2,
+		};
+		expect(await shoot.pointer()).toEqual({ cx: 0.5, cy: 0.5 });
+		shoot.stop();
+
+		const target = { kind: "screen", name: "one" } as const;
+		const hidden = setUp({ play, target, sourcePicker: "system" });
+		await hidden.start();
+		const { question: other } = await hidden.until(({ question }) => question !== undefined);
+		expect(other?.answers).not.toContain("point");
+		hidden.shoot.stop();
 	});
 
 	it("asks for a window that isn't open", async () => {

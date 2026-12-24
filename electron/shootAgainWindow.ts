@@ -1,7 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { BrowserWindow, ipcMain, screen } from "electron";
-import type { ShootStatus } from "../src/shared/shootAgain";
+import { BrowserWindow, ipcMain, type Rectangle, screen } from "electron";
+import type { ShootQuestion } from "../src/shared/shootAgain";
 import { getPackagedRendererBaseUrl } from "./rendererServer";
 
 // The small window that asks the person when a step can't be done. It stays in
@@ -18,11 +18,23 @@ export function createShootAgainWindow({ onClosed }: { onClosed(): void }) {
 	let window: BrowserWindow | null = null;
 	let height = HEIGHT;
 
-	/** In the corner of the screen that the pointer is on. */
-	function place(win: BrowserWindow) {
-		const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+	/**
+	 * In the lower right corner of the screen that is recorded, or in the left
+	 * one when the button in question could be under it.
+	 */
+	function place(win: BrowserWindow, { step }: ShootQuestion, area: Rectangle | null) {
+		const { workArea } = area
+			? screen.getDisplayMatching({
+					x: Math.round(area.x),
+					y: Math.round(area.y),
+					width: Math.round(area.width),
+					height: Math.round(area.height),
+				})
+			: screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+		const right = workArea.x + workArea.width - WIDTH - MARGIN;
+		const isCovered = area && step.at && area.x + step.at.cx * area.width > right - MARGIN;
 		win.setBounds({
-			x: workArea.x + workArea.width - WIDTH - MARGIN,
+			x: isCovered ? workArea.x + MARGIN : right,
 			y: workArea.y + workArea.height - height - MARGIN,
 			width: WIDTH,
 			height,
@@ -92,12 +104,13 @@ export function createShootAgainWindow({ onClosed }: { onClosed(): void }) {
 		prepare() {
 			window ??= create();
 		},
-		show(question: ShootStatus["question"]) {
+		/** `area` is what is recorded, in points of the desktop. */
+		show(question: ShootQuestion | undefined, area: Rectangle | null) {
 			if (!question) return window?.isVisible() ? window.hide() : undefined;
 			window ??= create();
 			const win = window;
 			if (win.isVisible()) return;
-			place(win);
+			place(win, question, area);
 			const appear = () => {
 				if (!win.isDestroyed()) win.showInactive();
 			};

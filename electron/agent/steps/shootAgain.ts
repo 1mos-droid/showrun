@@ -158,7 +158,13 @@ export function createShootAgain(parts: ShootParts) {
 	): Promise<ShootAnswer> {
 		of.signal.throwIfAborted();
 		const id = ++questions;
-		const question: ShootQuestion = { ...problem, id, answers };
+		// Where the system hides the pointer from apps, nobody can point at something.
+		const canPoint = status?.asks === "agent" || connection?.desktop.sourcePicker !== "system";
+		const question: ShootQuestion = {
+			...problem,
+			id,
+			answers: answers.filter((answer) => canPoint || answer !== "point"),
+		};
 		const answered = new Promise<ShootAnswer>((resolve, reject) => {
 			const giveUp = () => reject(of.signal.reason);
 			of.signal.addEventListener("abort", giveUp, { once: true });
@@ -446,6 +452,17 @@ export function createShootAgain(parts: ShootParts) {
 		}
 	}
 
+	/** The part of the desktop that is recorded, or will be. */
+	const area = (): TextBox | null => parts.recordedArea() ?? session?.area ?? null;
+
+	/** Where a point of the desktop is in the recording, or null when it is outside. */
+	function pointAt({ x, y }: ScreenPoint): AgentStepPoint | null {
+		const place = area();
+		if (!place) return null;
+		const at = { cx: (x - place.x) / place.width, cy: (y - place.y) / place.height };
+		return Object.values(at).every((share) => share >= 0 && share <= 1) ? at : null;
+	}
+
 	return {
 		/** Desktop control is on. Returns what to call when it is turned off. */
 		connect(connected: ShootConnection): () => void {
@@ -548,13 +565,12 @@ export function createShootAgain(parts: ShootParts) {
 			return true;
 		},
 
-		/** Where a point of the desktop is in the recording, or null when it is outside. */
-		pointAt({ x, y }: ScreenPoint): AgentStepPoint | null {
-			const area = parts.recordedArea() ?? session?.area;
-			if (!area) return null;
-			const at = { cx: (x - area.x) / area.width, cy: (y - area.y) / area.height };
-			return Object.values(at).every((share) => share >= 0 && share <= 1) ? at : null;
+		pointAt,
+		/** Where the mouse is in the recording now, or null when it is outside. */
+		async pointer(): Promise<AgentStepPoint | null> {
+			return connection && pointAt(await connection.desktop.cursor());
 		},
+		area,
 
 		/** Ends it. What was recorded stays, and the old project opens again. */
 		stop() {

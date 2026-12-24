@@ -129,6 +129,8 @@ export type ShootAgainApi = {
 	start(request: Omit<ShootRequest, "projectPath">): Promise<ShootStatus>;
 	/** False when the question isn't open any more. */
 	answer(id: number, answer: ShootAnswer): Promise<boolean>;
+	/** Where the mouse is in the recording now, or null when it is outside. */
+	pointer(): Promise<AgentStepPoint | null>;
 	stop(): Promise<void>;
 	status(): Promise<ShootStatus | null>;
 	/** The end was shown to the person, so it isn't shown again. */
@@ -143,6 +145,7 @@ export type ShootCommand =
 	| { do: "describe" }
 	| { do: "start"; request: Omit<ShootRequest, "projectPath"> }
 	| { do: "answer"; id: number; answer: ShootAnswer }
+	| { do: "pointer" }
 	| { do: "stop" }
 	| { do: "status" }
 	| { do: "seen"; version: number };

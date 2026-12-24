@@ -96,7 +96,7 @@ export function registerShootAgain(windows: Windows): ShootService {
 	function followWith(status: ShootStatus) {
 		if (isOver(status)) questions.close();
 		else if (status.phase === "starting") questions.prepare();
-		questions.show(status.question);
+		questions.show(status.question, session.area());
 	}
 
 	const openProject = () => ({
@@ -119,6 +119,8 @@ export function registerShootAgain(windows: Windows): ShootService {
 			}
 			case "answer":
 				return session.answer(command.id, command.answer);
+			case "pointer":
+				return session.pointer();
 			case "stop":
 				return session.stop();
 			case "status":

@@ -25,6 +25,11 @@ const UpdateToastWindow = lazy(() =>
 		default: module.UpdateToastWindow,
 	})),
 );
+const QuestionWindow = lazy(() =>
+	import("./components/shoot-again/QuestionWindow").then((module) => ({
+		default: module.QuestionWindow,
+	})),
+);
 type HomeModule = typeof import("./components/video-editor/dashboard/HomeWindow");
 type HomeLoad =
 	| { status: "loading" }
@@ -137,7 +142,8 @@ export default function App() {
 			windowType === "countdown" ||
 			windowType === "update-toast" ||
 			windowType === "permission-accessory" ||
-			windowType === "capture-picker"
+			windowType === "capture-picker" ||
+			windowType === "shoot-again"
 		) {
 			document.body.style.background = "transparent";
 			document.documentElement.style.background = "transparent";
@@ -204,6 +210,9 @@ export default function App() {
 			break;
 		case "capture-picker":
 			content = <CapturePicker />;
+			break;
+		case "shoot-again":
+			content = <QuestionWindow />;
 			break;
 		case "onboarding":
 			content = <OnboardingWindow />;
