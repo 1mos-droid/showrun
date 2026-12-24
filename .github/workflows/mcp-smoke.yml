@@ -62,10 +62,7 @@ jobs:
           SHOWRUN_DESKTOP_CONTROL_OUT: desktop-control-results
         run: |
           run=(node --test tests/desktop-control/shootAgain.native.test.mjs)
-          if [[ "$RUNNER_OS" == "Linux" ]]; then
-            export SCREEN_SIZE=1440x900
-            run=(tests/desktop-control/on-hidden-screen.sh "${run[@]}")
-          fi
+          if [[ "$RUNNER_OS" == "Linux" ]]; then run=(tests/desktop-control/on-hidden-screen.sh "${run[@]}"); fi
           "${run[@]}"
       - name: Show what macOS refused
         if: ${{ failure() && matrix.system == 'macos' }}

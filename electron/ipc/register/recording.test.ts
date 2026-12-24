@@ -68,6 +68,7 @@ vi.mock("../cursor/telemetry", () => ({
 	recordedAreaBounds: vi.fn(() => null),
 }));
 vi.mock("../cursor/interaction", () => ({
+	shouldStartGlobalInteractionHook: () => false,
 	startInteractionCapture: vi.fn(),
 	stopInteractionCapture: vi.fn(),
 }));

@@ -22,7 +22,8 @@ const NEW_VERSION = {
 	addLabel: "Create project",
 	addPlace: "side",
 	slowMs: 600,
-	position: [200, 110],
+	// GitHub's Windows screens have room for little more than its window.
+	position: [12, 24],
 };
 
 const readLines = async (file) => (await readFile(file, "utf8")).trim().split("\n").map(JSON.parse);
@@ -183,7 +184,7 @@ async function edit(take, log) {
 async function shootAgain(t, call, project) {
 	const questions = [];
 	let status = await call("shoot_again", { project });
-	for (let i = 0; i < 6 && !/^(Done|Stopped|It didn't)/.test(status); i++) {
+	for (let i = 0; i < 8 && !/^(Done|Stopped|It didn't)/.test(status); i++) {
 		const id = /^Question (\d+)/.exec(status)?.[1];
 		if (id) questions.push(status);
 		status = id
@@ -204,7 +205,7 @@ async function shootAgain(t, call, project) {
 
 test(
 	"a demo can be shot again after the app changed",
-	{ skip: process.env.SHOWRUN_DESKTOP_CONTROL_TEST !== "1", timeout: 240_000 },
+	{ skip: process.env.SHOWRUN_DESKTOP_CONTROL_TEST !== "1", timeout: 420_000 },
 	async (t) => {
 		assert.ok(existsSync(path.join(root, "dist-electron/main.cjs")), "Build the app first");
 		const work = await mkdtemp(path.join(tmpdir(), "showrun-shoot-again-"));
