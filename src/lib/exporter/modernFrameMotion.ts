@@ -52,6 +52,7 @@ export class FrameMotion {
 			connectedZoomDurationMs: this.context.config.connectedZoomDurationMs,
 			zoomClassicMode: this.context.config.zoomClassicMode,
 			cursorTelemetry: this.context.config.cursorTelemetry,
+			clipRegions: this.context.config.clipRegions,
 			cursorFollowCamera: this.cursorFollowCamera,
 			sourceCrop: this.context.config.cropRegion,
 		});

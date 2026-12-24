@@ -159,6 +159,7 @@ export function getNativeStaticLayoutZoomTelemetry(
 			connectedZoomGapMs: config.connectedZoomGapMs,
 			connectedZoomDurationMs: config.connectedZoomDurationMs,
 			cursorTelemetry: config.cursorTelemetry,
+			clipRegions: config.clipRegions,
 			zoomSmoothness: config.zoomSmoothness,
 			cameraSpringStiffnessMultiplier: config.cameraSpringStiffnessMultiplier,
 			cameraSpringDampingMultiplier: config.cameraSpringDampingMultiplier,
@@ -190,6 +191,7 @@ export function getNativeStaticLayoutZoomTelemetry(
 			connectedZoomDurationMs: config.connectedZoomDurationMs,
 			zoomClassicMode: config.zoomClassicMode,
 			cursorTelemetry: config.cursorTelemetry ?? [],
+			clipRegions: config.clipRegions,
 			cursorFollowCamera,
 			sourceCrop: config.cropRegion,
 		});

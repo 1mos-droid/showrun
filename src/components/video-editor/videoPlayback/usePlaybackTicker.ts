@@ -255,6 +255,7 @@ export function usePlaybackTicker(input: usePlaybackTickerInput) {
 				connectedZoomDurationMs: connectedZoomDurationMsRef.current,
 				zoomClassicMode: zoomClassicModeRef.current,
 				cursorTelemetry: cursorTelemetryRef.current,
+				clipRegions: clips,
 				sourceCrop: baseMaskRef.current.sourceCrop,
 			};
 			const pose = fixedCamera

@@ -1,6 +1,7 @@
 import { isCinematicZoomMotion } from "../cursorMotionPresets";
-import type { CropRegion, CursorTelemetryPoint, ZoomFocus, ZoomRegion } from "../types";
+import type { ClipRegion, CropRegion, CursorTelemetryPoint, ZoomFocus, ZoomRegion } from "../types";
 import { ZOOM_DEPTH_SCALES } from "../types";
+import { comingClick } from "./comingClick";
 import { DEFAULT_FOCUS } from "./constants";
 import {
 	type CursorFollowCameraState,
@@ -88,6 +89,7 @@ export function resolveSceneZoomTarget({
 	connectedZoomDurationMs,
 	zoomClassicMode,
 	cursorTelemetry,
+	clipRegions,
 	cursorFollowCamera,
 	sourceCrop,
 }: {
@@ -101,6 +103,8 @@ export function resolveSceneZoomTarget({
 	connectedZoomDurationMs?: number;
 	zoomClassicMode?: boolean;
 	cursorTelemetry?: CursorTelemetryPoint[];
+	/** What the timeline shows of the recording. Without it, both have the same clock. */
+	clipRegions?: ClipRegion[];
 	cursorFollowCamera: CursorFollowCameraState;
 	sourceCrop?: CropRegion;
 }): SceneZoomTarget {
@@ -128,6 +132,16 @@ export function resolveSceneZoomTarget({
 		...(region.mode === "manual" ? {} : { automatic: true }),
 	};
 	const scale = blendedScale ?? ZOOM_DEPTH_SCALES[region.depth];
+	const clips = clipRegions?.length ? clipRegions : undefined;
+	const clickTimeMs = clips ? timeMs : cursorTimeMs;
+	const follow = {
+		snapToEdgesRatio: SNAP_TO_EDGES_RATIO_AUTO,
+		sourceCrop,
+		zoomingOut,
+		comingClick:
+			cursorTelemetry &&
+			comingClick(cursorTelemetry, clips, clickTimeMs, clickTimeMs + region.endMs - timeMs),
+	};
 	if (transition) {
 		let camera = connectedCameras.get(cursorFollowCamera);
 		if (camera?.key !== transition.key) {
@@ -150,7 +164,7 @@ export function resolveSceneZoomTarget({
 						transition.endScale,
 						strength,
 						transition.endFocus,
-						{ snapToEdgesRatio: SNAP_TO_EDGES_RATIO_AUTO, sourceCrop, zoomingOut },
+						follow,
 					)
 				: transition.endFocus;
 		return {
@@ -206,7 +220,7 @@ export function resolveSceneZoomTarget({
 			scale,
 			strength,
 			region.focus,
-			{ snapToEdgesRatio: SNAP_TO_EDGES_RATIO_AUTO, sourceCrop, zoomingOut },
+			follow,
 		);
 	} else {
 		// Manual/classic framing owns the camera until automatic follow resumes.
