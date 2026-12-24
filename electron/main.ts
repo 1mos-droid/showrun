@@ -52,6 +52,9 @@ import {
 	withHiddenDockEditorMenus,
 } from "./editorCommandMenu";
 import { getGpuBlocklistOverrideSwitches, getGpuSwitches } from "./gpuSwitches";
+import { createHiddenScreen } from "./hiddenScreen/hiddenScreen";
+import { openHiddenTake, startOnHiddenScreen } from "./hiddenScreen/personsSide";
+import { handOverTake } from "./hiddenScreen/serve";
 import { readShareRecord } from "./ipc/cursor/hyprlandShare";
 import { isLinuxWaylandPointerCaptureAvailable } from "./ipc/cursor/linuxWaylandPointer";
 import {
@@ -79,7 +82,12 @@ import {
 	isLikelyLinuxWaylandSession,
 	resolveDisplayMediaSource,
 } from "./ipc/register/sourceMapping";
-import { beginPortalPicker, selectedSource, setCurrentProjectPath } from "./ipc/state";
+import {
+	beginPortalPicker,
+	currentProjectPath,
+	selectedSource,
+	setCurrentProjectPath,
+} from "./ipc/state";
 import { validateAppLocaleRequest } from "./localeIpc";
 import { ensureMediaServer } from "./mediaServer";
 import { nativeT, setNativeLocale } from "./nativeI18n";
@@ -135,6 +143,7 @@ import {
 	hideUpdateToastWindow,
 	isHudHiddenByUser,
 	isHudOverlayMousePassthroughSupported,
+	neverShowHud,
 	reassertHudOverlayMousePassthrough as reassertHudOverlayMouseState,
 	replayOnboardingIntro,
 	revealStartupOnboardingWindow,
@@ -151,6 +160,7 @@ const command = takeCommand();
 // The recording bar sends newcomers to the welcome steps first. A command, which
 // often runs on a computer that has never seen Showrun, can't go through them.
 if (command) answerAppSetting(ONBOARDING_COMPLETED_KEY, true);
+if (command?.do === "hiddenScreen") neverShowHud();
 let startupWindowsReady = false;
 let firstRunIntroStarted = false;
 let devOnboardingShown = false;
@@ -1571,7 +1581,7 @@ app.whenReady().then(async () => {
 		// We use a small delay to allow window.close() to propagate.
 		setTimeout(() => {
 			const windows = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed());
-			if (windows.length === 0) {
+			if (windows.length === 0 && !command) {
 				console.log("[main] No windows left, quitting app");
 				app.quit();
 			}
@@ -1623,10 +1633,12 @@ app.whenReady().then(async () => {
 			closeEditorWindowToHud(editor);
 			return true;
 		},
+		!command,
 	);
 	const { showRecordingHud, leaveRecordingHud } = registerIpcHandlers(
 		() => {
 			if (getOnboardingWindow()) focusOnboardingWindow();
+			else if (command?.do === "hiddenScreen") void handOverTake();
 			else if (command) createEditorWindowWrapper(true, true);
 			else createEditorWindowWrapper();
 		},
@@ -1694,6 +1706,28 @@ app.whenReady().then(async () => {
 				: null;
 		},
 	};
+	const hiddenScreen =
+		process.platform === "linux" && !command
+			? createHiddenScreen({
+					startShowrun: startOnHiddenScreen,
+					answers: {
+						openProject: () => ({
+							path: currentProjectPath,
+							isUnsaved: editorHasUnsavedChanges,
+						}),
+						editedSteps: () => recordingControl.editedSteps?.() ?? null,
+						openTake(take) {
+							openHiddenTake(take, {
+								findEditor: getExistingEditorWindow,
+								isBusy: () =>
+									editorHasUnsavedChanges || exportingRenderers.size > 0,
+								createEditor: () => createEditorWindowWrapper(true),
+							});
+							return null;
+						},
+					},
+				})
+			: undefined;
 	const desktopControl = createDesktopControl({
 		configPath: path.join(app.getPath("userData"), "agent-control.json"),
 		readSetting: readAppSetting,
@@ -1701,6 +1735,7 @@ app.whenReady().then(async () => {
 		createDesktop: () => createAgentDesktop(),
 		recording: recordingControl,
 		shoot,
+		...(hiddenScreen ? { hidden: hiddenScreen } : {}),
 	});
 	// Close the control server and any input helper with the app, so the port
 	// and the portal session are free for the next start.
@@ -1866,6 +1901,11 @@ app.whenReady().then(async () => {
 
 	if (command) {
 		exitCode = await runCommand(command, {
+			hiddenScreen: {
+				recording: recordingControl,
+				shoot,
+				createDesktop: () => createAgentDesktop(),
+			},
 			shoot: {
 				session: shoot.session,
 				recording: recordingControl,

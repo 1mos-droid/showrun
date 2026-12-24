@@ -81,24 +81,24 @@ export function useScreenRecorder(): UseScreenRecorderReturn {
 	// startRecording ignores requests while a start, recording or finalize is in flight.
 	const startFromAgent = useRef(startup.startRecording);
 	startFromAgent.current = startup.startRecording;
-	const { setWithoutPerson } = preferences;
+	const { setOwnTake } = preferences;
 	const { recordingActive } = state;
 	useEffect(
 		() =>
-			window.electronAPI?.onStartRecordingFromAgent?.(({ withoutPerson = false }) => {
+			window.electronAPI?.onStartRecordingFromAgent?.((options) => {
 				if (recordingActive.current) return;
 				// The start reads the settings of the last render.
-				flushSync(() => setWithoutPerson(withoutPerson));
+				flushSync(() => setOwnTake(options));
 				void startFromAgent.current().finally(() => {
-					if (!recordingActive.current) setWithoutPerson(false);
+					if (!recordingActive.current) setOwnTake({});
 				});
 			}),
-		[setWithoutPerson, recordingActive],
+		[setOwnTake, recordingActive],
 	);
 	// The next take is yours again.
 	useEffect(
-		() => (state.recording ? () => setWithoutPerson(false) : undefined),
-		[state.recording, setWithoutPerson],
+		() => (state.recording ? () => setOwnTake({}) : undefined),
+		[state.recording, setOwnTake],
 	);
 	const {
 		recording,

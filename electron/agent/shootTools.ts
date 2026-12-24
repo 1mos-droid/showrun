@@ -22,10 +22,12 @@ import type { ShootAgain } from "./steps/shootAgain";
 // "Shoot again" for agents: one tool to start it, one to wait for it, and one
 // to answer when a step can't be done.
 
+type OpenProject = { path: string | null; isUnsaved: boolean };
+
 export type ShootService = {
 	session: ShootAgain;
 	/** The project in the editor. */
-	openProject(): { path: string | null; isUnsaved: boolean };
+	openProject(): OpenProject | Promise<OpenProject>;
 	/** Writes a project as a script that can be shot from the command line. */
 	saveScript(projectPath: string, file: string): Promise<SavedDemoScript>;
 };
@@ -174,8 +176,8 @@ export function registerShootTools(
 ) {
 	const settled = async () => describeShoot(await session.settled(waitMs));
 	/** The given project, or the open one. */
-	const chosen = (project: string | undefined) => {
-		const { path: open, isUnsaved } = openProject();
+	const chosen = async (project: string | undefined) => {
+		const { path: open, isUnsaved } = await openProject();
 		const projectPath = project ?? open;
 		if (!projectPath) throw new Error("No project is open. Pass the path of one as project.");
 		return { projectPath, isUnsaved, isOpen: projectPath === open };
@@ -211,7 +213,7 @@ export function registerShootTools(
 		},
 		({ project, private_texts = {}, new_labels, screen, window }) =>
 			reply(async () => {
-				const { projectPath, isUnsaved } = chosen(project);
+				const { projectPath, isUnsaved } = await chosen(project);
 				// Its window makes room for the recording, and shows the new take afterwards.
 				if (isUnsaved) throw new Error(UNSAVED);
 				if (screen && window) throw new Error("Give either screen or window, not both.");
@@ -310,7 +312,7 @@ export function registerShootTools(
 		},
 		({ file, project, overwrite }) =>
 			reply(async () => {
-				const { projectPath, isUnsaved, isOpen } = chosen(project);
+				const { projectPath, isUnsaved, isOpen } = await chosen(project);
 				if (isOpen && isUnsaved) throw new Error(UNSAVED);
 				if (!overwrite && existsSync(file))
 					throw new Error(`${file} is there already. Pass overwrite to replace it.`);

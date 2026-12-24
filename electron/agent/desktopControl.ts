@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { DesktopControlStatus } from "../../src/shared/desktopControl";
+import type { HiddenScreen } from "../hiddenScreen/hiddenScreen";
 import {
 	AGENT_CONTROL_PATHS,
 	agentControlPort,
@@ -69,6 +70,8 @@ export function createDesktopControl(options: {
 	createDesktop?: () => AgentDesktop | null;
 	/** Shoots demos again, for agents and for the button. */
 	shoot?: ShootService;
+	/** A screen for agents alone. */
+	hidden?: HiddenScreen;
 }) {
 	const env = options.env ?? process.env;
 	const platform = options.platform ?? process.platform;
@@ -101,6 +104,7 @@ export function createDesktopControl(options: {
 				port: forced() ?? DEFAULT_AGENT_CONTROL_PORT,
 				createDesktop: options.createDesktop,
 				...(options.shoot ? { shoot: options.shoot } : {}),
+				...(options.hidden ? { hidden: options.hidden } : {}),
 			});
 			if (!stop) error = unsupportedReason(kind()) ?? "Desktop control could not start here.";
 		} catch (failure) {
@@ -140,6 +144,7 @@ export function createDesktopControl(options: {
 			running: stop !== null,
 			forced: forced() !== null,
 			missing,
+			...(options.hidden?.state() === "open" ? { hasHiddenScreen: true } : {}),
 			...(local ? { local } : {}),
 			...(error ? { error } : {}),
 		};

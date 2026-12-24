@@ -10,6 +10,8 @@ export type DesktopControlStatus = {
 	running: boolean;
 	/** SHOWRUN_AGENT_CONTROL turns it on, so the switch cannot turn it off. */
 	forced: boolean;
+	/** An agent has a hidden screen open. */
+	hasHiddenScreen?: true;
 	/** Programs it needs that are not installed. */
 	missing: string[];
 	/** For apps that connect themselves, such as LM Studio with a local model. */

@@ -21,6 +21,7 @@ import {
 	createHudOverlayWindow,
 	getHudOverlayWindow,
 	reassertHudOverlayMousePassthrough,
+	revealHud,
 	setHudRecordingPreparationActive,
 	showOnboardingWindow,
 } from "../../windows";
@@ -756,8 +757,7 @@ body{background:transparent;overflow:hidden;width:100vw;height:100vh}
 		);
 		const hud = getHudOverlayWindow();
 		if (hud && !hud.isDestroyed()) {
-			hud.show();
-			hud.focus();
+			revealHud(hud);
 		} else {
 			createHudOverlayWindow();
 		}

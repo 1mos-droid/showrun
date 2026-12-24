@@ -1,6 +1,7 @@
 import path from "node:path";
 import { app } from "electron";
 import { isOver } from "../../src/shared/shootAgain";
+import { type ServeParts, serveHiddenScreen } from "../hiddenScreen/serve";
 import { type Command, HELP, readCommandLine } from "./commandLine";
 import { checkNeededFiles } from "./neededFiles";
 import {
@@ -18,7 +19,7 @@ import { createTerminal, type Terminal } from "./terminal";
 // recording needs.
 
 /** A command that needs the app to run. */
-export type AppCommand = Extract<Command, { do: "shoot" | "render" }>;
+export type AppCommand = Extract<Command, { do: "shoot" | "render" | "hiddenScreen" }>;
 
 const [WORKED, FAILED, WRONG_USE] = [0, 1, 2];
 
@@ -55,7 +56,7 @@ export function takeCommand(): AppCommand | null {
 	return command;
 }
 
-type CommandParts = { shoot: ShootParts; editor: EditorParts };
+type CommandParts = { shoot: ShootParts; editor: EditorParts; hiddenScreen: ServeParts };
 
 /**
  * Electron takes these signals when the app gets ready, also from listeners that
@@ -94,9 +95,10 @@ export async function runCommand(command: AppCommand, parts: CommandParts): Prom
 
 async function carryOut(
 	command: AppCommand,
-	{ shoot, editor }: CommandParts,
+	{ shoot, editor, hiddenScreen }: CommandParts,
 	terminal: Terminal,
 ): Promise<void> {
+	if (command.do === "hiddenScreen") return serveHiddenScreen(hiddenScreen);
 	if (command.do === "render") {
 		const projectPath = await checkProject(command.project, command.outputs);
 		const base = path.resolve(command.folder ?? ".");

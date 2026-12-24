@@ -76,6 +76,12 @@ export function DesktopControlCard() {
 					Settings &gt; Privacy &amp; Security &gt; Accessibility.
 				</p>
 			)}
+			{state.hasHiddenScreen && (
+				<p className="text-xs text-muted-foreground">
+					An agent works on a hidden screen now, and your own screen stays yours. Turning
+					this off closes it.
+				</p>
+			)}
 			{state.forced && (
 				<p className="text-xs text-muted-foreground">
 					Turned on by SHOWRUN_AGENT_CONTROL when Showrun started.

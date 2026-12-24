@@ -8,6 +8,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
 import type { AgentStepAction } from "../../src/shared/agentSteps";
+import type { HiddenScreen } from "../hiddenScreen/hiddenScreen";
+import { belongsThere, failedCall, LOST, registerHiddenScreenTools } from "../hiddenScreen/tools";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
 import type { AgentDesktop } from "./electronDesktop";
 import { globalToImage, HyprlandDesktop, imageToGlobal, type Monitor } from "./hyprlandDesktop";
@@ -163,10 +165,11 @@ type Control = {
 	pickerScript: string | null;
 	env: NodeJS.ProcessEnv;
 	shoot?: ShootService;
+	hidden?: HiddenScreen;
 };
 
 function createMcpServer(
-	{ desktop, recording, control, state, enqueue, pickerScript, env, shoot }: Control,
+	{ desktop, recording, control, state, enqueue, pickerScript, env, shoot, hidden }: Control,
 	options: { lite?: boolean } = {},
 ) {
 	const server = new McpServer({ name: "showrun-agent", version: "0.1.0" });
@@ -537,6 +540,8 @@ function createMcpServer(
 	});
 	if (shoot) registerShootTools(server, { service: shoot, desktop, toDesktop: target });
 
+	if (hidden) registerHiddenScreenTools(server, hidden, act);
+
 	if (options.lite) {
 		for (const [name, handle] of registered) {
 			if (LITE_TOOLS.has(name)) continue;
@@ -598,6 +603,25 @@ function reply(response: http.ServerResponse, status: number, message: string) {
 	response.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message }, id: null }));
 }
 
+/** Lets the Showrun on the hidden screen do what a request asks for. */
+async function passOn(
+	hidden: HiddenScreen,
+	{ url = AGENT_CONTROL_PATHS.full }: http.IncomingMessage,
+	response: http.ServerResponse,
+	body: Parameters<typeof failedCall>[0],
+) {
+	const given = new AbortController();
+	response.once("close", () => given.abort());
+	try {
+		if (hidden.state() === "lost") throw new Error(LOST);
+		return await hidden.send(url, JSON.stringify(body), given.signal);
+	} catch (error) {
+		// It can also end in the middle of a call.
+		const problem = hidden.state() === "lost" ? LOST : (error as Error).message;
+		return { status: 200, body: failedCall(body, problem) };
+	}
+}
+
 /**
  * Starts agent control when enabled and supported. Returns a stop function,
  * or null when it does not run.
@@ -612,6 +636,8 @@ export async function startAgentControlServer(options: {
 	createDesktop?: () => AgentDesktop | null;
 	/** Shoots demos again, with this desktop. */
 	shoot?: ShootService;
+	/** A screen for agents alone, where that is possible. */
+	hidden?: HiddenScreen;
 }): Promise<(() => Promise<void>) | null> {
 	const env = options.env ?? process.env;
 	// RECORDLY_AGENT_CONTROL still works for setups made before the rename.
@@ -633,7 +659,7 @@ export async function startAgentControlServer(options: {
 	} catch (error) {
 		console.warn("[agent-control] Could not install the screen-share picker:", error);
 	}
-	const { recording, shoot } = options;
+	const { recording, shoot, hidden } = options;
 	const shared: Control = {
 		desktop,
 		recording,
@@ -647,6 +673,7 @@ export async function startAgentControlServer(options: {
 		pickerScript,
 		env,
 		...(shoot ? { shoot } : {}),
+		...(hidden ? { hidden } : {}),
 	};
 
 	const httpServer = http.createServer(async (request, response) => {
@@ -664,6 +691,12 @@ export async function startAgentControlServer(options: {
 		} catch (error) {
 			const status = error instanceof BodyError ? error.status : 400;
 			return reply(response, status, error instanceof Error ? error.message : "Bad request");
+		}
+		if (hidden && belongsThere(body, hidden)) {
+			const { status, body: answer } = await passOn(hidden, request, response, body);
+			response.writeHead(status, { "Content-Type": "application/json" });
+			response.end(answer);
+			return;
 		}
 		// Stateless: a fresh server and transport per request.
 		const server = createMcpServer(shared, { lite });
@@ -709,6 +742,7 @@ export async function startAgentControlServer(options: {
 		new Promise<void>((resolve) => {
 			disconnect?.();
 			desktop.close?.();
+			void hidden?.close();
 			httpServer.close(() => resolve());
 			// Idle keep-alive connections would otherwise hold the port open.
 			httpServer.closeAllConnections();

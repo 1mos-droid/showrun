@@ -17,6 +17,8 @@ export type Command = { isVerbose: boolean } & (
 	| { do: "render"; project: string; outputs: Output[]; folder?: string }
 	| { do: "help" }
 	| { do: "version" }
+	/** Showrun starts itself with this, on a screen that nobody sees. */
+	| { do: "hiddenScreen" }
 	/** Showrun doesn't understand it. */
 	| { do: "nothing"; why: string }
 );
@@ -46,6 +48,8 @@ only scripts that you trust. Text that nobody should read stays out of it:
 "type private: password" types what the variable SHOWRUN_TEXT_PASSWORD holds.
 `;
 
+/** Not for people, so the help leaves it out. */
+export const HIDDEN_SCREEN = "hidden-screen";
 const COMMANDS = ["shoot", "render", "guide", "help", "version"];
 const OPTIONS = ["--size", "--fps", "--title", "--out"];
 
@@ -59,6 +63,7 @@ export function readCommandLine(args: readonly string[]): Command | null {
 	if (before.includes("--help")) return { do: "help", isVerbose: false };
 	if (before.includes("--version")) return { do: "version", isVerbose: false };
 	const [name] = start < 0 ? [] : args.slice(start);
+	if (name === HIDDEN_SCREEN) return { do: "hiddenScreen", isVerbose: true };
 	if (!name || !COMMANDS.includes(name)) return null;
 
 	const words: string[] = [];

@@ -8,6 +8,7 @@ import {
 	hasRequiredRecordingPermissions,
 	requestMissingRecordingPermissions,
 } from "@/lib/recordingPermissions";
+import type { AgentStartOptions } from "@/shared/agentStart";
 import { hasCompletedOnboarding } from "@/shared/onboarding";
 import {
 	type BrowserMicrophoneProfile,
@@ -29,8 +30,9 @@ export function useRecorderPreferences() {
 
 	const [countdownDelay, setCountdownDelayState] = useState(3);
 
-	/** One take without your voice and face: Showrun works on its own. Your settings stay. */
-	const [withoutPerson, setWithoutPerson] = useState(false);
+	/** One take that Showrun makes on its own, without your voice and face. Your settings stay. */
+	const [ownTake, setOwnTake] = useState<AgentStartOptions>({});
+	const { onHiddenScreen = false, withoutPerson = onHiddenScreen } = ownTake;
 
 	const countdownDelayLoaded = useRef(false);
 
@@ -178,14 +180,14 @@ export function useRecorderPreferences() {
 	}, []);
 	return {
 		isMacOS,
-		setWithoutPerson,
+		setOwnTake,
 		microphoneEnabled: microphoneEnabled && !withoutPerson,
 		setMicrophoneEnabled,
 		microphoneDeviceId,
-		systemAudioEnabled,
+		systemAudioEnabled: systemAudioEnabled && !onHiddenScreen,
 		webcamEnabled: webcamEnabled && !withoutPerson,
 		webcamDeviceId,
-		countdownDelay,
+		countdownDelay: onHiddenScreen ? 0 : countdownDelay,
 		browserMicrophoneProfile,
 		requestedBrowserMicrophoneProfile,
 		preparePermissions,

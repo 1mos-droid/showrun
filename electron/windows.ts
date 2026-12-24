@@ -654,6 +654,17 @@ registerHudNativeMenuIpc({
 	getHudWindow: getHudOverlayWindow,
 });
 
+let isHudForNobody = false;
+/** On the hidden screen the bar only records. In the picture it would be in the way. */
+export function neverShowHud() {
+	isHudForNobody = true;
+}
+export function revealHud(hud: BrowserWindow) {
+	if (isHudForNobody) return;
+	hud.show();
+	hud.focus();
+}
+
 export function createHudOverlayWindow(): BrowserWindow {
 	const perfStart = Date.now();
 	loadHudOverlayCaptureProtectionSetting();
@@ -701,7 +712,7 @@ export function createHudOverlayWindow(): BrowserWindow {
 	}
 
 	const showHudWindow = () => {
-		if (hasShownHudWindow || win.isDestroyed() || hiddenHud?.window === win) {
+		if (isHudForNobody || hasShownHudWindow || win.isDestroyed() || hiddenHud?.window === win) {
 			return;
 		}
 		if (

@@ -23,6 +23,8 @@ export function registerEditorAgent(
 	findEditor: () => BrowserWindow | null,
 	createEditor: (background: boolean) => BrowserWindow | null,
 	closeBackground: (editor: BrowserWindow) => boolean,
+	/** Only the Showrun that the person uses hears agents. Another one would take them away from it. */
+	hearsAgents = true,
 ) {
 	registerCaptureReceipts();
 	const dir = path.join(app.getPath("userData"), "mcp");
@@ -315,7 +317,7 @@ export function registerEditorAgent(
 		pending = undefined;
 	});
 	const listen = async () => {
-		if (server.listening) return;
+		if (server.listening || !hearsAgents) return;
 		await mkdir(dir, { recursive: true, mode: 0o700 });
 		if (!(await lstat(dir)).isDirectory()) throw Error("Invalid agent directory");
 		await chmod(dir, 0o700);
