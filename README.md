@@ -65,6 +65,16 @@ Typed text is part of the log. For passwords and other private text, agents pass
 
 The log is also what the rest builds on. Agents can read and change the steps in the editor (`read_steps`, `edit_steps`), cut out waiting time, make captions from the notes, export a guide or a GIF for each chapter, shoot the demo again (`shoot_again`) and save it as a script (`save_as_script`).
 
+### A screen of its own (Linux)
+
+An agent can work on a hidden screen, so you keep your mouse, keyboard and windows while it records, and none of your notifications get into the video. Ask for it, for example: "Record a demo of my app on a hidden screen."
+
+The agent calls `open_hidden_screen`, starts your app there itself with the settings Showrun gives it, and records as usual. Each finished recording opens in the Showrun you see, and `shoot_again` works there too. `close_hidden_screen` ends it, and so does half an hour without use. If the hidden screen ends by itself, the tools stop working until the agent opens a new one or closes it, so nothing is clicked on your own screen by surprise.
+
+- It needs `Xvfb` and a small window manager: `sudo apt install xvfb openbox xdotool`, or the same programs from your distribution. Your own desktop can be X11 or Wayland.
+- Sound isn't recorded there, because it would be your computer's sound.
+- An app that is already open may put its new window on your screen instead. Start it with a profile of its own.
+
 ### Free plans and local models
 
 Free plans count requests, and local models are slower and less precise at clicking from screenshots. Showrun has a lighter connection for them at `/mcp/lite` (the `liteUrl` in `agent-control.json`). It offers fewer tools, chosen to save requests:

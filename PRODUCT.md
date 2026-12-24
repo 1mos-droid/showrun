@@ -29,6 +29,7 @@ Agent-driven recording. A local MCP server lets an agent take screenshots, move 
 
 - The agent connects through the local MCP server (off unless desktop control is switched on or `SHOWRUN_AGENT_CONTROL` is set, loopback only, token required); `agent-control.json` in the user data folder holds the connection details.
 - Agent control works on Windows, macOS and Linux (X11, Hyprland, and GNOME, KDE and other Wayland desktops through the RemoteDesktop portal). On Wayland the person picks what to share in the system's dialog; on Hyprland Showrun can install its own picker so an agent-chosen screen needs no manual confirmation.
+- On Linux an agent can open a hidden screen and work there while the person goes on with their own work. The finished recording opens in the Showrun they see. The agent opens it, not Showrun, and it is never the default.
 - Recording happens from the floating recording bar; editing, the project library and settings happen in the editor window.
 - Released builds have no online service: no sign-in, no share links, nothing uploaded. Someone who runs their own service can build the app with it.
 
