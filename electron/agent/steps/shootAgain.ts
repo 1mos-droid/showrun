@@ -383,6 +383,7 @@ export function createShootAgain(parts: ShootParts) {
 				renamed,
 				desktop,
 				patienceMs: script?.patience?.stepMs,
+				isScript: script !== undefined,
 				look: async () => {
 					const area = script?.isRehearsal
 						? await placeNow()

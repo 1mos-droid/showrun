@@ -82,6 +82,8 @@ export type PlayerOptions = {
 	ask(question: PlayQuestion): Promise<ShootAnswer>;
 	/** How long it waits for something to appear before it asks. */
 	patienceMs?: number;
+	/** Someone wrote the labels down, so nothing else will do. */
+	isScript?: boolean;
 	onStep?(step: PlannedStep, index: number): void;
 	/** Every step is done. It only waits for what the last one did. */
 	onDone?(): void;
@@ -94,7 +96,10 @@ export type PlayerOptions = {
 const POLL_MS = 250;
 /** How long it waits for something to appear before it asks. */
 const PATIENCE_MS = 10_000;
-/** After this long without one, the best guess will do for a step that can't do harm. */
+/**
+ * After this long without one, the best guess will do for a step that can't do
+ * harm. What has a name gets all the time there is.
+ */
 const GUESS_MS = 3000;
 /** A screen that never comes to rest, like one with a film, is waited for this much longer. */
 const RESTLESS_MS = 4000;
@@ -259,7 +264,10 @@ export async function playSteps(options: PlayerOptions): Promise<void> {
 	/** Waits until the app is ready for a step and finds what it is on. Null to leave it out. */
 	async function prepare(step: PlannedStep, index: number): Promise<Ready | null> {
 		const was = old.steps.get(step.id);
-		const canGuess = step.action === "move" || step.action === "scroll";
+		const isNamed = step.label !== undefined;
+		const canGuess =
+			(step.action === "move" || step.action === "scroll") && !(isNamed && options.isScript);
+		const guessMs = isNamed ? patienceMs : GUESS_MS;
 		const isOnPlace = step.at !== undefined || step.label !== undefined;
 		let target = isOnPlace ? (was?.target ?? targetOf(step, size)) : null;
 		if (!target && step.action === "move") return null;
@@ -300,7 +308,7 @@ export async function playSteps(options: PlayerOptions): Promise<void> {
 					// Reading takes a while, and the screen may have changed.
 					if (search.found) continue;
 				}
-				if (!found && canGuess && clock.now() - sinceMs >= GUESS_MS && target.at) {
+				if (!found && canGuess && clock.now() - sinceMs >= guessMs && target.at) {
 					const [at] = placesOf(target.at, target.size ?? now.edges, now.edges);
 					found = at ? { at, how: "place" } : null;
 				}

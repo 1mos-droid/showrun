@@ -214,6 +214,7 @@ async function shootAgain(
 		answers?: (ShootAnswer | ((app: App) => ShootAnswer))[];
 		change?(plan: PlannedStep[]): PlannedStep[];
 		newLabels?: boolean;
+		isScript?: boolean;
 		texts?: ReadonlyMap<string, string>;
 		onStep?(step: PlannedStep, index: number, app: App): void;
 	} = {},
@@ -343,6 +344,58 @@ describe("playing a demo again", () => {
 		});
 		expect(again.questions).toEqual([]);
 		expect(again.app.log).toEqual(take.app.log);
+	});
+
+	describe("pointing at something with a name", () => {
+		const pointAtCancel = () =>
+			firstTake(taskbook, async ({ app, steps, click }) => {
+				await click("main", "New project");
+				await app.clock.wait(700);
+				await steps.record("move", undefined, async (draft) => {
+					const { box, at } = middleOf(taskbook, "dialog", "Cancel");
+					draft.at = { x: at.x + AREA.x, y: at.y + AREA.y };
+					draft.label = "Cancel";
+					draft.box = { ...box, x: box.x + AREA.x, y: box.y + AREA.y };
+					await app.desktop.moveTo(draft.at);
+				});
+			});
+
+		it("waits for it like a click does", async () => {
+			const again = await shootAgain(await pointAtCancel(), {
+				...taskbook,
+				rules: { "main/New project": { view: "dialog", afterMs: 6000 } },
+			});
+			expect(again.questions).toEqual([]);
+			const [click, move] = again.steps;
+			expect(move.startMs - click.endMs).toBeGreaterThan(5900);
+		});
+
+		const renamed: AppDesign = {
+			...taskbook,
+			views: {
+				...taskbook.views,
+				dialog: {
+					labels: dialogLabels.map((label) =>
+						label.text === "Cancel" ? { ...label, text: "Back" } : label,
+					),
+				},
+			},
+		};
+
+		it("takes its old place in the end, which does no harm", async () => {
+			const again = await shootAgain(await pointAtCancel(), renamed);
+			expect(again.questions).toEqual([]);
+			expect(again.error).toBeUndefined();
+			expect(again.steps[1]).toMatchObject({ action: "move" });
+		});
+
+		it("asks in a script, where someone wrote the name down", async () => {
+			const again = await shootAgain(await pointAtCancel(), renamed, {
+				isScript: true,
+				answers: [{ do: "stop" }],
+			});
+			expect(again.questions).toMatchObject([{ kind: "missing" }]);
+		});
 	});
 
 	it("asks when nothing happens after a click", async () => {
