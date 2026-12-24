@@ -62,6 +62,14 @@ export function cancelCountdown() {
 	return countdown.cancel();
 }
 
+/** What the windows are told, whatever is saved. */
+const answers = new Map<string, unknown>();
+
+/** Tells the windows that a setting has this value, without saving it. */
+export function answerAppSetting(key: string, value: unknown) {
+	answers.set(key, value);
+}
+
 export function registerSettingsHandlers() {
 	ipcMain.handle(
 		"get-window-fullscreen",
@@ -98,6 +106,10 @@ export function registerSettingsHandlers() {
 				return;
 			}
 
+			if (answers.has(key)) {
+				event.returnValue = { success: true, found: true, value: answers.get(key) };
+				return;
+			}
 			const result = readAppSettingsStoreWithStatus();
 			if (!result.success) {
 				event.returnValue = { success: false, value: null };

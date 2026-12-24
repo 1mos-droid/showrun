@@ -17,7 +17,7 @@ import {
 	Tray,
 } from "electron";
 import type { EditedSteps } from "../src/shared/editedSteps";
-import { hasCompletedOnboarding } from "../src/shared/onboarding";
+import { hasCompletedOnboarding, ONBOARDING_COMPLETED_KEY } from "../src/shared/onboarding";
 import { createDesktopControl } from "./agent/desktopControl";
 import { createHudStartRequests } from "./agent/hudStartRequests";
 import { createAgentDesktop, selectAgentRecordingSource } from "./agent/platformDesktop";
@@ -73,7 +73,7 @@ import {
 	drainAppProcessDiagnostics,
 	installAppProcessDiagnostics,
 } from "./ipc/register/exportDiagnostics";
-import { cancelCountdown } from "./ipc/register/settings";
+import { answerAppSetting, cancelCountdown } from "./ipc/register/settings";
 import {
 	confirmPortalDisplay,
 	isLikelyLinuxWaylandSession,
@@ -148,6 +148,9 @@ const electronMainDir = path.dirname(fileURLToPath(import.meta.url));
 const IS_SMOKE_EXPORT = process.env.RECORDLY_SMOKE_EXPORT === "1";
 /** Showrun was started in a terminal to do one thing, and ends after it. */
 const command = takeCommand();
+// The recording bar sends newcomers to the welcome steps first. A command, which
+// often runs on a computer that has never seen Showrun, can't go through them.
+if (command) answerAppSetting(ONBOARDING_COMPLETED_KEY, true);
 let startupWindowsReady = false;
 let firstRunIntroStarted = false;
 let devOnboardingShown = false;

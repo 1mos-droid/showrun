@@ -1,12 +1,16 @@
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { getDefaultBorderRadiusPercent } from "../../../src/components/video-editor/projectPersistenceUtils";
 import {
 	reshootProject,
 	type Sounds,
 	type Take,
 } from "../../../src/components/video-editor/reshoot/reshootProject";
-import type { AudioRegion } from "../../../src/components/video-editor/types";
+import {
+	type AudioRegion,
+	getDefaultPaddingForCaptureSource,
+} from "../../../src/components/video-editor/types";
 import type { AgentStepsFile } from "../../../src/shared/agentSteps";
 import {
 	EXTENDED_PROJECT_VERSION,
@@ -27,6 +31,9 @@ import {
 
 // The project for a demo that was shot again: the edits of the last take, on
 // the new recording. The old project is only read.
+
+/** As a browser names it. */
+const PLATFORM = process.platform === "darwin" ? "MacIntel" : process.platform;
 
 /** "Demo", "Demo (take 2)", "Demo (take 3)", and so on until one is free. */
 export function nextTakeName(name: string, attempt: number): string {
@@ -128,12 +135,13 @@ export async function createFirstProject({
 	videoPath,
 	onProgress,
 }: Omit<NextTake, "project">): Promise<{ projectPath: string; report: ReshootReport }> {
-	const [{ durationMs }, hasPointer] = await Promise.all([
+	const [{ durationMs }, hasPointer, file] = await Promise.all([
 		probeTake(videoPath),
 		hasPointerInPicture(videoPath),
 		readTakeTargets(videoPath, (done, total) => onProgress?.(total > 0 ? done / total : 1)),
 	]);
 	const clip = { id: "clip-1", startMs: 0, endMs: Math.round(durationMs), speed: 1 };
+	const kind = file?.target?.kind === "window" ? "window" : "screen";
 	const projectPath = await createProject(
 		directory,
 		JSON.stringify(
@@ -143,6 +151,9 @@ export async function createFirstProject({
 				videoPath,
 				editor: {
 					showCursor: !hasPointer,
+					// As the editor shows a new recording: a window lies on the wallpaper.
+					padding: getDefaultPaddingForCaptureSource(kind),
+					borderRadius: getDefaultBorderRadiusPercent(PLATFORM, kind),
 					clipRegions: [clip],
 					autoFullTrackClipId: clip.id,
 					autoFullTrackClipEndMs: clip.endMs,
