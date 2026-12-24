@@ -1,13 +1,14 @@
+import type { Chord } from "../../src/shared/keyChord";
+import { parseChord } from "../../src/shared/keyChord";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
+import { dragPath, GLIDE_FRAME_MS, glidePath, turnWheel } from "./handPace";
 import {
 	type DesktopWindow,
-	glidePath,
 	MAX_SCREENSHOT_EDGE,
 	type Monitor,
 	type MouseButton,
 } from "./hyprlandDesktop";
-import type { Chord } from "./keyChord";
-import { parseChord } from "./keyChord";
+import type { TextBox } from "./screenText";
 
 // Desktop control on desktops other than Hyprland. Electron itself knows the
 // displays, the cursor and how to take screenshots on Windows, macOS and X11;
@@ -33,6 +34,10 @@ export interface AgentDesktop {
 	typeText(text: string): Promise<void>;
 	pressKeys(chord: string): Promise<void>;
 	focusWindow(address: string): Promise<void>;
+	/** Where a window is, on desktops that tell. */
+	windowBounds?(address: string): Promise<TextBox | null>;
+	/** Gives a window another size, on desktops that allow it. */
+	resizeWindow?(address: string, size: { width: number; height: number }): Promise<void>;
 	/**
 	 * Who chooses what gets recorded: Showrun itself, or the system's own
 	 * dialog. Hyprland has its own picker set-up and leaves this out.
@@ -49,9 +54,12 @@ export interface InputDriver {
 	button(button: MouseButton, action: "click" | "down" | "up", count?: number): Promise<void>;
 	/** Wheel notches; positive dy scrolls down, positive dx right. */
 	scroll(dx: number, dy: number): Promise<void>;
+	/** Types letter after letter, at the pace of a hand. */
 	type(text: string): Promise<void>;
 	keys(chord: Chord): Promise<void>;
 	focus(window: DesktopWindow): Promise<void>;
+	/** Gives a window another size, in display points, where the recorder can't. */
+	resize?(address: string, size: { width: number; height: number }): Promise<void>;
 	/**
 	 * Where the pointer is, in display coordinates, when the desktop can say
 	 * better than Electron. On X11 Electron only knows the last position its
@@ -87,10 +95,13 @@ export type ElectronDesktopOptions = {
 	captureScreens(size: { width: number; height: number }): Promise<CapturedScreen[]>;
 	/** Recordable windows, as the source list shows them. */
 	listWindows(): Promise<Array<{ id: string; name: string; appName?: string }>>;
+	/** Where one of them is, in display coordinates. */
+	windowBounds?(id: string): Promise<TextBox | null>;
+	resizeWindow?(id: string, size: { width: number; height: number }): Promise<unknown>;
 	input: InputDriver;
 };
 
-const GLIDE_FRAME_MS = 16;
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Monitor names agents can type: the display's label, unique, else "display-<id>". */
 export function monitorNames(displays: Array<{ id: number; label?: string }>): Map<number, string> {
@@ -158,6 +169,15 @@ export class ElectronDesktop implements AgentDesktop {
 		}));
 	}
 
+	async windowBounds(address: string) {
+		return (await this.options.windowBounds?.(address)) ?? null;
+	}
+
+	async resizeWindow(address: string, size: { width: number; height: number }) {
+		if (!this.options.resizeWindow) throw new Error("Windows can't be resized here");
+		await this.options.resizeWindow(address, size);
+	}
+
 	async cursor(): Promise<ScreenPoint> {
 		if (this.options.input.cursor) {
 			try {
@@ -193,8 +213,9 @@ export class ElectronDesktop implements AgentDesktop {
 	}
 
 	async moveTo(target: ScreenPoint) {
-		const from = await this.cursor();
-		await this.options.input.glide(glidePath(from, target), GLIDE_FRAME_MS);
+		const screens = this.options.displays.getAllDisplays().map(({ bounds }) => bounds);
+		const path = glidePath(await this.cursor(), target, screens);
+		await this.options.input.glide(path, GLIDE_FRAME_MS);
 	}
 
 	async click(button: MouseButton, count: number) {
@@ -205,16 +226,16 @@ export class ElectronDesktop implements AgentDesktop {
 		await this.moveTo(from);
 		await this.options.input.button("left", "down");
 		try {
-			await new Promise((resolve) => setTimeout(resolve, 80));
-			await this.options.input.glide(glidePath(from, to), GLIDE_FRAME_MS);
-			await new Promise((resolve) => setTimeout(resolve, 80));
+			await sleep(80);
+			await this.options.input.glide(dragPath(from, to), GLIDE_FRAME_MS);
+			await sleep(80);
 		} finally {
 			await this.options.input.button("left", "up");
 		}
 	}
 
 	async scroll(dx: number, dy: number) {
-		await this.options.input.scroll(dx, dy);
+		await turnWheel(dx, dy, (x, y) => this.options.input.scroll(x, y), sleep);
 	}
 
 	async typeText(text: string) {

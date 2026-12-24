@@ -36,6 +36,7 @@ export function useEditorPreferencesPersistence({
 	useEffect(() => {
 		const current = {
 			autoApplyFreshRecordingAutoZooms: appearance.autoApplyFreshRecordingAutoZooms,
+			autoCutWaiting: appearance.autoCutWaiting,
 			wallpaper: desktopWallpaperPreference(appearance.wallpaper),
 			shadowIntensity: appearance.shadowIntensity,
 			backgroundBlur: appearance.backgroundBlur,
@@ -131,6 +132,7 @@ export function useEditorPreferencesPersistence({
 		appearance.zoomMotionBlurTuning,
 		appearance.connectZooms,
 		appearance.autoApplyFreshRecordingAutoZooms,
+		appearance.autoCutWaiting,
 		appearance.zoomInDurationMs,
 		appearance.zoomInOverlapMs,
 		appearance.zoomOutDurationMs,

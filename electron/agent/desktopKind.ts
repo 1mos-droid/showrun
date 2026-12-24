@@ -14,12 +14,12 @@ export function desktopKind(
 	return isLikelyLinuxWaylandSession(env) ? "wayland" : "x11";
 }
 
-/** Programs each desktop needs. Tesseract only reads text, so it is optional everywhere. */
+/** Programs each desktop needs. */
 export const DESKTOP_PROGRAMS: Record<DesktopKind, string[]> = {
-	hyprland: ["grim", "ydotool", "wtype", "tesseract"],
-	x11: ["xdotool", "tesseract"],
-	windows: ["tesseract"],
-	macos: ["tesseract"],
-	wayland: ["tesseract"],
+	hyprland: ["grim", "ydotool", "wtype"],
+	x11: ["xdotool"],
+	windows: [],
+	macos: [],
+	wayland: [],
 	other: [],
 };

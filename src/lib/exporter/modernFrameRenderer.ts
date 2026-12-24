@@ -16,6 +16,7 @@ import { FrameWebcam } from "./modernFrameWebcam";
 import { FrameWebcamFrames } from "./modernFrameWebcamFrames";
 import { FrameWebcamMedia } from "./modernFrameWebcamMedia";
 import type { ExportRenderBackend } from "./types";
+import { UnchangedFrames } from "./unchangedFrames";
 
 export interface FrameRenderContext {
 	config: FrameRenderConfig;
@@ -33,6 +34,7 @@ export interface FrameRenderContext {
 	webcam: FrameWebcam;
 	motion: FrameMotion;
 	geometry: FrameGeometry;
+	unchanged: UnchangedFrames;
 }
 
 /** Coordinates effect owners while preserving frame order and the exporter API. */
@@ -53,6 +55,7 @@ export class FrameRenderer implements FrameRenderContext {
 	readonly webcam: FrameWebcam;
 	readonly motion: FrameMotion;
 	readonly geometry: FrameGeometry;
+	readonly unchanged = new UnchangedFrames();
 
 	constructor(config: FrameRenderConfig) {
 		this.config = config;
@@ -72,6 +75,8 @@ export class FrameRenderer implements FrameRenderContext {
 
 	async initialize(): Promise<void> {
 		await this.scene.initialize();
+		if (this.config.reuseUnchangedFrames && this.scene.app)
+			this.unchanged.startFor(this.scene.app);
 	}
 
 	async renderFrame(
@@ -110,7 +115,7 @@ export class FrameRenderer implements FrameRenderContext {
 			if (this.scene.captionContainer) this.scene.captionContainer.visible = false;
 			// Gap frames must bypass canvas annotation compositing as well as Pixi layers.
 			this.annotations.outputCanvasOverride = null;
-			this.scene.app.render();
+			if (!this.unchanged.isDrawn(this.scene.app.stage)) this.scene.app.render();
 			return;
 		}
 		if (this.scene.captionContainer) this.scene.captionContainer.visible = true;
@@ -118,33 +123,9 @@ export class FrameRenderer implements FrameRenderContext {
 		const timeMs = this.config.timelineEffects
 			? backgroundTimelineTimestamp / 1000
 			: timestamp / 1000;
-		const redactedSource = this.annotations.redactSourceFrame(videoFrame, timeMs);
-		const resolvedVideoSource =
-			redactedSource ??
-			(await this.textures.resolveDetachedVideoFrameSource(
-				videoFrame,
-				"scene",
-				this.config.videoWidth,
-				this.config.videoHeight,
-			));
-		const usesStartupStaging = resolvedVideoSource !== videoFrame;
-
-		if (!this.scene.videoSprite) {
-			const texture = this.textures.createTextureFromSource(resolvedVideoSource);
-			this.scene.videoSprite = new Sprite(texture);
-			this.scene.videoTextureSource = texture.source as unknown as MutableVideoTextureSource;
-			this.scene.videoContainer.addChildAt(this.scene.videoSprite, 0);
-			this.scene.videoTextureUsesStartupStaging = usesStartupStaging;
-		} else if (this.scene.videoTextureUsesStartupStaging !== usesStartupStaging) {
-			this.scene.videoTextureSource = this.textures.replaceSpriteTexture(
-				this.scene.videoSprite,
-				resolvedVideoSource,
-			);
-			this.scene.videoTextureUsesStartupStaging = usesStartupStaging;
-		} else if (this.scene.videoTextureSource) {
-			this.scene.videoTextureSource.resource = resolvedVideoSource;
-			this.scene.videoTextureSource.update();
-		}
+		const blurs = this.annotations.describeBlurs(timeMs);
+		if (!(await this.unchanged.isShown(videoFrame, blurs)))
+			await this.showVideoFrame(videoFrame, timeMs);
 
 		if (!this.geometry.layoutCache) {
 			this.geometry.updateLayout();
@@ -242,6 +223,36 @@ export class FrameRenderer implements FrameRenderContext {
 		await this.annotations.renderOutput(timeMs, cursorTimeMs);
 	}
 
+	private async showVideoFrame(videoFrame: VideoFrame, timeMs: number): Promise<void> {
+		const redactedSource = this.annotations.redactSourceFrame(videoFrame, timeMs);
+		const resolvedVideoSource =
+			redactedSource ??
+			(await this.textures.resolveDetachedVideoFrameSource(
+				videoFrame,
+				"scene",
+				this.config.videoWidth,
+				this.config.videoHeight,
+			));
+		const usesStartupStaging = resolvedVideoSource !== videoFrame;
+
+		if (!this.scene.videoSprite) {
+			const texture = this.textures.createTextureFromSource(resolvedVideoSource);
+			this.scene.videoSprite = new Sprite(texture);
+			this.scene.videoTextureSource = texture.source as unknown as MutableVideoTextureSource;
+			this.scene.videoContainer?.addChildAt(this.scene.videoSprite, 0);
+			this.scene.videoTextureUsesStartupStaging = usesStartupStaging;
+		} else if (this.scene.videoTextureUsesStartupStaging !== usesStartupStaging) {
+			this.scene.videoTextureSource = this.textures.replaceSpriteTexture(
+				this.scene.videoSprite,
+				resolvedVideoSource,
+			);
+			this.scene.videoTextureUsesStartupStaging = usesStartupStaging;
+		} else if (this.scene.videoTextureSource) {
+			this.scene.videoTextureSource.resource = resolvedVideoSource;
+			this.scene.videoTextureSource.update();
+		}
+	}
+
 	getCanvas(): HTMLCanvasElement {
 		if (!this.scene.app) {
 			throw new Error("Renderer not initialized");
@@ -250,6 +261,11 @@ export class FrameRenderer implements FrameRenderContext {
 		return (
 			this.annotations.outputCanvasOverride ?? (this.scene.app.canvas as HTMLCanvasElement)
 		);
+	}
+
+	/** Whether the last frame looks like the one before it. Undefined when nobody looks. */
+	get isRepeat(): boolean | undefined {
+		return this.unchanged.isRepeat;
 	}
 
 	capturePixelsForNativeExport(): Uint8ClampedArray | null {

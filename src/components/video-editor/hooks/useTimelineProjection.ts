@@ -5,14 +5,12 @@ import { closeClipGaps, rippleRegionAnchors, rippleRegions } from "../clipSequen
 import { deriveNextId } from "../projectPersistence";
 import type { useTimelineState } from "../state/useTimelineState";
 import {
+	clipsToSpeeds,
 	clipsToTrims,
 	extendAutoFullTrackClip,
-	getClipSourceEndMs,
-	getClipSourceStartMs,
 	getTimelineDurationMs,
 	mapSourceTimeToTimelineTime,
 	mapTimelineTimeToSourceTime,
-	type SpeedRegion,
 	trimsToClips,
 	type ZoomRegion,
 } from "../types";
@@ -113,27 +111,10 @@ export function useTimelineProjection({
 			getTimelineDurationMs(clipRegions, initializedRef.current ? 0 : duration * 1000) / 1000,
 		[clipRegions, duration],
 	);
-	const effectiveSpeedRegions = useMemo<SpeedRegion[]>(() => {
-		const clipDerived = clipRegions
-			.filter(({ speed }) => speed !== 1)
-			.map((clip) => ({
-				id: `clip-speed-${clip.id}`,
-				startMs: getClipSourceStartMs(clip),
-				endMs: getClipSourceEndMs(clip),
-				speed: clip.speed as SpeedRegion["speed"],
-			}));
-		if (clipDerived.length === 0) return speedRegions;
-		return [
-			...speedRegions,
-			...clipDerived.filter(
-				(candidate) =>
-					!speedRegions.some(
-						(region) =>
-							region.endMs > candidate.startMs && region.startMs < candidate.endMs,
-					),
-			),
-		];
-	}, [clipRegions, speedRegions]);
+	const effectiveSpeedRegions = useMemo(
+		() => clipsToSpeeds(clipRegions, speedRegions),
+		[clipRegions, speedRegions],
+	);
 
 	return {
 		sourceDuration: duration,

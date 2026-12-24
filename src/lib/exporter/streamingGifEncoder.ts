@@ -1,8 +1,9 @@
 import type { EncodedGifFrame } from "./gifFrame.worker";
 import type { GifFrame } from "./gifFrameEncoder";
+import { leaveOutShown } from "./gifShown";
 
-/** Frames are encoded independently; feed them to workers incrementally instead of
- * retaining every raw RGBA frame, as gif.js does until render() is called. */
+/** Each frame says what is new in it, and the workers then encode it on its own. Feed them
+ * incrementally instead of retaining every raw RGBA frame, as gif.js does until render(). */
 const RAW_FRAME_BUDGET = 128 * 1024 * 1024;
 const FRAME_TIMEOUT_MS = 60_000;
 
@@ -33,6 +34,8 @@ export class StreamingGifEncoder {
 	private drain?: { resolve: () => void; reject: (error: Error) => void };
 	private canvas: HTMLCanvasElement;
 	private context: CanvasRenderingContext2D;
+	/** The pixels as they were last drawn. */
+	private shown: Uint8ClampedArray | null = null;
 
 	constructor(
 		private options: {
@@ -101,6 +104,8 @@ export class StreamingGifEncoder {
 				this.options.width,
 				this.options.height,
 			).data;
+			if (this.shown) leaveOutShown(data, this.shown);
+			else this.shown = data.slice();
 			const index = this.submitted++;
 			slot.index = index;
 			slot.timer = setTimeout(
@@ -181,6 +186,7 @@ export class StreamingGifEncoder {
 		this.slots = [];
 		this.available = [];
 		this.parts = [];
+		this.shown = null;
 		this.canvas.width = this.canvas.height = 0;
 	}
 }

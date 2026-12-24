@@ -8,7 +8,20 @@ import {
 import { linkOrCopyExclusive } from "../linkOrCopyExclusive";
 
 /** Publish a new project without overwriting a concurrent or existing save. */
-export async function createUntitledProject(directory: string, contents: string) {
+export function createUntitledProject(directory: string, contents: string) {
+	return createProject(
+		directory,
+		contents,
+		(suffix) => `Untitled Project${suffix ? ` ${suffix}` : ""}`,
+	);
+}
+
+/** The same with the first of these names that is free. */
+export async function createProject(
+	directory: string,
+	contents: string,
+	nameFor: (attempt: number) => string,
+) {
 	await fs.mkdir(directory, { recursive: true });
 	const temporary = path.join(directory, `.recordly-new-${randomUUID()}.tmp`);
 	try {
@@ -20,7 +33,7 @@ export async function createUntitledProject(directory: string, contents: string)
 			await file.close();
 		}
 		for (let suffix = 0; ; suffix++) {
-			const name = `Untitled Project${suffix ? ` ${suffix}` : ""}`;
+			const name = nameFor(suffix);
 			const target = path.join(directory, `${name}.${PROJECT_FILE_EXTENSION}`);
 			// A Recordly project of the same name would show twice in the library.
 			if (await legacyProjectExists(directory, name)) continue;

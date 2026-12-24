@@ -4,6 +4,7 @@ import { toast } from "@/components/ui/toast";
 import { useI18n } from "@/contexts/I18nContext";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { beginAppOperation } from "@/lib/feedback/diagnostics";
+import { PAID_PLANS } from "@/shared/paidPlans";
 import { getErrorMessage } from "../videoEditorUtils";
 import type { Props } from "./cloudShareProps";
 import { CLOUD_SHARE_ENDPOINT as DEFAULT_CLOUD_ENDPOINT } from "./endpoint";
@@ -50,8 +51,9 @@ export function useCloudShareController(props: Props) {
 	const billing = useOptionalBilling();
 	const plan = billing?.loading ? undefined : billing?.status?.billing.plan;
 	const upgrade = useRef<(() => void) | undefined>(undefined);
-	upgrade.current =
-		onRequestUpgrade ?? (billing ? () => billing.openPricing("share") : undefined);
+	upgrade.current = PAID_PLANS
+		? (onRequestUpgrade ?? (billing ? () => billing.openPricing("share") : undefined))
+		: undefined;
 
 	const [internalOpen, setInternalOpen] = useState(false);
 

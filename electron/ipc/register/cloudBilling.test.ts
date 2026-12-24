@@ -10,10 +10,13 @@ vi.mock("electron", () => ({
 	shell: { openExternal: mocks.openExternal },
 }));
 
+// The checkout is parked. These tests cover it as if paid plans were on.
+vi.mock("../../../src/shared/paidPlans", () => ({ PAID_PLANS: true }));
+
 import { parseCloudBillingStatus } from "../../../src/types/cloudBilling";
 import { parseStripeBillingUrl, registerCloudBillingHandlers } from "./cloudBilling";
 
-const endpoint = "https://videos.recordly.dev/api/upload";
+const endpoint = "https://share.showrun.test/api/upload";
 const input = { endpoint, token: "signed-access-token", action: "status" };
 const free = {
 	billing: {
@@ -45,7 +48,7 @@ const offer = { ...free, billing: { ...free.billing, desktopOffer: "usd69-v1" } 
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
 	vi.stubEnv("VITE_CLOUD_SHARE_ENDPOINT", endpoint);
-	vi.stubEnv("VITE_SUPABASE_URL", "https://kgmqmaivltdolfzjrjjs.supabase.co");
+	vi.stubEnv("VITE_SUPABASE_URL", "https://accounts.showrun.test");
 	mocks.handle.mockReset();
 	mocks.systemFetch.mockReset().mockRejectedValue(new TypeError("offline"));
 	mocks.openExternal.mockReset().mockResolvedValue(undefined);
@@ -80,7 +83,7 @@ it("loads public verified pricing without sending an account token or opening a 
 	fetchMock.mockResolvedValue(Response.json(catalog));
 	expect(await call({ endpoint, action: "catalog" })).toEqual({ success: true, ...catalog });
 	expect(String(fetchMock.mock.calls[0][0])).toBe(
-		"https://videos.recordly.dev/api/billing/catalog",
+		"https://share.showrun.test/api/billing/catalog",
 	);
 	expect(fetchMock.mock.calls[0][1].headers).not.toHaveProperty("authorization");
 	expect(mocks.openExternal).not.toHaveBeenCalled();
@@ -173,7 +176,7 @@ it("fetches verified status without opening a browser or forwarding client plan 
 		...free,
 	});
 	const [url, options] = fetchMock.mock.calls[0];
-	expect(String(url)).toBe("https://videos.recordly.dev/api/billing");
+	expect(String(url)).toBe("https://share.showrun.test/api/billing");
 	expect(options).toMatchObject({
 		method: "GET",
 		redirect: "error",
@@ -422,7 +425,7 @@ it("recovers a failed status read through the system proxy within the original d
 	mocks.systemFetch.mockResolvedValueOnce(Response.json(free));
 	expect(await call()).toMatchObject({ success: true });
 	expect(mocks.systemFetch).toHaveBeenCalledExactlyOnceWith(
-		"https://videos.recordly.dev/api/billing",
+		"https://share.showrun.test/api/billing",
 		expect.objectContaining({
 			method: "GET",
 			redirect: "error",
@@ -505,7 +508,7 @@ it("cancels an in-flight installation check before the next account checks out",
 });
 
 it.each([
-	["VITE_SUPABASE_URL", "https://other.supabase.co"],
+	["VITE_SUPABASE_URL", "http://localhost:54321"],
 	["VITE_CLOUD_SHARE_ENDPOINT", "http://localhost:8787/api/upload"],
 ])("rejects a nonproduction %s before sending credentials", async (key, value) => {
 	vi.stubEnv(key, value);
@@ -517,8 +520,8 @@ it.each([
 });
 
 it("recognizes equivalent production URLs with explicit default ports", async () => {
-	vi.stubEnv("VITE_SUPABASE_URL", "https://kgmqmaivltdolfzjrjjs.supabase.co:443/");
-	vi.stubEnv("VITE_CLOUD_SHARE_ENDPOINT", "https://videos.recordly.dev:443/api/upload");
+	vi.stubEnv("VITE_SUPABASE_URL", "https://accounts.showrun.test:443/");
+	vi.stubEnv("VITE_CLOUD_SHARE_ENDPOINT", "https://share.showrun.test:443/api/upload");
 	fetchMock.mockResolvedValueOnce(Response.json(offer));
 	verifyDesktop.mockResolvedValueOnce(false);
 	await call({ ...input, action: "desktop", account: "buyer", devices: 1, total: 6900 });
@@ -549,14 +552,14 @@ it("posts a pricing view without opening a payment URL or trusting a supplied ac
 	);
 	expect(await call(view)).toEqual({ success: true });
 	const [url, options] = fetchMock.mock.calls[0];
-	expect(String(url)).toBe("https://videos.recordly.dev/api/billing/pricing-view");
+	expect(String(url)).toBe("https://share.showrun.test/api/billing/pricing-view");
 	expect(options.method).toBe("POST");
 	expect(JSON.parse(options.body)).toEqual({ variant: "desktop", surface: "preview" });
 	expect(mocks.openExternal).not.toHaveBeenCalled();
 });
 
-it("pins Desktop billing to the selected production origin during the domain migration", async () => {
-	const apex = "https://recordly.dev/api/upload";
+it("pins Desktop billing to the server this build was made for", async () => {
+	const apex = "https://showrun.test/api/upload";
 	const buy = { ...input, action: "desktop", account: "buyer", devices: 1, total: 6900 };
 	expect(await call({ ...buy, endpoint: apex })).toMatchObject({ success: false });
 	vi.stubEnv("VITE_CLOUD_SHARE_ENDPOINT", apex);
@@ -565,7 +568,7 @@ it("pins Desktop billing to the selected production origin during the domain mig
 	fetchMock.mockResolvedValueOnce(Response.json(offer));
 	verifyDesktop.mockResolvedValueOnce(false);
 	await call({ ...buy, endpoint: apex });
-	expect(String(fetchMock.mock.calls[0][0])).toBe("https://recordly.dev/api/billing");
+	expect(String(fetchMock.mock.calls[0][0])).toBe("https://showrun.test/api/billing");
 	expect(verifyDesktop).toHaveBeenCalledOnce();
 });
 

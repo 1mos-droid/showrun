@@ -1,13 +1,26 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import { onTheWay, travelMs, whileDragging } from "./agent/handPace";
 
 export const width = 1280,
 	height = 720;
 type Point = { x: number; y: number };
-type Target = string | { cx: number; cy: number };
+type Place = { cx: number; cy: number };
+/** What it says, for when nobody knows a selector. */
+export type Label = {
+	label: string;
+	/** Text beside it, which tells it from others that say the same. */
+	near?: string;
+	/** Where it was. Tells it from others as well. */
+	at?: Place;
+	/** Showrun read this label in a picture and may be wrong, so without it the place counts. */
+	isRead?: boolean;
+};
+type Target = string | Place | Label;
 type Step =
 	| { action: "hover" | "click"; target: Target }
 	| { action: "drag"; target: Target; to: Target; durationMs: number }
-	| { action: "type"; target: Target; text: string }
+	/** Without a target, it goes to what was clicked last. */
+	| { action: "type"; target?: Target; text: string }
 	| { action: "select"; target: string; value: string }
 	| { action: "scroll"; deltaY: number }
 	| { action: "wait"; durationMs: number }
@@ -22,7 +35,8 @@ type Input = {
 	deltaX?: number;
 } & Point;
 export type BrowserDriver = {
-	locate: (selector: string) => Promise<Point>;
+	/** By a selector, or by what it says. */
+	locate: (target: string | Label) => Promise<Point>;
 	dispatch: (input: Input) => Promise<void>;
 	type: (letter: string) => Promise<void>;
 	select: (selector: string, value: string) => Promise<void>;
@@ -32,10 +46,18 @@ export class DemoError extends Error {}
 function bounded(n: number, min: number, max: number) {
 	return Number.isSafeInteger(n) && n >= min && n <= max;
 }
+const isText = (t: unknown) => typeof t === "string" && bounded(t.trim().length, 1, 250);
+const isPlace = (t: Place) => [t.cx, t.cy].every((v) => Number.isFinite(v) && v >= 0 && v <= 1);
 function valid(t: Target) {
-	if (typeof t === "string") return bounded(t.trim().length, 1, 250);
-	return t && [t.cx, t.cy].every((v) => Number.isFinite(v) && v >= 0 && v <= 1);
+	if (typeof t === "string") return isText(t);
+	if (t && "label" in t)
+		return (
+			isText(t.label) && (t.near === undefined || isText(t.near)) && (!t.at || isPlace(t.at))
+		);
+	return t && isPlace(t);
 }
+/** Names what a step is on, for messages. */
+export const sayTarget = (t: string | Label) => (typeof t === "string" ? t : `“${t.label}”`);
 export function validate(script: Script) {
 	if (
 		!script ||
@@ -46,7 +68,8 @@ export function validate(script: Script) {
 	)
 		throw new DemoError("Invalid demo script.");
 	for (const step of script.steps) {
-		if ("target" in step && !valid(step.target)) throw new DemoError("Invalid target.");
+		if ("target" in step && step.target && !valid(step.target))
+			throw new DemoError("Invalid target.");
 		switch (step.action) {
 			case "click":
 			case "hover":
@@ -69,7 +92,6 @@ export function validate(script: Script) {
 				break;
 			case "type":
 				if (
-					valid(step.target) &&
 					typeof step.text === "string" &&
 					bounded(step.text.length, 1, 160) &&
 					!/[\p{Cc}]/u.test(step.text)
@@ -112,7 +134,7 @@ export async function play(
 	const actions = [];
 	const pause = (ms: number) => sleep(ms, undefined, { signal });
 	const point = (t: Target) =>
-		typeof t === "string"
+		typeof t === "string" || "label" in t
 			? driver.locate(t)
 			: { x: Math.round(t.cx * (width - 1)), y: Math.round(t.cy * (height - 1)) };
 	async function mouse(type: Input["type"], p: Point, held = false, deltaY = 0) {
@@ -140,21 +162,16 @@ export async function play(
 	}
 	async function glide(end: Point, dragMs?: number) {
 		const start = current;
-		const dx = end.x - start.x,
-			dy = end.y - start.y;
-		const length = Math.hypot(dx, dy);
-		const duration = dragMs ?? Math.round(145 + 142 * Math.log2(1 + length / 140));
-		const bend = dragMs ? 0 : Math.min(0.1, 62 / (length || 1)) * (dy > 0 ? -1 : 1);
+		const duration = dragMs ?? travelMs(Math.hypot(end.x - start.x, end.y - start.y));
 		const began = clock();
 		for (;;) {
 			const u = Math.min(1, (clock() - began) / duration);
-			const s = dragMs ? u * u * (3 - 2 * u) : u ** 3 * (10 - 15 * u + 6 * u * u);
-			const arc = 4 * bend * s * (1 - s);
+			const { x, y } = (dragMs ? whileDragging : onTheWay)(start, end, u);
 			await mouse(
 				"mouseMoved",
 				{
-					x: Math.min(width - 1, Math.max(0, Math.round(start.x + dx * s - dy * arc))),
-					y: Math.min(height - 1, Math.max(0, Math.round(start.y + dy * s + dx * arc))),
+					x: Math.min(width - 1, Math.max(0, Math.round(x))),
+					y: Math.min(height - 1, Math.max(0, Math.round(y))),
 				},
 				Boolean(dragMs),
 			);
@@ -181,11 +198,14 @@ export async function play(
 					await pause(16);
 				}
 			} else {
-				const pos = await point(step.target);
-				await glide(pos);
-				await pause(75);
-				if (typeof step.target === "string") {
-					const actual = await point(step.target);
+				const { target } = step;
+				const canMove = typeof target === "string" || (target && "label" in target);
+				if (target) {
+					await glide(await point(target));
+					await pause(75);
+				}
+				if (target && canMove) {
+					const actual = await point(target);
 					if (
 						Math.hypot(actual.x - current.x, actual.y - current.y) >
 						(step.action === "drag" ? 0 : 3)
@@ -195,17 +215,19 @@ export async function play(
 				if (step.action === "select") await driver.select(step.target, step.value);
 				else if (step.action !== "hover") {
 					const to = step.action === "drag" ? await point(step.to) : undefined;
-					if (to && typeof step.target === "string") {
-						const source = await point(step.target);
+					if (to && target && canMove) {
+						const source = await point(target);
 						if (source.x !== current.x || source.y !== current.y)
 							throw new DemoError(
 								"Drag source moved while locating the destination.",
 							);
 					}
-					pressMs = await mouse("mousePressed", current);
-					if (step.action === "drag" && to) await glide(to, step.durationMs);
-					else await pause(82);
-					releaseMs = await mouse("mouseReleased", current);
+					if (target) {
+						pressMs = await mouse("mousePressed", current);
+						if (step.action === "drag" && to) await glide(to, step.durationMs);
+						else await pause(82);
+						releaseMs = await mouse("mouseReleased", current);
+					}
 					if (step.action === "type") {
 						for (const letter of step.text) {
 							await pause(65);

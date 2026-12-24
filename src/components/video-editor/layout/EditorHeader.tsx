@@ -14,7 +14,10 @@ import type { useExportDimensions } from "../export/useExportDimensions";
 import type { useExportSession } from "../export/useExportSession";
 import type { useExportSettings } from "../export/useExportSettings";
 import type { useExportStatusViewModel } from "../export/useExportStatusViewModel";
+import { ShootAgainButton } from "../shoot/ShootAgainButton";
+import type { ShootAgainControls } from "../shoot/useShootAgain";
 import type { useProjectState } from "../state/useProjectState";
+import type { Chapter } from "../steps/chapters";
 import type { VideoPlaybackRef } from "../VideoPlayback";
 import { AppFrameHeader } from "./AppFrameHeader";
 import { AppUpdateButton } from "./AppUpdateButton";
@@ -23,6 +26,7 @@ import { InstallMcp } from "./InstallMcp";
 
 type Props = {
 	projectRevision?: string;
+	shoot: ShootAgainControls;
 	t: ReturnType<typeof useI18n>["t"];
 	headerLeftControlsPaddingClass: string;
 	project: ReturnType<typeof useProjectState>;
@@ -51,7 +55,9 @@ type Props = {
 	handleExportDropdownClose: () => void;
 	handleCancelExport: () => void;
 	handleRetrySaveExport: () => void;
-	handleStartExportFromDropdown: () => void;
+	handleStartExportFromDropdown: (chapters?: readonly Chapter[]) => void;
+	onExportGuide?: () => void;
+	chapters?: readonly Chapter[];
 	revealExportedFile: () => void;
 	prepareExportForShare: () => Promise<string | undefined>;
 	onRequestShareSignIn: () => void;
@@ -92,6 +98,8 @@ export function EditorHeader(props: Props) {
 		handleCancelExport,
 		handleRetrySaveExport,
 		handleStartExportFromDropdown,
+		onExportGuide,
+		chapters,
 		revealExportedFile,
 	} = props;
 	const {
@@ -239,6 +247,7 @@ export function EditorHeader(props: Props) {
 					className="h-9 w-9 min-w-9"
 					onSignIn={props.onRequestFeedbackSignIn}
 				/>
+				<ShootAgainButton shoot={props.shoot} disabled={recordingUnavailable} />
 				<EditorExportMenu
 					t={t}
 					videoPlaybackRef={props.videoPlaybackRef}
@@ -255,6 +264,8 @@ export function EditorHeader(props: Props) {
 					handleCancelExport={handleCancelExport}
 					handleRetrySaveExport={handleRetrySaveExport}
 					handleStartExportFromDropdown={handleStartExportFromDropdown}
+					onExportGuide={onExportGuide}
+					chapters={chapters}
 					revealExportedFile={revealExportedFile}
 					onRecordNew={
 						project.projectBrowserOpen || recordingUnavailable

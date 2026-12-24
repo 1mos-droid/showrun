@@ -10,31 +10,37 @@ Showrun is an Electron desktop app (Linux, Windows, macOS) whose interface is a 
 
 ## Users
 
+- **Developers who ship desktop apps** and whose README demo goes out of date with every release. They come first when needs differ.
 - **Developers working with AI agents** who let Claude Code or another MCP client drive the desktop to record a demo of their app or tool.
 - **Makers recording by hand**: founders, developer-relations and product people who record a flow themselves and polish it in the editor.
-- **Teams sharing walkthroughs** who record a flow and send a link to teammates or customers through cloud sharing.
+- **Teams sharing walkthroughs** who record a flow and pass the video on to teammates or customers.
 
 ## Product Purpose
 
-Showrun records polished demo videos of the desktop. A person or an AI agent performs the demo; Showrun captures it and adds automatic zooms, cursor effects, backgrounds, webcam overlays, captions and annotations, then exports MP4 or GIF or shares a link. Success is a demo that looks edited without the user editing it.
+Showrun records polished demo videos of the desktop. A person or an AI agent performs the demo; Showrun captures it and adds automatic zooms, cursor effects, backgrounds, webcam overlays, captions and annotations, then exports a video, GIFs or a written guide. When the app changes, Showrun performs the same demo again and keeps the edits. Success is a demo that looks edited without the user editing it, and that stays true to the app.
 
 ## Positioning
+
+A demo you can shoot again. Other recorders make a video that is edited once. Showrun keeps the steps of a demo and what each one was on, plays them in the new version of the app, and moves every zoom, cut, note and blur to the same step.
 
 Agent-driven recording. A local MCP server lets an agent take screenshots, move the cursor, click, drag, scroll, type and start or stop recordings. The agent's input is captured like a person's, so its clicks get the same click effects and auto-zoom. A recorder without that control loop cannot make the same claim.
 
 ## Operating Context
 
-- The agent connects through the local MCP server (off unless `SHOWRUN_AGENT_CONTROL` is set, loopback only, token required); `agent-control.json` in the user data folder holds the connection details.
-- Agent control currently works on Linux with Hyprland, using ydotool, wtype and grim. Wayland screen sharing goes through the xdg portal picker; Showrun can install its own picker so an agent-chosen screen needs no manual confirmation.
-- Recording happens from the floating recording bar; editing, the project library, settings and sharing happen in the editor window.
+- The agent connects through the local MCP server (off unless desktop control is switched on or `SHOWRUN_AGENT_CONTROL` is set, loopback only, token required); `agent-control.json` in the user data folder holds the connection details.
+- Agent control works on Windows, macOS and Linux (X11, Hyprland, and GNOME, KDE and other Wayland desktops through the RemoteDesktop portal). On Wayland the person picks what to share in the system's dialog; on Hyprland Showrun can install its own picker so an agent-chosen screen needs no manual confirmation.
+- On Linux an agent can open a hidden screen and work there while the person goes on with their own work. The finished recording opens in the Showrun they see. The agent opens it, not Showrun, and it is never the default.
+- Recording happens from the floating recording bar; editing, the project library and settings happen in the editor window.
+- Released builds have no online service: no sign-in, no share links, nothing uploaded. Someone who runs their own service can build the app with it.
 
 ## Capabilities and Constraints
 
+- Every take that Showrun could follow has steps (`<video>.steps.json`). Shooting again always makes a new project and never changes the old one. What people type themselves is never saved, private text is asked for each time.
+- A demo can live in an app's repository as a script (`docs/demo-scripts.md`). A script can only click, type and wait.
 - Licensed AGPL-3.0. Source must stay published and the OpenScreen and Recordly notices kept.
 - Independent fork of Recordly, not affiliated with it. The Recordly name, logo and icon must not be used for Showrun (per Recordly's TRADEMARKS.md).
 - Some internal identifiers still carry Recordly names (the `recordly://` scheme, the `.recordly` project extension, internal class names); these are not user-facing branding.
-- Open decision: Showrun's own Plus tier and cloud sharing backend, pricing and billing are not yet defined. Do not present prices or plans as settled.
-- Agent control on platforms other than Linux/Hyprland is not built yet.
+- Showrun is free for everyone, also at work. Paid extras may come later, so never promise that everything stays free. The checkout inherited from Recordly stays in the code, switched off (`src/shared/paidPlans.ts`).
 
 ## Brand Commitments
 
@@ -45,6 +51,7 @@ Agent-driven recording. A local MCP server lets an agent take screenshots, move 
 ## Evidence on Hand
 
 - `public/auth/showrun-demo.mp4`, `showrun-banner-{light,dark}.png` and `showrun-demo.jpg` are rendered illustrations of an agent cursor in a mock window, not recordings of real use.
+- `demos/showrun.mp4` and `demos/showrun.gif` are a real recording of Showrun, made by Showrun from `demos/showrun.yaml`. Only waiting time is cut or sped up. The app in it, Taskbook, is this repository's own test app.
 - No customers, testimonials, usage numbers or press exist yet. Do not fabricate them.
 
 ## Product Principles

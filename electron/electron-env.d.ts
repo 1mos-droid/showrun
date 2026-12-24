@@ -763,7 +763,9 @@ interface Window {
 			error?: string;
 		}>;
 		onStopRecordingFromTray: (callback: () => void) => () => void;
-		onStartRecordingFromAgent: (callback: () => void) => () => void;
+		onStartRecordingFromAgent: (
+			callback: (options: import("../src/shared/agentStart").AgentStartOptions) => void,
+		) => () => void;
 		onRecordingStateChanged: (
 			callback: (state: { recording: boolean; sourceName: string }) => void,
 		) => () => void;
@@ -1286,6 +1288,9 @@ interface Window {
 		desktopControl?: (
 			enabled?: boolean,
 		) => Promise<import("../src/shared/desktopControl").DesktopControlStatus>;
+		shootAgain?: import("../src/shared/shootAgain").ShootAgainApi;
+		takeSteps?: import("../src/shared/takeSteps").TakeStepsApi;
+		exportFolder?: import("../src/shared/exportFolder").ExportFolderApi;
 		agentSettings?: (
 			action?: import("../src/shared/editorAgent").AgentAction,
 		) => Promise<import("../src/shared/editorAgent").AgentStatus>;

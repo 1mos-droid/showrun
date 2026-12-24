@@ -1,0 +1,94 @@
+{
+	"version": 2,
+	"target": {
+		"kind": "window",
+		"title": "Taskbook",
+		"size": {
+			"width": 960,
+			"height": 640
+		}
+	},
+	"steps": [
+		{
+			"id": "script-1",
+			"action": "chapter",
+			"note": "Create a project",
+			"startMs": 205,
+			"endMs": 205
+		},
+		{
+			"id": "script-2",
+			"action": "click",
+			"note": "Every project begins here.",
+			"label": "New project",
+			"count": 1,
+			"button": "left",
+			"at": {
+				"cx": 0.9036458333333334,
+				"cy": 0.058984375
+			},
+			"box": {
+				"x": 0.8479166666666667,
+				"y": 0.04609375,
+				"width": 0.11145833333333334,
+				"height": 0.02578125
+			},
+			"startMs": 1783,
+			"endMs": 2404,
+			"pressMs": 2328
+		},
+		{
+			"id": "script-3",
+			"action": "type",
+			"text": "Website",
+			"startMs": 3022,
+			"endMs": 3523,
+			"typedAt": {
+				"x": 0.31875,
+				"y": 0.46875,
+				"width": 0.06875,
+				"height": 0.028125
+			}
+		},
+		{
+			"id": "script-4",
+			"action": "click",
+			"note": "It is in the list right away.",
+			"label": "Create",
+			"count": 1,
+			"button": "left",
+			"at": {
+				"cx": 0.6440104166666667,
+				"cy": 0.580078125
+			},
+			"box": {
+				"x": 0.6135416666666667,
+				"y": 0.5703125,
+				"width": 0.0609375,
+				"height": 0.01953125
+			},
+			"startMs": 5031,
+			"endMs": 5696,
+			"pressMs": 5629
+		}
+	],
+	"labelsRead": true,
+	"still": [
+		{
+			"startMs": 0,
+			"endMs": 1750
+		},
+		{
+			"startMs": 2300,
+			"endMs": 3000
+		},
+		{
+			"startMs": 3300,
+			"endMs": 5000
+		},
+		{
+			"startMs": 5550,
+			"endMs": 7050
+		}
+	]
+}

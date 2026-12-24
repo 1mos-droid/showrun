@@ -10,11 +10,14 @@ import type { useEditorProjectController } from "../project/useEditorProjectCont
 import { normalizeProjectOverlayRegions } from "../projectOverlayRegionsNormalization";
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useTimelineState } from "../state/useTimelineState";
+import type { TakeSteps } from "../steps/useTakeSteps";
+import type { useWaitingTime } from "../steps/useWaitingTime";
 import { buildInteractionZoomSuggestions } from "../timeline/zoomSuggestionUtils";
 import { agentBatch } from "./agentBatch";
 import { agentCaptions } from "./agentCaptions";
 import { agentEffects } from "./agentEffects";
 import { changesProject, projectKey } from "./agentReview";
+import { agentSteps, countSteps, editedSteps } from "./agentSteps";
 import { agentTimeline, inspectAgentTimeline } from "./agentTimeline";
 import { agentWorkflow } from "./agentWorkflow";
 import type { useTimelineEditingController } from "./useTimelineEditingController";
@@ -38,6 +41,10 @@ interface Input {
 	snapshot: unknown;
 	ready: boolean;
 	busy: boolean;
+	/** Showrun still cuts waiting time out of a new recording. */
+	preparing?: boolean;
+	take: TakeSteps;
+	cutWaits: ReturnType<typeof useWaitingTime>["cutWaits"];
 	timeline: ReturnType<typeof useTimelineState>;
 	editing: ReturnType<typeof useTimelineEditingController>;
 	motion: ReturnType<typeof useAppearanceState>;
@@ -54,6 +61,9 @@ export function useEditorAgent({
 	snapshot,
 	ready,
 	busy,
+	preparing = false,
+	take,
+	cutWaits,
 	timeline: t,
 	editing,
 	motion,
@@ -82,6 +92,8 @@ export function useEditorAgent({
 	useLayoutEffect(
 		() =>
 			window.electronAPI.onAgentRequest?.(async (request, isActive) => {
+				if (request.kind === "steps")
+					return editedSteps(take.file, t.clipRegions, preparing || !take.isLoaded);
 				if (request.kind === "open") {
 					if (busy || importing)
 						return { error: "Wait for the editor to finish the current operation." };
@@ -111,10 +123,11 @@ export function useEditorAgent({
 						reviewId: request.conversationId,
 						ready,
 						revision,
-						busy: busy || importing,
+						busy: busy || importing || preparing,
 						canUndo: controller.history.canUndo,
 						canRedo: controller.history.canRedo,
 						...inspectAgentTimeline(t, motion),
+						...countSteps(take.file, t.clipRegions),
 						sourceTracks: editing.audio.sourceAudioTrackMeta.map((track) => track.id),
 						clips,
 						playing,
@@ -140,8 +153,12 @@ export function useEditorAgent({
 				if (request.revision !== revision)
 					return { error: "Project changed. Inspect the live editor again." };
 				if (busy || importing) return { error: "Finish the current export first." };
-				if (!ready && !(request.kind === "edit" && request.edit.action === "open"))
-					return { error: "Wait for the preview." };
+				const isOpening = request.kind === "edit" && request.edit.action === "open";
+				if (preparing && !isOpening)
+					return {
+						error: "Showrun is still cutting waiting time out of this new recording. Inspect again in a few seconds.",
+					};
+				if (!ready && !isOpening) return { error: "Wait for the preview." };
 				if (request.kind === "preview")
 					return agentPreview(request, () => current.current === revision);
 				if (request.kind === "export") return agentExport(request);
@@ -297,7 +314,7 @@ export function useEditorAgent({
 				async function runEdit(commitTranscription?: CommitTranscription) {
 					if (e.action === "batch")
 						return agentBatch(
-							{ t, editing, motion, nextLayer, addVideo, stillCurrent },
+							{ take, t, editing, motion, nextLayer, addVideo, stillCurrent },
 							e,
 						);
 					if (e.action === "effects") return agentEffects({ t, editing, nextLayer }, e);
@@ -305,7 +322,12 @@ export function useEditorAgent({
 						return agentWorkflow(controller, presets, projectPath, e, stillCurrent);
 					if (e.action === "timeline")
 						return agentTimeline(
-							{ t, editing, motion, nextLayer, addVideo, stillCurrent },
+							{ take, t, editing, motion, nextLayer, addVideo, stillCurrent },
+							e,
+						);
+					if (e.action === "steps")
+						return agentSteps(
+							{ take, t, crop: motion.cropRegion, cutWaits, stillCurrent },
 							e,
 						);
 					if (e.action === "captions")
@@ -514,10 +536,13 @@ export function useEditorAgent({
 							return { applied: e.action };
 						}
 						case "auto_zoom": {
+							const { depth } = e;
 							const result = buildInteractionZoomSuggestions({
 								clipRegions: clips,
 								totalMs: end,
 								cursorTelemetry: editing.cursor.normalizedCursorTelemetry,
+								typed: take.typed,
+								depth,
 								motion,
 							});
 							if (!result.suggestions.length)
@@ -525,9 +550,12 @@ export function useEditorAgent({
 							return apply(() => {
 								t.setZoomRegions([]);
 								t.setSelectedZoomId(null);
-								for (const { start, end, focus } of result.suggestions)
-									editing.zoomCommands.handleZoomSuggested({ start, end }, focus);
-								const depth = e.depth;
+								for (const { start, end, focus, mode } of result.suggestions)
+									editing.zoomCommands.handleZoomSuggested(
+										{ start, end },
+										focus,
+										mode,
+									);
 								if (depth)
 									t.setZoomRegions((regions) =>
 										regions.map((r) => ({ ...r, depth })),
@@ -582,6 +610,9 @@ export function useEditorAgent({
 			path,
 			revision,
 			busy,
+			preparing,
+			take,
+			cutWaits,
 			ready,
 			editing,
 			motion,

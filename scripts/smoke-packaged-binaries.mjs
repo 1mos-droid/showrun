@@ -210,6 +210,7 @@ function getExpectedNativeHelperFiles(archTag) {
 				label: "Native cursor monitor helper",
 				executable: true,
 			},
+			{ name: "showrun-input", label: "Pointer and keyboard helper", executable: true },
 			{ name: "whisper-cli", label: "Whisper CLI runtime", executable: true },
 			{ name: "whisper-runtime.json", label: "Whisper runtime manifest" },
 		];
@@ -282,6 +283,17 @@ function verifyParakeetRuntime(unpackedRoot, { platform, arch }) {
 	}
 }
 
+/** The files electron/agent/textReader.ts opens when Tesseract is not installed. */
+function verifyTextReader(unpackedRoot) {
+	const modules = path.join(unpackedRoot, "node_modules");
+	for (const [file, label] of [
+		["tesseract.js-core/tesseract-core-simd-lstm.js", "text reader"],
+		["tesseract.js-core/tesseract-core-simd-lstm.wasm", "text reader engine"],
+		["@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz", "text reader English data"],
+	])
+		assertFile(path.join(modules, file), label);
+}
+
 function verifyNativeHelpers(unpackedRoot) {
 	const nativeBinRoot = path.join(unpackedRoot, "electron", "native", "bin");
 	if (!existsSync(nativeBinRoot)) {
@@ -326,6 +338,7 @@ for (const unpackedRoot of unpackedRoots) {
 	assertPackagedAppExecutable(unpackedRoot);
 	const target = await verifyFfmpeg(unpackedRoot);
 	verifyParakeetRuntime(unpackedRoot, target);
+	verifyTextReader(unpackedRoot);
 	verifyNativeHelpers(unpackedRoot);
 }
 

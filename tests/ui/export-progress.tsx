@@ -6,6 +6,7 @@ import { useExportSettings } from "@/components/video-editor/export/useExportSet
 import { useExportStatusViewModel } from "@/components/video-editor/export/useExportStatusViewModel";
 import { EditorExportMenu } from "@/components/video-editor/layout/EditorExportMenu";
 import { I18nProvider, useI18n } from "@/contexts/I18nContext";
+import { ShortcutsProvider } from "@/contexts/ShortcutsContext";
 import type { ExportProgress } from "@/lib/exporter";
 import { fixturePlusStatus } from "./fixturePlusStatus";
 import "@/index.css";
@@ -53,7 +54,10 @@ function Fixture() {
 	useEffect(() => {
 		exportSettings.setPublishDestination(query.has("link") ? "link" : "local");
 		exportSettings.setExportPipelineModel(query.has("legacy") ? "legacy" : "modern");
-		if (query.has("gif")) exportSettings.setExportFormat("gif");
+		if (query.has("gif")) {
+			exportSettings.setExportFormat("gif");
+			exportSession.setOutput("gif");
+		}
 		exportSession.setShowExportDropdown(true);
 		exportSession.setIsExporting(!query.has("link"));
 		exportSession.setIsOptimizingGif(query.has("optimizing"));
@@ -81,6 +85,7 @@ function Fixture() {
 		exportSettings.setExportPipelineModel,
 		exportSettings.setExportFormat,
 		exportSession.setShowExportDropdown,
+		exportSession.setOutput,
 		exportSession.setIsExporting,
 		exportSession.setIsOptimizingGif,
 		exportSession.setExportProgress,
@@ -164,6 +169,8 @@ function Fixture() {
 
 createRoot(document.getElementById("root")!).render(
 	<I18nProvider>
-		<Fixture />
+		<ShortcutsProvider>
+			<Fixture />
+		</ShortcutsProvider>
 	</I18nProvider>,
 );

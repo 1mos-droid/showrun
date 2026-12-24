@@ -2,10 +2,10 @@ import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { GIF_TARGET_RATIO } from "../../../src/shared/gifTarget";
 
 export const MAX_GIF_OPTIMIZATION_BYTES = 512 * 1024 * 1024;
 const DEFAULT_TIMEOUT_MS = 60_000;
-const TARGET_RATIO = 0.1;
 const MIN_LONG_EDGE = 320;
 
 /** Predict the next resolution from measured bytes, with a small safety margin.
@@ -186,7 +186,7 @@ export interface GifCompressionOptions {
 	timeoutMs?: number;
 }
 
-/** Target 90% smaller using a shared 64-color palette and measured resolution steps.
+/** Aims for half the size, using a shared 64-color palette and measured resolution steps.
  * Preserve every frame, its exact delay, and looping; never return a larger GIF. */
 export async function compressGifBuffer(
 	input: Uint8Array,
@@ -276,7 +276,7 @@ export async function compressGifBuffer(
 			"1",
 			palettePath,
 		]);
-		const targetBytes = Math.max(1, Math.floor(input.byteLength * TARGET_RATIO));
+		const targetBytes = Math.max(1, Math.floor(input.byteLength * GIF_TARGET_RATIO));
 		let dimensions = { width: metadata.width, height: metadata.height };
 		// Keep the original source and palette for each pass: no cumulative resampling.
 		// Most exports need only the full-size pass and one predicted smaller size.

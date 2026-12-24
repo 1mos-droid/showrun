@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CursorTelemetryPoint, ZoomRegion } from "../types";
+import type { CropRegion, CursorTelemetryPoint, ZoomRegion } from "../types";
 import { createCursorFollowCameraState } from "./cursorFollowCamera";
 import { resolveSceneZoomTarget } from "./sceneMotion";
 
@@ -30,6 +30,75 @@ const cursorTelemetry: CursorTelemetryPoint[] = [
 ];
 
 describe("automatic zoom camera lifecycle", () => {
+	it("sets off for the next click before a quick hand does", () => {
+		const zoom: ZoomRegion = {
+			id: "click",
+			startMs: 1000,
+			endMs: 4000,
+			depth: 3,
+			mode: "auto",
+			focus: { cx: 0.9, cy: 0.1 },
+		};
+		// The hand rests in the lower left until right before the click in the upper right.
+		const cursorTelemetry: CursorTelemetryPoint[] = [
+			{ timeMs: 0, cx: 0.2, cy: 0.8 },
+			{ timeMs: 1400, cx: 0.2, cy: 0.8 },
+			{ timeMs: 1480, cx: 0.9, cy: 0.1 },
+			{ timeMs: 1500, cx: 0.9, cy: 0.1, interactionType: "click" },
+			{ timeMs: 1560, cx: 0.9, cy: 0.1, interactionType: "mouseup" },
+		];
+		const sample = (settings: { sourceCrop?: CropRegion } = {}) =>
+			[1050, 1300, 1499].map(
+				(timeMs) =>
+					resolveSceneZoomTarget({
+						zoomRegions: [zoom],
+						timeMs,
+						cursorTelemetry,
+						cursorFollowCamera: createCursorFollowCameraState(),
+						...settings,
+					}).focus,
+			);
+		const upperRight = { cx: 1 - 1 / 3.6, cy: 1 / 3.6 };
+		for (const focus of sample()) expect(focus).toEqual(upperRight);
+
+		// A crop that hides the clicked place leaves the camera with the cursor.
+		const [first] = sample({ sourceCrop: { x: 0, y: 0.2, width: 0.8, height: 0.8 } });
+		expect(first.cx).toBeLessThan(0.5);
+	});
+
+	it("knows across a cut where the next click is", () => {
+		const zoom: ZoomRegion = {
+			id: "cut",
+			startMs: 500,
+			endMs: 4000,
+			depth: 3,
+			mode: "auto",
+			focus: { cx: 0.1, cy: 0.1 },
+		};
+		const cursorFollowCamera = createCursorFollowCameraState();
+		const focusAt = (timeMs: number, cursorTimeMs: number) =>
+			resolveSceneZoomTarget({
+				zoomRegions: [zoom],
+				timeMs,
+				cursorTimeMs,
+				cursorFollowCamera,
+				cursorTelemetry: [
+					{ timeMs: 0, cx: 0.1, cy: 0.1 },
+					{ timeMs: 8200, cx: 0.1, cy: 0.1 },
+					{ timeMs: 8390, cx: 0.9, cy: 0.9 },
+					{ timeMs: 8400, cx: 0.9, cy: 0.9, interactionType: "click" },
+				],
+				// Six seconds of waiting are gone.
+				clipRegions: [
+					{ id: "a", startMs: 0, endMs: 2000, sourceStartMs: 0, speed: 1 },
+					{ id: "b", startMs: 2000, endMs: 5000, sourceStartMs: 8000, speed: 1 },
+				],
+			}).focus;
+		expect(focusAt(1600, 1600).cx).toBeCloseTo(1 / 3.6);
+		expect(focusAt(1750, 1750).cx).toBeCloseTo(1 - 1 / 3.6);
+		expect(focusAt(2100, 8100).cx).toBeCloseTo(1 - 1 / 3.6);
+	});
+
 	it("freezes shallow automatic framing on exit even when full zoom was never reached", () => {
 		const camera = createCursorFollowCameraState();
 		const zoom: ZoomRegion = {

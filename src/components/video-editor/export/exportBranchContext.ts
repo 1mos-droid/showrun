@@ -5,10 +5,19 @@ import type { createExportDiagnostics } from "@/lib/feedback/exportDiagnostics";
 import type { createSmokeExportProgressSampler } from "../smokeExportProgress";
 import type { PendingExportSave } from "./exportPersistence";
 import type { ExportRunnerInput } from "./exportRunnerSupport";
+import type { VideoPart } from "./videoPart";
+
+export type ExportOptions = {
+	destination?: "download" | "share";
+	agentOutputPath?: string;
+	/** Makes a GIF of every one of these parts, in a folder of their own. */
+	parts?: { folder: string; files: VideoPart[] };
+};
+
 export interface ExportBranchContext {
 	input: ExportRunnerInput & { videoPath: string };
 	settings: ExportSettings;
-	options?: { destination?: "download" | "share"; agentOutputPath?: string };
+	options?: ExportOptions;
 	billingRef: RefObject<ReturnType<typeof useOptionalBilling>>;
 	previewWidth: number;
 	previewHeight: number;

@@ -1,5 +1,6 @@
 import { flushSync } from "react-dom";
 import type { WorkflowEdit } from "@/shared/editorAgent";
+import { SHARE_LINKS_AVAILABLE } from "@/shared/onlineServices";
 import type { useVideoEditorPresets } from "../presets/useVideoEditorPresets";
 import type { useEditorProjectController } from "../project/useEditorProjectController";
 import { projectKey, reviewChanges } from "./agentReview";
@@ -88,6 +89,10 @@ export async function agentWorkflow(
 		}
 		case "request_share":
 		case "share_status": {
+			if (!SHARE_LINKS_AVAILABLE)
+				return {
+					error: "This build of Showrun has no online sharing. Export the video instead.",
+				};
 			const detail: ShareEvent = { path, open: edit.op === "request_share" };
 			window.dispatchEvent(new CustomEvent("recordly-agent-share", { detail }));
 			return detail.result ?? { error: "Open the editor before sharing." };

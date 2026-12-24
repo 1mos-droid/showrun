@@ -24,6 +24,9 @@ import { useAppearanceState } from "./state/useAppearanceState";
 import { useEditorUiState } from "./state/useEditorUiState";
 import { useProjectState } from "./state/useProjectState";
 import { useTimelineState } from "./state/useTimelineState";
+import { useTakeSteps } from "./steps/useTakeSteps";
+import { useTypedPlaces } from "./steps/useTypedPlaces";
+import { useWaitingTime } from "./steps/useWaitingTime";
 import { useNvidiaCudaExportOptIn } from "./useNvidiaCudaExportOptIn";
 import { getEffectiveNativeAspectRatio } from "./videoPlayback/playbackTypes";
 import { getSourceVideoDimensions } from "./videoPlayback/sourceVideoDimensions";
@@ -235,6 +238,7 @@ function VideoEditorContent({
 		importedMediaPath,
 		project,
 		appearance,
+		effectiveShowCursor,
 		timeline,
 		initialPreferences: initialEditorPreferences,
 		captureSourceKind: sessionCaptureSourceKind,
@@ -323,6 +327,7 @@ function VideoEditorContent({
 	} = editing;
 	const { effectiveSpeedRegions, effectiveZoomRegions } = projection;
 
+	const takeSteps = useTakeSteps(videoSourcePath);
 	const exportController = useEditorExportController({
 		t,
 		projectName: projectController.snapshot.projectDisplayName,
@@ -354,9 +359,36 @@ function VideoEditorContent({
 		captionSidecarPayload,
 		experimentalNvidiaCudaExport,
 		nvidiaCudaExportAvailable,
+		take: takeSteps,
 	});
 	const library = useRecordingLibrary(project, timeline, ui, appearance);
+	const areTypedPlacesKnown = useTypedPlaces(
+		takeSteps,
+		videoSourcePath,
+		!project.openedSavedProject,
+	);
+	const [zoomsSettledFor, setZoomsSettledFor] = useState<string | null>(null);
+	const waitingTime = useWaitingTime({
+		take: takeSteps,
+		timeline,
+		nextLayer: nextAnnotationZIndexRef,
+		sourcePath: videoSourcePath,
+		isSavedProject: project.openedSavedProject,
+		isReady: isPreviewReady && !loading && !error && clipInitializedRef.current,
+		isExporting: exportSession.isExporting,
+		hasWebcam: appearance.webcam.enabled && Boolean(appearance.webcam.sourcePath),
+		durationMs: duration * 1000,
+		currentMs: currentTime * 1000,
+		seek: (ms) => editing.playback.handleSeek(ms / 1000),
+		areTypedPlacesKnown,
+		zoomsSettledFor,
+		isAutomatic: appearance.autoCutWaiting,
+		setAutomatic: appearance.setAutoCutWaiting,
+	});
 	useEditorAgent({
+		preparing: waitingTime.isPreparing,
+		take: takeSteps,
+		cutWaits: waitingTime.cutWaits,
 		addVideo: library.addToTimeline,
 		importing: Boolean(library.importing),
 		controller: projectController,
@@ -426,6 +458,10 @@ function VideoEditorContent({
 			library={library}
 			t={t}
 			project={project}
+			takeSteps={takeSteps}
+			areTypedPlacesKnown={areTypedPlacesKnown}
+			cutWaits={waitingTime.cutWaits}
+			onAutomaticZoomsSettled={setZoomsSettledFor}
 			appearance={appearance}
 			timeline={timeline}
 			ui={ui}

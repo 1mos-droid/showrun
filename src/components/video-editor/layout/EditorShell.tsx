@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { LoadingTransition } from "@/components/ui/loading-transition";
 import { Toaster } from "@/components/ui/toast";
 import type { useI18n } from "@/contexts/I18nContext";
+import { useLatestCallback } from "@/hooks/useLatestCallback";
 import { getStartupView } from "@/lib/startupView";
 import { RECORDING_DRAG_TYPE } from "@/types/recordingLibrary";
 import { getProjectShareRevision } from "../cloud/projectShareLinks";
@@ -30,13 +31,21 @@ import type { useVideoEditorPresets } from "../presets/useVideoEditorPresets";
 import { isMissingProjectRecording } from "../project/projectLoadError";
 import type { useEditorProjectController } from "../project/useEditorProjectController";
 import { resolveVideoUrl } from "../projectPersistence";
+import { isAct } from "../reshoot/matchSteps";
 import { SettingsPanel } from "../SettingsPanel";
+import { ShootAgainDialog } from "../shoot/ShootAgainDialog";
+import { useSaveScript } from "../shoot/useSaveScript";
+import { useShootAgain } from "../shoot/useShootAgain";
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useEditorUiState } from "../state/useEditorUiState";
 import type { useProjectState } from "../state/useProjectState";
 import type { useTimelineState } from "../state/useTimelineState";
+import { StepsPanel } from "../steps/StepsPanel";
+import { useStepResults } from "../steps/useStepResults";
+import type { TakeSteps } from "../steps/useTakeSteps";
+import type { useWaitingTime } from "../steps/useWaitingTime";
 import { AutoZoomNudgeContext, useAutoZoomNudge } from "../timeline/useAutoZoomNudge";
-import type { EditorEffectSection } from "../types";
+import { type EditorEffectSection, mapSourceTimeToTimelineTime } from "../types";
 import { AppSettingsDialog } from "./AppSettingsDialog";
 import { EditorDialogs } from "./EditorDialogs";
 import { EditorHeader } from "./EditorHeader";
@@ -54,6 +63,12 @@ type Props = {
 	library: ReturnType<typeof useRecordingLibrary>;
 	t: ReturnType<typeof useI18n>["t"];
 	project: ReturnType<typeof useProjectState>;
+	takeSteps: TakeSteps;
+	/** Where text was typed is known, or nobody waits for it any longer. */
+	areTypedPlacesKnown: boolean;
+	cutWaits: ReturnType<typeof useWaitingTime>["cutWaits"];
+	/** Every zoom that Showrun adds to a new recording by itself is there. */
+	onAutomaticZoomsSettled: (sourcePath: string) => void;
 	appearance: ReturnType<typeof useAppearanceState>;
 	timeline: ReturnType<typeof useTimelineState>;
 	ui: ReturnType<typeof useEditorUiState>;
@@ -129,6 +144,7 @@ export function EditorShell(props: Props) {
 	const {
 		t,
 		project,
+		takeSteps,
 		appearance,
 		timeline,
 		ui,
@@ -232,13 +248,19 @@ export function EditorShell(props: Props) {
 		enabled: appearance.autoApplyFreshRecordingAutoZooms,
 		setEnabled: appearance.setAutoApplyFreshRecordingAutoZooms,
 		removeZooms: editing.zoomCommands.handleZoomDelete,
+		onSettled: props.onAutomaticZoomsSettled,
 		sourcePath: project.videoSourcePath,
-		ready: !project.loading && ui.isPreviewReady && ui.clipInitializedRef.current,
+		ready:
+			!project.loading &&
+			ui.isPreviewReady &&
+			ui.clipInitializedRef.current &&
+			props.areTypedPlacesKnown,
 		isSavedProject: project.openedSavedProject,
 		totalMs: ui.duration * 1000,
 		clipRegions: timeline.clipRegions,
 		zoomRegions: timeline.zoomRegions,
 		cursorTelemetry: editing.cursor.normalizedCursorTelemetry,
+		typed: takeSteps.typed,
 		recordingZoomMarkers: editing.cursor.recordingZoomMarkers,
 		cursorTelemetrySourcePath: timeline.cursorTelemetrySourcePath,
 		motion: appearance,
@@ -323,6 +345,39 @@ export function EditorShell(props: Props) {
 		openActions,
 		hasUnsavedChanges,
 	} = projectController;
+	const { saveProject } = saveActions;
+	const { videoPlaybackRef, setIsPlaying } = ui;
+	const showSteps = useLatestCallback(() => selectInspectorSection("steps"));
+	const stepResults = useStepResults({
+		take: takeSteps,
+		timeline,
+		isOpen: ui.activeEffectSection === "steps",
+		cutWaits: props.cutWaits,
+	});
+	/** The main process works with the saved project. */
+	const prepare = useCallback(async () => {
+		videoPlaybackRef.current?.pause();
+		setIsPlaying(false);
+		return saveProject(false, {
+			remountPreviewAfterSave: false,
+			refreshLibraryAfterSave: false,
+		});
+	}, [videoPlaybackRef, setIsPlaying, saveProject]);
+	const shoot = useShootAgain({
+		steps: takeSteps.file,
+		projectPath: project.currentProjectPath,
+		isReady: !editorLoading && !project.projectBrowserOpen,
+		prepare,
+		openProject: openActions.handleOpenProjectFromLibrary,
+		showSteps,
+	});
+	const script = useSaveScript({ steps: takeSteps.file, prepare, showSteps });
+	const beginShooting = useLatestCallback(() => void shoot.begin());
+	const showRecordingAt = useLatestCallback((ms: number) =>
+		editing.playback.handleTimelineSeek(
+			mapSourceTimeToTimelineTime(ms, timeline.clipRegions) / 1000,
+		),
+	);
 	const missingRecordingProjectPath =
 		project.error && isMissingProjectRecording(project.error)
 			? project.currentProjectPath
@@ -360,6 +415,7 @@ export function EditorShell(props: Props) {
 		handleSelectAnnotation,
 	} = editing;
 	const { dialogActions, status: exportStatus } = exportController;
+	const canExportGuide = Boolean(takeSteps.file?.steps.some(isAct) && ui.isPreviewReady);
 	const { timelineRef } = ui;
 	const clearAllZooms = useCallback(() => timelineRef.current?.clearAllZooms(), [timelineRef]);
 	const dashboardSettingsContent = useMemo(
@@ -484,8 +540,12 @@ export function EditorShell(props: Props) {
 				// timeline from mounting cursor, wallpaper and preview work.
 				deferContent={project.projectBrowserOpen && !project.videoPath}
 				fallback={
-					(project.loading && props.launchingSavedProject) ||
-					(awaitingEditorFrame && project.currentProjectPath) ? (
+					shoot.status?.phase === "saving" && !shoot.status.inBrowser ? (
+						<ProjectLoadingStatus
+							label={t("shootAgain.saving", "Moving your edits to the new take…")}
+						/>
+					) : (project.loading && props.launchingSavedProject) ||
+						(awaitingEditorFrame && project.currentProjectPath) ? (
 						<ProjectLoadingStatus />
 					) : !awaitingEditorFrame && getStartupView() === "home" ? (
 						<HomeLoadingSkeleton />
@@ -498,6 +558,7 @@ export function EditorShell(props: Props) {
 				<div className="flex h-screen flex-col overflow-hidden bg-editor-bg text-foreground selection:bg-accent/20">
 					<EditorHeader
 						t={t}
+						shoot={shoot}
 						headerLeftControlsPaddingClass={headerLeftControlsPaddingClass}
 						project={project}
 						projectRevision={projectShareRevision}
@@ -529,6 +590,10 @@ export function EditorShell(props: Props) {
 						handleCancelExport={dialogActions.handleCancelExport}
 						handleRetrySaveExport={dialogActions.handleRetrySaveExport}
 						handleStartExportFromDropdown={dialogActions.handleStartExportFromDropdown}
+						onExportGuide={canExportGuide ? exportController.exportGuide : undefined}
+						chapters={
+							stepResults.chapters.length > 1 ? stepResults.chapters : undefined
+						}
 						prepareExportForShare={dialogActions.prepareExportForShare}
 						onRequestShareSignIn={() =>
 							requestSignIn(auth.user ? "reauthenticate" : "share", "share")
@@ -606,6 +671,32 @@ export function EditorShell(props: Props) {
 										/>
 									) : undefined
 								}
+								stepsPanel={
+									takeSteps.file && (
+										<StepsPanel
+											key={project.videoSourcePath}
+											take={takeSteps}
+											file={takeSteps.file}
+											results={stepResults}
+											clips={timeline.clipRegions}
+											currentTime={ui.currentTime}
+											isPlaying={ui.isPlaying}
+											endMs={ui.duration * 1000}
+											onShow={showRecordingAt}
+											onShoot={shoot.isPossible ? beginShooting : undefined}
+											onSaveScript={
+												shoot.isPossible ? script.save : undefined
+											}
+											isSavingScript={script.isSaving}
+											isExporting={exportSession.isExporting}
+											onMakeGuide={
+												canExportGuide
+													? exportController.exportGuide
+													: undefined
+											}
+										/>
+									)
+								}
 								t={t}
 								activeSection={ui.activeEffectSection}
 								setActiveSection={selectInspectorSection}
@@ -671,6 +762,7 @@ export function EditorShell(props: Props) {
 						<AutoZoomNudgeContext.Provider value={shouldNudgeAutoZooms}>
 							<EditorTimelinePanel
 								history={history}
+								typed={takeSteps.typed}
 								getAnnotationPlacement={() =>
 									ui.videoPlaybackRef.current?.getAnnotationPlacement?.() ?? null
 								}
@@ -751,6 +843,7 @@ export function EditorShell(props: Props) {
 				onAuthenticated={handleAuthenticated}
 			/>
 			{editorDialogs}
+			<ShootAgainDialog shoot={shoot} />
 			{onboarding}
 			<Toaster className="pointer-events-auto" />
 		</>

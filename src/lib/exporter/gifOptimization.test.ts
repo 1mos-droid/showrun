@@ -32,12 +32,14 @@ describe("FFmpeg GIF compression", () => {
 			savedBytes: 40,
 			reductionPercent: 40,
 			status: "optimized",
-			targetBytes: 10,
+			targetBytes: 50,
 			targetReached: false,
 		});
 		expect(run.mock.calls[0][0]).toEqual(expect.any(String));
 	});
-	it.each([100, 101])("reports the 10% target accurately for %i output bytes", async (size) => {
+	it.each([
+		500, 501,
+	])("reports the target of half the size accurately for %i output bytes", async (size) => {
 		bridge(async () => ({ success: true, data: bytes(size, 320, 240) }));
 		const output = await optimizeGif(new Blob([bytes(1000)]));
 		expect(output).toMatchObject({
@@ -45,8 +47,8 @@ describe("FFmpeg GIF compression", () => {
 			originalHeight: 600,
 			outputWidth: 320,
 			outputHeight: 240,
-			targetBytes: 100,
-			targetReached: size === 100,
+			targetBytes: 500,
+			targetReached: size === 500,
 			status: "optimized",
 		});
 	});

@@ -45,6 +45,8 @@ export interface CursorFollowConfig {
 	 */
 	snapToEdgesRatio: number;
 	sourceCrop?: CropRegion;
+	/** Where the next click will be, once the camera has to set off for it. */
+	comingClick?: ZoomFocus | null;
 }
 
 export const DEFAULT_CURSOR_FOLLOW_CONFIG: CursorFollowConfig = {
@@ -169,10 +171,12 @@ export function computeCursorFollowFocus(
 		return clampedRegionFocus;
 	}
 
-	const sourceCursorPos = interpolateCursorPosition(cursorSamples, timeMs);
-	const cursorPos = sourceCursorPos
-		? projectCursorPositionToViewport(sourceCursorPos, config.sourceCrop)
-		: null;
+	const project = (position: ZoomFocus | null | undefined) =>
+		position ? projectCursorPositionToViewport(position, config.sourceCrop) : null;
+	const comingClick = project(config.comingClick);
+	const cursorPos = comingClick?.visible
+		? comingClick
+		: project(interpolateCursorPosition(cursorSamples, timeMs));
 	// Hidden cursor movement outside the crop must not steer the visible camera.
 	if (!cursorPos?.visible) {
 		if (state.initialized) {

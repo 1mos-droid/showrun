@@ -42,6 +42,19 @@ test("MCP and desktop requests agree on individually granted capabilities", () =
 			true,
 		],
 		["trash", "trash_project", { kind: "trash" }],
+		["read", "read_steps", { kind: "edit", edit: { action: "steps", op: "read" } }, true],
+		["edit", "edit_steps", { kind: "edit", edit: { action: "steps", op: "edit" } }],
+		[
+			"edit",
+			"cut_waiting_time",
+			{ kind: "edit", edit: { action: "steps", op: "cut_waiting" } },
+		],
+		[
+			"edit",
+			"captions_from_notes",
+			{ kind: "edit", edit: { action: "steps", op: "captions" } },
+		],
+		["export", "export_guide", { kind: "export", format: "guide" }],
 	];
 	for (const capability of ["edit", "export", "capture", "demo", "share", "trash"]) {
 		const selected = new Set(["read", capability]);

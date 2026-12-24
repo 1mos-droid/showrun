@@ -1,8 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 
 const exec = vi.hoisted(() => vi.fn());
+const readX11WindowBounds = vi.hoisted(() => vi.fn());
 vi.mock("node:child_process", () => ({ execFile: exec }));
 vi.mock("node:util", () => ({ promisify: () => exec }));
+vi.mock("./x11Window", () => ({ readX11WindowBounds }));
 vi.mock("../paths/binaries", () => ({ ensureNativeWindowListBinary: vi.fn() }));
 vi.mock("../utils", () => ({
 	parseWindowId: (id: string) =>
@@ -74,6 +76,15 @@ it("does not track a different same-title X11 window after the selected window d
 	exec.mockReset().mockRejectedValue(new Error("No such window"));
 	expect(await resolveLinuxWindowBounds({ id: "window:101:0", name: "Document" })).toBeNull();
 	expect(exec).toHaveBeenCalledExactlyOnceWith("xwininfo", ["-id", "101"], { timeout: 1500 });
+});
+it("asks the X server itself when xwininfo isn't installed", async () => {
+	exec.mockReset().mockRejectedValue(Object.assign(new Error("spawn"), { code: "ENOENT" }));
+	const bounds = { x: 40, y: 60, width: 960, height: 640 };
+	readX11WindowBounds.mockResolvedValueOnce(bounds);
+	expect(await resolveLinuxWindowBounds({ id: "window:101:0", name: "Document" })).toEqual(
+		bounds,
+	);
+	expect(readX11WindowBounds).toHaveBeenCalledExactlyOnceWith(101);
 });
 it("returns live X11 bounds by ID", async () => {
 	exec.mockReset().mockResolvedValue({

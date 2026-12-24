@@ -1,21 +1,25 @@
 import { type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
-import type { ExportProgress } from "@/lib/exporter";
+import type { ExportFormat, ExportProgress } from "@/lib/exporter";
 import type { GifOptimizationSummary } from "@/lib/exporter/gifOptimization";
 import { resolveExportProgressUpdate, resolveSavingExportProgress } from "../exportProgressState";
 import type { PendingExportSave } from "./exportPersistence";
-import type { GifSizeEstimateState } from "./useGifSizeEstimate";
 
 export type CancelableExporter = { cancel(): void };
+/** What an export makes. */
+export type ExportOutput = ExportFormat | "guide";
 
 export function useExportSession() {
 	const exportIdentityRef = useRef<
 		import("../dashboard/libraryExportHistory").LibraryExportIdentity | null
 	>(null);
 	const [mp4SizeEstimate, setMp4SizeEstimate] = useState<number | null>(null);
-	const [gifSizeEstimate, setGifSizeEstimate] = useState<GifSizeEstimateState | null>(null);
 	const [gifOptimization, setGifOptimization] = useState<GifOptimizationSummary | null>(null);
 	const [isOptimizingGif, setIsOptimizingGif] = useState(false);
 	const [isExporting, setIsExporting] = useState(false);
+	/** What the last export makes. An agent can ask for something else than the menu shows. */
+	const [output, setOutput] = useState<ExportOutput>("mp4");
+	/** Which one of several files is being made. */
+	const [part, setPart] = useState<{ number: number; count: number } | null>(null);
 	const [exportProgress, updateExportProgress] = useState<ExportProgress | null>(null);
 	const setExportProgress = useCallback((update: SetStateAction<ExportProgress | null>) => {
 		updateExportProgress((previous) =>
@@ -58,14 +62,16 @@ export function useExportSession() {
 		exportIdentityRef,
 		mp4SizeEstimate,
 		setMp4SizeEstimate,
-		gifSizeEstimate,
-		setGifSizeEstimate,
 		gifOptimization,
 		setGifOptimization,
 		isOptimizingGif,
 		setIsOptimizingGif,
 		isExporting,
 		setIsExporting,
+		output,
+		setOutput,
+		part,
+		setPart,
 		exportProgress,
 		setExportProgress,
 		exportError,

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BillingSessionProvider, useOptionalBilling } from "@/components/billing/BillingProvider";
 import { EditorExportMenu } from "@/components/video-editor/layout/EditorExportMenu";
 import { I18nProvider, useI18n } from "@/contexts/I18nContext";
+import { ShortcutsProvider } from "@/contexts/ShortcutsContext";
 import "@/index.css";
 import { CloudShareButton } from "@/components/video-editor/cloud/CloudShareButton";
 import { removeProjectShareLinksByUrl } from "@/components/video-editor/cloud/projectShareLinks";
@@ -120,6 +121,7 @@ function Preview() {
 			setShowExportDropdown: setOpen,
 			exportProgress: { percentage },
 			isExporting,
+			output: "mp4",
 			exportError: new URLSearchParams(location.search).has("export-error")
 				? "[VIDEO_DECODE_ENCODING_ERROR] sourceTimeSec=0.500"
 				: undefined,
@@ -250,14 +252,16 @@ function Preview() {
 }
 createRoot(document.getElementById("root")!).render(
 	<I18nProvider>
-		{freePlan ? (
-			<BillingSessionProvider
-				auth={{ user: fixtureUser, accessToken: "fixture", loading: false }}
-			>
+		<ShortcutsProvider>
+			{freePlan ? (
+				<BillingSessionProvider
+					auth={{ user: fixtureUser, accessToken: "fixture", loading: false }}
+				>
+					<Preview />
+				</BillingSessionProvider>
+			) : (
 				<Preview />
-			</BillingSessionProvider>
-		) : (
-			<Preview />
-		)}
+			)}
+		</ShortcutsProvider>
 	</I18nProvider>,
 );

@@ -24,6 +24,8 @@ function rendererServer(serverPort: number, production: boolean) {
 			VITE_SUPABASE_URL: "https://auth.recordly.test",
 			VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_ui_test",
 			VITE_OAUTH_FLOW_ID_REDIRECTS: "false",
+			// Off in the app. These tests keep the parked checkout screens working.
+			VITE_PAID_PLANS: "1",
 			...(production
 				? { VITE_CLOUD_SHARE_ENDPOINT: "https://billing.recordly.test/api/upload" }
 				: {}),

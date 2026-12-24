@@ -129,6 +129,8 @@ export function useEditorSettingsPanelProps(input: Input): ComponentProps<typeof
 		connectZooms: appearance.connectZooms,
 		autoApplyFreshRecordingAutoZooms: appearance.autoApplyFreshRecordingAutoZooms,
 		onAutoApplyFreshRecordingAutoZoomsChange: appearance.setAutoApplyFreshRecordingAutoZooms,
+		autoCutWaiting: appearance.autoCutWaiting,
+		onAutoCutWaitingChange: appearance.setAutoCutWaiting,
 		onConnectZoomsChange: appearance.setConnectZooms,
 		zoomInDurationMs: appearance.zoomInDurationMs,
 		onZoomInDurationMsChange: appearance.setZoomInDurationMs,

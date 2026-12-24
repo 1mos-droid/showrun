@@ -1,14 +1,20 @@
+import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { desktopCapturer, nativeImage, screen } from "electron";
-import { getNativeMacWindowSources } from "../ipc/cursor/bounds";
+import type { ScreenPart } from "../../src/shared/shootAgain";
+import { resolveLinuxWindowBounds, resolveMacWindowBounds } from "../ipc/cursor/bounds";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
-import { getLinuxPortalCaptureBinaryPath } from "../ipc/paths/binaries";
+import { toDesktopPoints } from "../ipc/cursor/telemetry";
+import { ensureMacInputBinary, getLinuxPortalCaptureBinaryPath } from "../ipc/paths/binaries";
 import { broadcastSelectedSourceChange, getDesktopSources } from "../ipc/register/sources";
+import { createAreaSource, supportsAreaCapture, validateAreaOnDisplay } from "../ipc/sourceArea";
 import { setSelectedSource } from "../ipc/state";
-import { parseWindowId } from "../ipc/utils";
+import { resizeCaptureWindow } from "../ipc/windowResize";
+import { resolveWindowsWindowBounds } from "../ipc/windowsWindowControl";
 import { desktopKind } from "./desktopKind";
 import { type AgentDesktop, ElectronDesktop, type InputDriver } from "./electronDesktop";
 import { HyprlandDesktop } from "./hyprlandDesktop";
+import { startLineHelper } from "./input/lineHelper";
 import { createMacInput } from "./input/macInput";
 import { createWindowsInput } from "./input/windowsInput";
 import { createX11Input } from "./input/x11Input";
@@ -55,6 +61,17 @@ function electronDesktop(name: string, input: InputDriver): AgentDesktop {
 					name: source.windowTitle ?? source.name,
 					appName: source.appName,
 				})),
+		windowBounds: async (id) => {
+			const resolve = {
+				darwin: resolveMacWindowBounds,
+				win32: resolveWindowsWindowBounds,
+				linux: resolveLinuxWindowBounds,
+			}[process.platform as string];
+			const bounds = await resolve?.({ id, name: "" });
+			return bounds ? toDesktopPoints(bounds) : null;
+		},
+		resizeWindow: (id, size) =>
+			input.resize ? input.resize(id, size) : resizeCaptureWindow({ id }, size),
 		input,
 	});
 }
@@ -123,13 +140,12 @@ export function createAgentDesktop(env: NodeJS.ProcessEnv = process.env): AgentD
 		case "macos":
 			return electronDesktop(
 				"macOS",
-				createMacInput({
-					appForWindow: async (address) => {
-						const id = parseWindowId(address);
-						const sources = await getNativeMacWindowSources({ maxAgeMs: 1000 });
-						const match = sources.find((source) => parseWindowId(source.id) === id);
-						return match?.appName ?? null;
-					},
+				createMacInput(async () => {
+					const program = await ensureMacInputBinary();
+					return startLineHelper({
+						name: "macOS input helper",
+						spawn: () => spawn(program),
+					});
 				}),
 			);
 		case "x11":
@@ -149,13 +165,28 @@ export function createAgentDesktop(env: NodeJS.ProcessEnv = process.env): AgentD
  * the source list would. Hyprland is not handled here: its picker chooses.
  */
 export async function selectAgentRecordingSource(
-	target: { kind: "screen"; displayId: number } | { kind: "window"; address: string },
+	target:
+		| { kind: "screen"; displayId: number; area?: ScreenPart }
+		| { kind: "window"; address: string },
 ): Promise<boolean> {
+	const displays = screen.getAllDisplays();
+	if (target.kind === "screen" && target.area) {
+		const { area } = target;
+		const display = displays.find(({ id }) => id === target.displayId);
+		if (!display || !supportsAreaCapture()) return false;
+		const pick = validateAreaOnDisplay(
+			{ ...area, x: display.bounds.x + area.x, y: display.bounds.y + area.y },
+			display,
+		);
+		if (!pick) return false;
+		setSelectedSource(createAreaSource(pick));
+		broadcastSelectedSourceChange();
+		return true;
+	}
 	const sources = await getDesktopSources(
 		{ types: [target.kind], thumbnailSize: { width: 0, height: 0 } },
 		{ strict: true },
 	);
-	const displays = screen.getAllDisplays();
 	const source =
 		target.kind === "window"
 			? sources.find((entry) => entry.id === target.address)

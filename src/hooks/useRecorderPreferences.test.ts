@@ -137,3 +137,37 @@ it("preserves explicit false/default-device edits even when state values have no
 		[{ webcamDeviceId: undefined }],
 	]);
 });
+
+it("records nothing of the person, and at once, on a hidden screen", async () => {
+	hooks.render(useRecorderPreferences);
+	preferences({ ...stored, microphoneEnabled: true });
+	countdown({ success: true, delay: 5 });
+	await flush();
+	hooks.render(useRecorderPreferences).setOwnTake({ onHiddenScreen: true });
+	expect(hooks.render(useRecorderPreferences)).toMatchObject({
+		microphoneEnabled: false,
+		webcamEnabled: false,
+		systemAudioEnabled: false,
+		countdownDelay: 0,
+	});
+	expect(savedPreferences).not.toHaveBeenCalled();
+});
+
+it("leaves your voice and face out of one take, and keeps your settings", async () => {
+	hooks.render(useRecorderPreferences);
+	preferences({ ...stored, microphoneEnabled: true });
+	countdown({ success: true, delay: 0 });
+	await flush();
+	hooks.render(useRecorderPreferences).setOwnTake({ withoutPerson: true });
+	expect(hooks.render(useRecorderPreferences)).toMatchObject({
+		microphoneEnabled: false,
+		webcamEnabled: false,
+		systemAudioEnabled: true,
+	});
+	hooks.render(useRecorderPreferences).setOwnTake({});
+	expect(hooks.render(useRecorderPreferences)).toMatchObject({
+		microphoneEnabled: true,
+		webcamEnabled: true,
+	});
+	expect(savedPreferences).not.toHaveBeenCalled();
+});

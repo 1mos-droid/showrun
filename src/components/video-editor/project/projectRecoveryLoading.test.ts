@@ -317,3 +317,66 @@ it("leaves renderer state and active transcription untouched when the native ses
 	expect(applySessionPresentation).not.toHaveBeenCalled();
 	expect(beforeRestore).not.toHaveBeenCalled();
 });
+
+/** State of the editor that only notes what it is set to. */
+const noted = <T extends object>(known: T) =>
+	new Proxy(known as Record<string | symbol, unknown>, {
+		get: (values, name) => {
+			values[name] ??= vi.fn();
+			return values[name];
+		},
+	});
+
+it.each([
+	{ saved: false, inPicture: true, preference: true, isHiddenByTake: true },
+	{ saved: true, inPicture: true, preference: true, isHiddenByTake: false },
+	{ saved: false, inPicture: false, preference: false, isHiddenByTake: false },
+	{ saved: true, inPicture: false, preference: true, isHiddenByTake: false },
+])("opens a project with one pointer: %j", async ({
+	saved,
+	inPicture,
+	preference,
+	isHiddenByTake,
+}) => {
+	vi.stubGlobal("window", {
+		electronAPI: {
+			setCurrentVideoPath: vi.fn().mockResolvedValue({ success: true }),
+			getCurrentRecordingSession: vi.fn().mockResolvedValue({
+				success: true,
+				session: {
+					videoPath: recoveredProject.videoPath,
+					hideOverlayCursorByDefault: inPicture,
+				},
+			}),
+		},
+	});
+	const applySessionPresentation = vi.fn();
+	const setShowCursor = vi.fn();
+	const lifecycle = useProjectLifecycle({
+		project: noted({}),
+		appearance: noted({ webcam: {}, setShowCursor }),
+		timeline: noted({}),
+		refs: new Proxy({}, { get: () => ({ current: 0 }) }),
+		restoringPreferencesRef: { current: false },
+		videoPlaybackRef: { current: null },
+		setIsPlaying: vi.fn(),
+		setCurrentTime: vi.fn(),
+		setDuration: vi.fn(),
+		setAspectRatio: vi.fn(),
+		buildPersistedEditorState: vi.fn(() => ({})),
+		restoreHistory: vi.fn(),
+		resetHistory: vi.fn(),
+		refreshProjectLibrary: vi.fn().mockResolvedValue(undefined),
+		applySessionPresentation,
+	} as unknown as Parameters<typeof useProjectLifecycle>[0]);
+	const project = {
+		...recoveredProject,
+		version: 2,
+		editor: { clipRegions: [], showCursor: saved },
+	};
+	expect(await lifecycle.applyLoadedProject(project, path)).toBe(true);
+	expect(setShowCursor).toHaveBeenCalledExactlyOnceWith(preference);
+	expect(applySessionPresentation).toHaveBeenCalledExactlyOnceWith({
+		hideOverlayCursorByDefault: isHiddenByTake,
+	});
+});

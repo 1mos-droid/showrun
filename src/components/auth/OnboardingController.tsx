@@ -45,7 +45,8 @@ export function OnboardingController({
 	const [open, setOpen] = useState(standalone);
 	const [inlineFallback, setInlineFallback] = useState(false);
 	const [signInSkipped, setSignInSkipped] = useState(hasSkippedOnboardingSignIn);
-	const canContinue = Boolean(user || signInSkipped);
+	// Without an account service there is nothing to sign in to, or to skip.
+	const canContinue = Boolean(user || signInSkipped || !configured);
 	const [startWithPermissions, setStartWithPermissions] = useState(
 		() =>
 			standalone &&

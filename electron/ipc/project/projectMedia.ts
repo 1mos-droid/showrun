@@ -22,8 +22,11 @@ function isInsideProjectDirectory(directory: string, candidate: string): boolean
 	return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
-function isExpectedMediaType(filename: string, expectedType: "video" | "audio" | "any") {
+type MediaType = "video" | "audio" | "wallpaper" | "any";
+
+function isExpectedMediaType(filename: string, expectedType: MediaType) {
 	const type = getMediaContentType(filename);
+	if (expectedType === "wallpaper") return /^(?:image|video)\//.test(type);
 	return expectedType === "any"
 		? type.startsWith("video/") || type.startsWith("audio/")
 		: type.startsWith(`${expectedType}/`);
@@ -32,7 +35,7 @@ function isExpectedMediaType(filename: string, expectedType: "video" | "audio" |
 async function findNearbyProjectMedia(
 	sourcePath: string,
 	projectPath: string,
-	expectedType: "video" | "audio" | "any",
+	expectedType: MediaType,
 ): Promise<string | null> {
 	const filename = extractMediaFilename(sourcePath);
 	if (!filename || /[/\\]/.test(filename) || !isExpectedMediaType(filename, expectedType)) {
@@ -70,7 +73,7 @@ async function findNearbyProjectMedia(
 async function resolveProjectMediaPath(
 	sourcePath: string,
 	projectPath?: string,
-	expectedType: "video" | "audio" | "any" = "any",
+	expectedType: MediaType = "any",
 ) {
 	if (!projectPath || path.isAbsolute(sourcePath)) {
 		try {
@@ -93,6 +96,13 @@ function getProjectWebcam(project: object) {
 	return typeof webcam?.sourcePath === "string" ? webcam : null;
 }
 
+/** A wallpaper that lies beside the project, like "./demo-take/background.jpg". */
+function getProjectWallpaper(project: unknown): string | null {
+	const { editor } = project as { editor?: { wallpaper?: unknown } };
+	const wallpaper = editor?.wallpaper;
+	return typeof wallpaper === "string" && wallpaper.startsWith("./") ? wallpaper : null;
+}
+
 export type RelinkedAudioItem = { original: string; resolved: string };
 
 export type ProjectMediaSources = {
@@ -100,6 +110,7 @@ export type ProjectMediaSources = {
 	videoPath: string;
 	webcamPath: string | null;
 	relinkedAudio?: RelinkedAudioItem[];
+	wallpaperPath?: string;
 };
 
 export async function collectRelinkedProjectMedia(project: unknown, projectPath: string) {
@@ -225,7 +236,17 @@ export async function resolveProjectMediaSources(
 		}
 	}
 
-	return { success: true, videoPath, webcamPath, relinkedAudio };
+	const wallpaper = projectPath && getProjectWallpaper(project);
+	const wallpaperPath =
+		wallpaper &&
+		(await resolveProjectMediaPath(wallpaper, projectPath, "wallpaper").catch(() => null));
+	return {
+		success: true,
+		videoPath,
+		webcamPath,
+		relinkedAudio,
+		...(wallpaperPath ? { wallpaperPath } : {}),
+	};
 }
 
 export function applyRelinkedProjectMedia(
@@ -233,6 +254,10 @@ export function applyRelinkedProjectMedia(
 	media: ProjectMediaSources,
 ) {
 	const relinked = new Set<string>();
+	if (media.wallpaperPath) {
+		(project.editor as { wallpaper: string }).wallpaper = media.wallpaperPath;
+		relinked.add(media.wallpaperPath);
+	}
 	if (media.videoPath !== normalizeVideoSourcePath(project.videoPath)) {
 		project.videoPath = media.videoPath;
 		relinked.add(media.videoPath);

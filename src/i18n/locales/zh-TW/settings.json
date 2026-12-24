@@ -394,9 +394,6 @@
 		"exportVideo": "匯出 {{format}}",
 		"reportBug": "回報錯誤",
 		"starOnGithub": "在 GitHub 給星",
-		"estimatedFileSize": "預估檔案大小",
-		"estimating": "正在計算…",
-		"estimateUnavailable": "無法使用",
 		"format": "格式",
 		"resolutionTitle": "解析度",
 		"advanced": "進階",
@@ -413,7 +410,7 @@
 			"hint": "將 .srt 和 .vtt 檔案儲存至匯出影片所在的資料夾。"
 		},
 		"size": "大小",
-		"optimizeTargetHint": "透過減少顏色和降低解析度，目標是將大小縮減 90%。實際大小可能有所不同。",
+		"optimizeTargetHint": "透過減少顏色和降低解析度，目標是將大小減半。實際大小可能有所不同。",
 		"optimizeSize": "最佳化大小",
 		"optimizeSizeFailed": "無法最佳化。已保留原始 GIF。",
 		"optimizeSizeSaved": "已節省 {{size}}（縮減 {{percent}}%）",

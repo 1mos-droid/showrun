@@ -40,6 +40,10 @@ vi.mock("node:util", () => ({ promisify: () => mocks.exec }));
 vi.mock("../../windows", () => ({
 	cancelHiddenHudRestoreOnActivation: vi.fn(),
 	getHudOverlayWindow: mocks.getHudOverlayWindow,
+	revealHud(hud: BrowserWindow) {
+		hud.show();
+		hud.focus();
+	},
 	setHudRecordingPreparationActive: mocks.setHudRecordingPreparationActive,
 	showOnboardingWindow: mocks.showOnboardingWindow,
 }));

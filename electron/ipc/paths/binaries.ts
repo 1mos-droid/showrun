@@ -284,6 +284,16 @@ export async function ensureNativeWindowListBinary(): Promise<string> {
 	);
 }
 
+/** Moves the pointer and types for agents on macOS. */
+export async function ensureMacInputBinary(): Promise<string> {
+	return ensureSwiftHelperBinary(
+		resolveUnpackedAppPath("electron", "native", "InputHelper.swift"),
+		path.join(app.getPath("userData"), "native-tools", "showrun-input"),
+		"native input helper",
+		"showrun-input",
+	);
+}
+
 export async function ensurePermissionDragHelperBinary(): Promise<string> {
 	return ensureSwiftHelperBinary(
 		resolveUnpackedAppPath("electron", "native", "PermissionDragHelper.swift"),

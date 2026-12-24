@@ -2,7 +2,12 @@ import { join } from "node:path";
 import { z } from "zod";
 
 const axis = z.number().min(0).max(1);
-const target = z.union([z.string().trim().min(1).max(250), z.strictObject({ cx: axis, cy: axis })]);
+const words = z.string().trim().min(1).max(250);
+const target = z.union([
+	words,
+	z.strictObject({ cx: axis, cy: axis }),
+	z.strictObject({ label: words, near: words.optional() }),
+]);
 const step = z.discriminatedUnion("action", [
 	z.strictObject({ action: z.literal("click"), target }),
 	z.strictObject({ action: z.literal("hover"), target }),
@@ -40,7 +45,7 @@ const step = z.discriminatedUnion("action", [
 export function registerDemo({ tool, send, title, media, create, ProjectError }) {
 	tool(
 		"record_demo",
-		"Record a silent 1280×720 walkthrough in a fresh hidden browser. Use a user-approved public HTTPS URL, or recordly:demo for an offline sample (#options, #sort, #search, #slider). Use CSS selectors or normalized {cx,cy}. Click custom dropdowns twice (trigger then item). select changes a native select by value. Same-origin navigation only. No sign-in, credentials, form submission, purchases or other consequential actions. Inputs are visible. Each action and actual press is timed from the recording clock. After opening the result use native edit_timeline auto_zoom without offset or click effects. Limit 3 minutes.",
+		"Record a silent 1280×720 walkthrough in a fresh hidden browser. Use a user-approved public HTTPS URL, or recordly:demo for an offline sample (#options, #sort, #search, #slider). Use CSS selectors, {label} with the visible text of a control (add near, some text beside it, when the page shows it more than once), or normalized {cx,cy}. Click custom dropdowns twice (trigger then item). select changes a native select by value. Same-origin navigation only. No sign-in, credentials, form submission, purchases or other consequential actions. Inputs are visible. Each action and actual press is timed from the recording clock. After opening the result use native edit_timeline auto_zoom without offset or click effects. Limit 3 minutes.",
 		{
 			title,
 			url: z.union([

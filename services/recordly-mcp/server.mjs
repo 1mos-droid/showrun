@@ -27,14 +27,14 @@ import { PROJECT_EXTENSION, projectExtension } from "./projectFiles.mjs";
 import { renderRegistry } from "./renderRegistry.mjs";
 
 if (!path.isAbsolute(process.argv[2] ?? ""))
-	throw Error("Specify an absolute Recordly Projects directory");
+	throw Error("Specify an absolute Showrun Projects directory");
 const root = await realpath(process.argv[2]);
 const desktop = process.env.RECORDLY_EDITOR_SOCKET && process.env.RECORDLY_AGENT_TOKEN;
 const server = new McpServer(
 	{ name: "recordly", version: "1.0.0" },
 	{
 		instructions: desktop
-			? "Start a named begin_review before related edits and save the reviewId. Use preview_frames before editing, compare_preview after, and review_edits before exporting. Let Recordly render and style the cursor. Never draw a pointer overlay into a walkthrough. Preserve existing pointer tracks. For background window recordings, operate the real controls and log coordinates and press and release times for set_pointer_track. After editing the pointer or clips, run edit_timeline auto_zoom. Recordly shifts both zoom boundaries 500 ms later where space permits. Do not anticipate clicks with manual zooms or add a second offset. Leave click effects and bounce off unless requested. Use drag gestures for continuous adjustments. When desktop_* tools are listed, they see and operate the whole desktop. Ask the user which screen or window to record before desktop_start_recording. Prefer desktop_run_steps, desktop_click_text and desktop_read_screen, which take fewer requests than single clicks and screenshots."
+			? "Start a named begin_review before related edits and save the reviewId. Use preview_frames before editing, compare_preview after, and review_edits before exporting. Let Showrun render and style the cursor. Never draw a pointer overlay into a walkthrough. Preserve existing pointer tracks. For background window recordings, operate the real controls and log coordinates and press and release times for set_pointer_track. After editing the pointer or clips, run edit_timeline auto_zoom. Showrun shifts both zoom boundaries 500 ms later where space permits. Do not anticipate clicks with manual zooms or add a second offset. Leave click effects and bounce off unless requested. Use drag gestures for continuous adjustments. read_steps tells when and where the edited video shows each recorded step. When desktop_* tools are listed, they see and operate the whole desktop. Ask the user which screen or window to record before desktop_start_recording. Prefer desktop_run_steps, desktop_click_text and desktop_read_screen, which take fewer requests than single clicks and screenshots."
 			: "Inspect the saved revision before editing. Save edits under a new title. Use a managed desktop connection for live editing and export.",
 	},
 );
@@ -118,14 +118,14 @@ async function read(name) {
 		const bytes = await file.readFile();
 		const p = JSON.parse(bytes.toString().replace(/^\uFEFF/, ""));
 		if (
-			(p?.version !== 2 && p?.version !== "3") ||
+			![2, "3", "4"].includes(p?.version) ||
 			typeof p.videoPath !== "string" ||
 			!p.videoPath ||
 			!p.editor ||
 			typeof p.editor !== "object" ||
 			Array.isArray(p.editor)
 		)
-			throw new ProjectError("Expected a v2 or v3 Recordly project");
+			throw new ProjectError("Expected a saved Showrun project (version 2, 3 or 4)");
 		return { project: p, revision: digest(bytes) };
 	} finally {
 		await file.close();
@@ -213,7 +213,7 @@ async function saveCopy(project, title, { projectId = randomUUID(), source } = {
 				if (error.code === "ESRCH") continue;
 			}
 			throw new ProjectError(
-				"Recordly is moving recordings to Trash. Retry after it finishes.",
+				"Showrun is moving recordings to Trash. Retry after it finishes.",
 			);
 		}
 		if (!source) {
@@ -247,7 +247,7 @@ async function saveCopy(project, title, { projectId = randomUUID(), source } = {
 
 const scope = await accessLevel();
 if (import.meta.requireDesktopGrant && !scope) {
-	console.error("Open Recordly and connect this agent in Settings.");
+	console.error("Open Showrun and connect this agent in Settings.");
 	process.exit(1);
 }
 function tool(key, description, inputSchema, run, readOnlyHint = true, destructiveHint = false) {
@@ -267,7 +267,7 @@ function tool(key, description, inputSchema, run, readOnlyHint = true, destructi
 				const finalizing = key === "stop_recording" || key === "stop_native_recording";
 				if (process.env.RECORDLY_AGENT_DIR && !finalizing) {
 					if (!allowed(await accessLevel(), key, readOnlyHint))
-						throw new ProjectError("Access revoked. Check Recordly Settings.");
+						throw new ProjectError("Access revoked. Check Showrun Settings.");
 				} else if (!process.env.RECORDLY_AGENT_DIR && desktop && key !== "stop_recording") {
 					try {
 						await access(
@@ -275,7 +275,7 @@ function tool(key, description, inputSchema, run, readOnlyHint = true, destructi
 						);
 					} catch {
 						throw new ProjectError(
-							"Disconnected. Connect your client in Recordly Settings.",
+							"Disconnected. Connect your client in Showrun Settings.",
 						);
 					}
 				}

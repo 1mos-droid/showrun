@@ -139,7 +139,7 @@ export function registerCaptions({ tool, send, revision, ProjectError, media }) 
 				throw new ProjectError("Connect a local media directory for caption exports.");
 			const { subtitle, count } = await request("export", args);
 			if (!count || !subtitle) throw new ProjectError("No captions to export.");
-			const path = join(media, `Recordly-${randomUUID()}.${args.format}`);
+			const path = join(media, `Showrun-${randomUUID()}.${args.format}`);
 			await writeFile(path, subtitle, { flag: "wx", mode: 0o600 });
 			return { path, count, format: args.format };
 		},

@@ -4,10 +4,9 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toast";
 import type { useI18n } from "@/contexts/I18nContext";
 import { copyTextToClipboard } from "@/lib/clipboard";
-import type { ExportFormat } from "@/lib/exporter";
 import { ExportProgressIndicator } from "../export/ExportProgressIndicator";
 import { getExportFileName } from "../export/exportFileName";
-import type { useExportSession } from "../export/useExportSession";
+import type { ExportOutput, useExportSession } from "../export/useExportSession";
 import type { useExportStatusViewModel } from "../export/useExportStatusViewModel";
 import { GifOptimizationResult } from "../GifOptimizationResult";
 import { ExportActivityCard } from "./ExportActivityCard";
@@ -16,7 +15,7 @@ type Props = {
 	t: ReturnType<typeof useI18n>["t"];
 	session: ReturnType<typeof useExportSession>;
 	status: ReturnType<typeof useExportStatusViewModel>;
-	format: ExportFormat;
+	format: ExportOutput;
 	projectTitle: string;
 	thumbnail?: string;
 	onCancel: () => void;
@@ -42,13 +41,21 @@ export function EditorExportCard({
 	const { isExporting, exportError, exportedFilePath, hasPendingExportSave } = session;
 	const { exportDisplayProgress, exportPhaseLabel, exportHeadlines } = status;
 	const label = t("editor.exportStatus.exporting", "Exporting");
+	const openGuide = (page: string) =>
+		window.electronAPI.exportFolder?.openGuide(page).catch((error) =>
+			toast.error(t("guide.notOpened", "The guide couldn't be opened"), {
+				description: error instanceof Error ? error.message : String(error),
+			}),
+		);
 	const closeLabel = isExporting
 		? t("common.actions.cancel", "Cancel")
 		: t("common.actions.close", "Close");
+	const isGuide = format === "guide";
+	// Several files are in a folder of their own, and its name says more than theirs.
 	const fileName =
-		exportedFilePath?.split(/[\\/]/).pop() ||
+		(isGuide || session.part ? undefined : exportedFilePath?.split(/[\\/]/).pop()) ||
 		session.suggestedFileName ||
-		getExportFileName(projectTitle, format);
+		getExportFileName(projectTitle, format === "gif" ? "gif" : "mp4");
 	const titleSuffix = fileName.match(/(?: \d+)?\.(?:mp4|gif)$/i)?.[0];
 
 	return (
@@ -115,7 +122,7 @@ export function EditorExportCard({
 						<ExportErrorReportButton
 							key={exportError}
 							error={exportError}
-							format={format}
+							format={isGuide ? "unknown" : format}
 						/>
 					</div>
 				</>
@@ -129,10 +136,19 @@ export function EditorExportCard({
 						<GifOptimizationResult summary={session.gifOptimization} />
 					)}
 					<div className="editor-export-card-actions">
+						{isGuide && exportedFilePath && (
+							<Button
+								type="button"
+								size="sm"
+								onClick={() => void openGuide(exportedFilePath)}
+							>
+								{t("guide.open", "Open")}
+							</Button>
+						)}
 						<Button type="button" variant="outline" size="sm" onClick={onRevealFile}>
 							{t("editor.actions.showInFolder", "Show In Folder")}
 						</Button>
-						{exportedFilePath && !hasPendingExportSave && onRecordNew && (
+						{!isGuide && exportedFilePath && !hasPendingExportSave && onRecordNew && (
 							<Button type="button" size="sm" onClick={onRecordNew}>
 								{t("ui.recordNew", "Record new")}
 							</Button>

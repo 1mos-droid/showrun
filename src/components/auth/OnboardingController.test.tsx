@@ -172,6 +172,30 @@ describe("Windows startup after sign-in", () => {
 	});
 });
 
+describe("a build without an account service", () => {
+	beforeEach(() => {
+		vi.stubEnv("DEV", false);
+	});
+
+	it("starts recording from the welcome page without signing in or skipping it", async () => {
+		render({ user: null, configured: false });
+		const welcome = render({ user: null, configured: false });
+		expect(welcome?.type).toBe(RecordlySignInDialog);
+		expect(welcome?.props).toMatchObject({ open: true, configured: false });
+		welcome?.props.onAuthenticated();
+		await vi.waitFor(() => expect(closeWindow).toHaveBeenCalledOnce());
+		expect(hud).toHaveBeenCalledOnce();
+		expect(state.settings.get(seenKey)).toBe(true);
+		expect(state.settings.has(guestKey)).toBe(false);
+	});
+
+	it("does not come back once it has been seen", () => {
+		state.settings.set(seenKey, true);
+		render({ user: null, configured: false, standalone: false });
+		expect(window.electronAPI.showOnboardingWindow).not.toHaveBeenCalled();
+	});
+});
+
 describe("onboarding account and permission restart", () => {
 	it("uses the restored real account on an ordinary development launch", () => {
 		render();

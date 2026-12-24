@@ -306,7 +306,10 @@ async function resolveComparablePath(filePath: string) {
 }
 
 // Once the project is durable, a cache failure must not trigger another save.
-async function updateSavedProjectLibrary(projectPath: string, thumbnailDataUrl?: string | null) {
+export async function updateSavedProjectLibrary(
+	projectPath: string,
+	thumbnailDataUrl?: string | null,
+) {
 	const warning = await persistRecentMetadata(() => rememberRecentProject(projectPath));
 	try {
 		await saveProjectThumbnail(projectPath, thumbnailDataUrl);
@@ -1404,18 +1407,26 @@ export function registerProjectHandlers(onEditorOpen?: (sender: Electron.WebCont
 		) => {
 			const normalizedVideoPath =
 				normalizeVideoSourcePath(session.videoPath) ?? session.videoPath;
-			const previousCaptureSourceKind =
+			const isComplete =
+				session.captureSourceKind !== undefined &&
+				session.hideOverlayCursorByDefault !== undefined;
+			// What the caller doesn't say stays as it was recorded.
+			const recorded =
 				currentRecordingSession?.videoPath === normalizedVideoPath
-					? currentRecordingSession.captureSourceKind
-					: undefined;
+					? currentRecordingSession
+					: isComplete
+						? null
+						: await resolveRecordingSession(normalizedVideoPath);
 			const nextSession: RecordingSessionData = {
 				videoPath: normalizedVideoPath,
 				webcamPath: normalizeVideoSourcePath(session.webcamPath ?? null),
 				timeOffsetMs: normalizeRecordingTimeOffsetMs(session.timeOffsetMs),
-				hideOverlayCursorByDefault: normalizeBoolean(session.hideOverlayCursorByDefault),
+				hideOverlayCursorByDefault: normalizeBoolean(
+					session.hideOverlayCursorByDefault ?? recorded?.hideOverlayCursorByDefault,
+				),
 				captureSourceKind:
 					normalizeCaptureSourceKind(session.captureSourceKind) ??
-					previousCaptureSourceKind,
+					recorded?.captureSourceKind,
 			};
 			if (
 				options?.supplemental

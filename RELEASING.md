@@ -1,4 +1,4 @@
-# Releasing Recordly
+# Releasing Showrun
 
 This repository now uses `electron-builder` + `electron-updater` for macOS, Windows, and Linux auto-updates.
 
@@ -23,53 +23,33 @@ Stable release packages check GitHub Releases for:
 - `latest.yml`
 - `latest-linux.yml`
 
-## Official binary profile
+## Licence of the builds
 
-For a stable release using the [official desktop licence](build/recordly-official-license.txt)
-from the tagged source, add this line to the GitHub release description before publishing:
+Showrun builds are released under the [GNU AGPLv3](LICENSE.md), like the source code.
 
-```html
-<!-- release-profile: official -->
-```
-
-Use a new tag for the first official build. Rebuilding an existing tag uses the same
-marker. The workflow records the official profile as a release asset to prevent
-switching licence profiles on a tag during a rebuild.
-The official profile bundles the terms alongside the existing third-party notices and
-source materials. The Windows NSIS installer also displays the terms.
-
-Official installations use the same stable update feed as earlier AGPL installations.
-Publish official 2.0 as GitHub's **Latest** release so older stable clients can discover
-the in-place update. To stage the release, run **Publish Release** manually against
-the official draft, verify its installers and update metadata, then publish it as
-Latest. The publish event checks the staged assets against their uploaded checksums
-and preserves them. To rebuild, run **Publish Release** manually again. Explain the
-licence change in the GitHub release notes.
-
-Official builds follow stable releases even if the previous install opted into betas.
-Keep future production stable releases on the official build profile. The release
-workflow skips the existing Homebrew and WinGet update dispatch and Linux AppImage
-zsync feed for official builds. Local builds use AGPL and have no automatic update feed
-by default.
-
-For a local packaging test, set `RECORDLY_RELEASE_PROFILE=official` and
-pass `--config electron-builder.release.cjs --publish never`
-to Electron Builder. To get official-profile test installers from GitHub Actions,
-run **Build Electron App** on the branch you want to test and select `official`
-under **Desktop licence to package in the test build**. This workflow uploads
-Actions artifacts without publishing a release. The Store workflow has its own
-packaging configuration.
+The release tools inherited from Recordly also know an "official" profile, which packages
+separate commercial terms. The terms in `build/recordly-official-license.txt` are
+Recordly's own, so packaging and the release workflow refuse that profile. Most of the code
+is Recordly's, released under the AGPL. Offering Showrun under other terms would need the
+permission of every copyright holder.
 
 ## Required GitHub secrets
 
-### Unsplash wallpaper search
+### Online services (optional)
 
-Release builds search Unsplash through the wallpaper search worker in
-`services/wallpaper-search`, so the Unsplash Access Key never ships in the app. Deploy it once
-(see that folder's README), then set the `RECORDLY_WALLPAPER_SEARCH_URL` repository **variable**
-to its address, for example `https://wallpapers.recordly.dev`. `npm run release:check-cloud`
-fails the release without it. Unsplash demo applications are limited to 50 requests per hour
-for every user combined, so apply for production access before shipping.
+Showrun releases work without any online service. Leave these repository **variables** unset
+and the app ships without sign-in, share links and online wallpapers:
+
+- `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for accounts
+- `VITE_CLOUD_SHARE_ENDPOINT` for share links, for example `https://share.example.com/api/upload`
+- `RECORDLY_WALLPAPER_SEARCH_URL` for the wallpaper search worker
+
+To offer them, run your own services and set all four. `npm run release:check-cloud` fails a
+release that sets only some of them, or that points to a server of Recordly.
+
+The wallpaper search worker in `services/wallpaper-search` keeps the Unsplash Access Key out of
+the app. Deploy it once (see that folder's README). Unsplash demo applications are limited to 50
+requests per hour for every user combined, so apply for production access before shipping.
 
 ### macOS signing and notarization
 
@@ -113,17 +93,19 @@ releases do not update either package manager.
 Set these repository secrets for automatic package-manager PRs:
 
 - `HOMEBREW_TAP_TOKEN` with Contents and Pull requests write access to the tap
-  repository. The Homebrew workflow downloads Recordly assets using its own
+  repository. The Homebrew workflow downloads Showrun assets using its own
   repository token.
 - `WINGET_ACC_TOKEN` with the WinGet Releaser's required `public_repo` scope and
-  write access to the `winget-pkgs` fork. The `Webadderall.Recordly` package already
-  exists in the community repository.
+  write access to the `winget-pkgs` fork.
 
-Optional repository variables:
+And these repository variables. They have no default, so nothing is published to the package
+managers until you set them:
 
-- `HOMEBREW_TAP_REPO` (defaults to `webadderall/homebrew-tap`)
-- `HOMEBREW_TAP_AUTO_MERGE`
-- `WINGET_FORK_OWNER` (defaults to `webadderall`, the owner of the existing fork)
+- `HOMEBREW_TAP_REPO`, your tap repository in `owner/repo` form
+- `HOMEBREW_TAP_AUTO_MERGE` (optional, `true` unless set)
+- `WINGET_FORK_OWNER`, the owner of your `winget-pkgs` fork
+- `WINGET_IDENTIFIER`, the package identifier. The first version of a new package has to be
+  submitted to the WinGet community repository by hand.
 
 ## Release flow
 

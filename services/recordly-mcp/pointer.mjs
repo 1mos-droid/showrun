@@ -126,6 +126,17 @@ export function pointerTrack(points, ProjectError) {
 	return samples;
 }
 
+/** Copies a file to a new one that only this account can read. */
+async function copyNew(input, dest, created) {
+	const output = await open(dest, "wx", 0o600);
+	created.push(dest);
+	try {
+		await pipeline(input.createReadStream(), output.createWriteStream());
+	} finally {
+		await output.close();
+	}
+}
+
 export async function saveWithPointer({ project, media, points, save, ProjectError }) {
 	const source = project.videoPath;
 	if (dirname(source) !== media || !/\.(mp4|mov|m4v|webm)$/i.test(basename(source)))
@@ -151,15 +162,17 @@ export async function saveWithPointer({ project, media, points, save, ProjectErr
 	try {
 		if (!(await input.stat()).isFile())
 			throw new ProjectError("Expected a regular source video");
-		const output = await open(dest, "wx", 0o600);
-		created.push(dest);
-		try {
-			await pipeline(input.createReadStream(), output.createWriteStream());
-		} finally {
-			await output.close();
-		}
+		await copyNew(input, dest, created);
 		await writeFile(cursor, JSON.stringify(samples), { flag: "wx", mode: 0o600 });
 		created.push(cursor);
+		// With its steps, the demo can still be shot again. Most videos have none.
+		const steps = await openLocalFile(`${source}.steps.json`).catch(() => null);
+		if (steps)
+			try {
+				await copyNew(steps, `${dest}.steps.json`, created);
+			} finally {
+				await steps.close();
+			}
 		project.videoPath = dest;
 		project.editor.showCursor = true;
 		// This path is already eased or measured. A second spring delays the hotspot.

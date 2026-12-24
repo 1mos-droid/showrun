@@ -359,10 +359,12 @@ export async function startInteractionCapture() {
 		}
 
 		const onMouseDown = (event: HookMouseEvent) => {
+			onMouseMove(event);
 			recordCursorMouseDown(getHookMouseButton(event));
 		};
 
 		const onMouseUp = (event: HookMouseEvent) => {
+			onMouseMove(event);
 			recordCursorMouseUp(getHookMouseButton(event));
 		};
 

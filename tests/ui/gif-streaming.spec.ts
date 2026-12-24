@@ -1,16 +1,21 @@
 import { expect, test } from "@playwright/test";
 
-test("streamed GIF preserves decoded pixels, frame order, timing and looping", async ({ page }) => {
+test("a GIF shows its pictures in order, exactly and as long as they should stay", async ({
+	page,
+}) => {
 	await page.goto("/tests/ui/gif-streaming.html");
-	await page.getByRole("button", { name: "Compare encoders" }).click();
-	await expect(page.locator("#result")).toContainText('"streamed"', { timeout: 20000 });
-	const { streamed, original } = JSON.parse(await page.locator("#result").innerText());
-	expect(streamed.frames).toHaveLength(24);
-	expect(streamed.frames).toEqual(original.frames);
-	expect(streamed.loop).toBe(original.loop);
-	expect(streamed.header).toBe("GIF89a");
-	expect(streamed.trailer).toBe(0x3b);
-	expect(streamed.size).toBeLessThanOrEqual(original.size);
+	await page.getByRole("button", { name: "Encode pictures" }).click();
+	await expect(page.locator("#result")).toContainText('"pictures"', { timeout: 20000 });
+	const { gif, pictures } = JSON.parse(await page.locator("#result").innerText());
+	expect(gif.frames).toHaveLength(24);
+	expect(gif.frames.map(({ hash }: { hash: number }) => hash)).toEqual(pictures);
+	expect(gif.frames.every(({ duration }: { duration: number }) => duration === 40_000)).toBe(
+		true,
+	);
+	// JSON has no infinity.
+	expect(gif.loop).toBeNull();
+	expect(gif.header).toBe("GIF89a");
+	expect(gif.trailer).toBe(0x3b);
 });
 
 test("real video rendering exports a complete GIF without emitting 100%", async ({ page }) => {
@@ -29,10 +34,16 @@ test("real video rendering exports a complete GIF without emitting 100%", async 
 	expect(result.totalFrames).toBe(90);
 	expect(
 		result.gif.frames.every(
-			(frame: { width: number; height: number; duration: number }) =>
-				frame.width === 160 && frame.height === 90 && frame.duration === 70_000,
+			(frame: { width: number; height: number }) =>
+				frame.width === 160 && frame.height === 90,
 		),
 	).toBe(true);
+	// 90 frames at 15 per second are six seconds.
+	const length = result.gif.frames.reduce(
+		(sum: number, frame: { duration: number }) => sum + frame.duration,
+		0,
+	);
+	expect(length).toBe(6_000_000);
 	expect(result.gif.trailer).toBe(0x3b);
 	expect(result.percentages.length).toBeGreaterThan(10);
 	expect(result.percentages.every((value: number) => value >= 0 && value <= 95)).toBe(true);
@@ -40,31 +51,6 @@ test("real video rendering exports a complete GIF without emitting 100%", async 
 		[...result.percentages].sort((a: number, b: number) => a - b),
 	);
 	expect(result.phases.at(-1)).toBe("finalizing");
-});
-
-test("estimates a real video from a centered 60-frame seek window", async ({ page }) => {
-	await page.route("**/tests/ui/wasm/web-demuxer.wasm", (route) =>
-		route.fulfill({ path: "public/wasm/web-demuxer.wasm", contentType: "application/wasm" }),
-	);
-	await page.addInitScript(() => {
-		Object.assign(window, {
-			electronAPI: {
-				optimizeGif: async (_id: string, bytes: ArrayBuffer) => ({
-					success: true,
-					data: new Uint8Array(bytes),
-				}),
-			},
-		});
-	});
-	await page.goto("/tests/ui/gif-streaming.html");
-	await page.getByRole("button", { name: "Estimate video" }).click();
-	await expect(page.locator("#result")).not.toHaveText("working", { timeout: 25000 });
-	const result = JSON.parse(await page.locator("#result").innerText());
-	expect(result.error).toBeUndefined();
-	expect(result.sampleFrames).toBe(60);
-	expect(result.totalFrames).toBe(90);
-	expect(result.originalBytes).toBeGreaterThan(100);
-	expect(result.optimizedBytes).toBe(result.originalBytes);
 });
 
 test("sample seek preserves full-decode pixels and export/source/cursor timestamps", async ({

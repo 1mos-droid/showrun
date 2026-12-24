@@ -11,6 +11,7 @@ import {
 import { WallpaperGrid } from "@/components/video-editor/WallpaperGrid";
 import { springTiming } from "@/lib/uiSpring";
 import { WALLPAPER_UPLOAD_ACCEPT } from "@/lib/wallpaperUpload";
+import { ACCOUNTS_AVAILABLE } from "@/shared/onlineServices";
 import { type BackgroundTab, colorPalette, GRADIENTS } from "./backgroundPresets";
 import { CommonsWallpaperCredit } from "./CommonsWallpaperCredit";
 import type { SettingsPanelProps } from "./settingsPanelProps";
@@ -118,7 +119,10 @@ export function BackgroundSettings({ background, wallpaperAccess, accountId }: P
 						{ value: "image", label: tSettings("background.image") },
 						{ value: "video", label: tSettings("background.video", "Video") },
 						{ value: "colors", label: t("capture.colors") },
-						{ value: "web", label: tSettings("background.web", "Web") },
+						// The web search belongs to an account.
+						...(ACCOUNTS_AVAILABLE
+							? [{ value: "web", label: tSettings("background.web", "Web") }]
+							: []),
 					] as const
 				).map((option) => (
 					<ChoiceItem

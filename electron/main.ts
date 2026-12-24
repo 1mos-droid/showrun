@@ -16,10 +16,12 @@ import {
 	systemPreferences,
 	Tray,
 } from "electron";
-import { hasCompletedOnboarding } from "../src/shared/onboarding";
+import type { EditedSteps } from "../src/shared/editedSteps";
+import { hasCompletedOnboarding, ONBOARDING_COMPLETED_KEY } from "../src/shared/onboarding";
 import { createDesktopControl } from "./agent/desktopControl";
 import { createHudStartRequests } from "./agent/hudStartRequests";
 import { createAgentDesktop, selectAgentRecordingSource } from "./agent/platformDesktop";
+import type { AgentRecordingControl } from "./agent/recordingControl";
 import {
 	configurePicker,
 	installPickerScript,
@@ -33,6 +35,7 @@ import { createAppLinkRelay, findActivationLink, shouldForwardPlainLaunch } from
 import { initializeInstanceSession, RECORDINGS_DIR, usesPrimaryInstanceSession } from "./appPaths";
 import { readAppSetting, writeAppSetting } from "./appSettingsStore";
 import { createAuthCallbackController } from "./authCallback";
+import { runCommand, takeCommand, takeProject } from "./cli/runCommand";
 import { showCursor } from "./cursorHider";
 import {
 	desktopPresenceNeedsTray,
@@ -49,6 +52,9 @@ import {
 	withHiddenDockEditorMenus,
 } from "./editorCommandMenu";
 import { getGpuBlocklistOverrideSwitches, getGpuSwitches } from "./gpuSwitches";
+import { createHiddenScreen } from "./hiddenScreen/hiddenScreen";
+import { openHiddenTake, startOnHiddenScreen } from "./hiddenScreen/personsSide";
+import { handOverTake } from "./hiddenScreen/serve";
 import { readShareRecord } from "./ipc/cursor/hyprlandShare";
 import { isLinuxWaylandPointerCaptureAvailable } from "./ipc/cursor/linuxWaylandPointer";
 import {
@@ -70,12 +76,13 @@ import {
 	drainAppProcessDiagnostics,
 	installAppProcessDiagnostics,
 } from "./ipc/register/exportDiagnostics";
+import { answerAppSetting, cancelCountdown } from "./ipc/register/settings";
 import {
 	confirmPortalDisplay,
 	isLikelyLinuxWaylandSession,
 	resolveDisplayMediaSource,
 } from "./ipc/register/sourceMapping";
-import { beginPortalPicker, selectedSource } from "./ipc/state";
+import { beginPortalPicker, selectedSource, setCurrentProjectPath } from "./ipc/state";
 import { validateAppLocaleRequest } from "./localeIpc";
 import { ensureMediaServer } from "./mediaServer";
 import { nativeT, setNativeLocale } from "./nativeI18n";
@@ -85,10 +92,13 @@ import {
 	shouldHardenWebContentsType,
 } from "./navigationPolicy";
 import { getOnboardingInstallStamp } from "./onboardingIntro";
+import { openProject } from "./openProject";
 import { shouldGrantDisplayCapture, shouldGrantMediaPermission } from "./permissionPolicy";
 import { createReleaseVersionCatalog } from "./releaseVersions";
+import { askRenderer } from "./rendererRequests";
 import { ensurePackagedRendererServer, getPackagedRendererBaseUrl } from "./rendererServer";
 import { createSaveBeforeCloseController } from "./saveBeforeClose";
+import { registerShootAgain } from "./shootAgain";
 import { isTrustedRenderer } from "./trustedRenderer";
 import { getUpdatePresentation } from "./updatePresentation";
 import {
@@ -129,6 +139,7 @@ import {
 	hideUpdateToastWindow,
 	isHudHiddenByUser,
 	isHudOverlayMousePassthroughSupported,
+	neverShowHud,
 	reassertHudOverlayMousePassthrough as reassertHudOverlayMouseState,
 	replayOnboardingIntro,
 	revealStartupOnboardingWindow,
@@ -140,6 +151,14 @@ import {
 
 const electronMainDir = path.dirname(fileURLToPath(import.meta.url));
 const IS_SMOKE_EXPORT = process.env.RECORDLY_SMOKE_EXPORT === "1";
+/** Showrun was started in a terminal to do one thing, and ends after it. */
+const command = takeCommand();
+const givenProject = command ? null : takeProject();
+// The recording bar sends newcomers to the welcome steps first. A command, which
+// often runs on a computer that has never seen Showrun, can't go through them.
+if (command) answerAppSetting(ONBOARDING_COMPLETED_KEY, true);
+// On Linux the recording bar would be in the picture of a whole screen.
+if (command && process.platform === "linux") neverShowHud();
 let startupWindowsReady = false;
 let firstRunIntroStarted = false;
 let devOnboardingShown = false;
@@ -155,6 +174,8 @@ function ignoreBrokenConsolePipe(stream: NodeJS.WritableStream | undefined) {
 }
 
 ipcMain.handle("show-onboarding-window", (_event, options?: { preview?: boolean }) => {
+	// Nobody waits for a welcome while a command runs.
+	if (command) return true;
 	showOnboardingWindow({ preview: !app.isPackaged && options?.preview === true });
 	return true;
 });
@@ -374,7 +395,7 @@ async function forwardActivationLink(): Promise<boolean> {
 		shouldForwardPlainLaunch({
 			platform: process.platform,
 			isPackaged: app.isPackaged,
-			smokeExport: IS_SMOKE_EXPORT,
+			smokeExport: IS_SMOKE_EXPORT || command !== null || givenProject !== null,
 		})
 	) {
 		if (await appLinks.forward()) return true;
@@ -1308,6 +1329,8 @@ function createEditorWindowWrapper(inactive = false, background = false) {
 		if (process.platform === "win32" && !isAppQuitting && !getOnboardingWindow())
 			closeEditorWindowToHud(editorWindow);
 		else closeEditorWindowBypassingUnsavedPrompt(editorWindow);
+		// Saving first had stopped it, and macOS goes on without windows.
+		if (isAppQuitting) app.quit();
 	};
 	let closeSaveRequestId = 0;
 	const closeSave = createSaveBeforeCloseController({
@@ -1387,10 +1410,15 @@ app.on("quit", () => {
 	void appLinks.close();
 });
 
+/** What a command tells the terminal when it ends. */
+let exitCode = 0;
 let quitCleanupState: "idle" | "waiting" | "ready" = "idle";
 app.on("will-quit", (event) => {
 	setRecordingZoomShortcutActive(false);
-	if (quitCleanupState === "ready") return;
+	if (quitCleanupState === "ready") {
+		if (exitCode) app.exit(exitCode);
+		return;
+	}
 	if (quitCleanupState === "waiting") {
 		event.preventDefault();
 		return;
@@ -1399,7 +1427,7 @@ app.on("will-quit", (event) => {
 	const diagnosticWrites = drainAppProcessDiagnostics();
 	// A cancelled before-quit must leave completed outputs available for Save Again.
 	const streams = cleanupAllExportStreams();
-	if (!cleanup && !diagnosticWrites && !streams) return;
+	if (!cleanup && !diagnosticWrites && !streams && !exitCode) return;
 	event.preventDefault();
 	quitCleanupState = "waiting";
 	let timeout: NodeJS.Timeout | undefined;
@@ -1416,6 +1444,7 @@ app.on("will-quit", (event) => {
 });
 
 app.on("window-all-closed", () => {
+	if (command) return;
 	if (IS_SMOKE_EXPORT || process.platform !== "darwin") {
 		app.quit();
 	}
@@ -1441,8 +1470,10 @@ app.on("second-instance", async (_event, commandLine, _workingDirectory, additio
 // Register all IPC handlers when app is ready
 app.whenReady().then(async () => {
 	setNativeLocale(String(readAppSetting("recordly.locale") || app.getLocale()));
-	authCallbacks.startDevServer();
-	if (process.defaultApp && process.argv[1]) {
+	if (!command) authCallbacks.startDevServer();
+	if (command) {
+		// The app that opens Showrun's links stays the one that it is.
+	} else if (process.defaultApp && process.argv[1]) {
 		app.setAsDefaultProtocolClient(authCallbacks.protocol, process.execPath, [
 			path.resolve(process.argv[1]),
 		]);
@@ -1457,6 +1488,11 @@ app.whenReady().then(async () => {
 	}
 	const routedStartupAuth = await authCallbacks.routeStartup(startupAuthCallback);
 	if (isAppQuitting) return;
+	if (command && deferForUpdate) {
+		process.stderr.write("Showrun is being updated. Try again in a minute.\n");
+		app.exit(1);
+		return;
+	}
 	if (routedStartupAuth === "forwarded" || deferForUpdate) {
 		// An undelivered browser return cannot outlive this launcher. Give
 		// recovery guidance without opening a session in the updating bundle.
@@ -1545,7 +1581,7 @@ app.whenReady().then(async () => {
 		// We use a small delay to allow window.close() to propagate.
 		setTimeout(() => {
 			const windows = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed());
-			if (windows.length === 0) {
+			if (windows.length === 0 && !command) {
 				console.log("[main] No windows left, quitting app");
 				app.quit();
 			}
@@ -1597,10 +1633,13 @@ app.whenReady().then(async () => {
 			closeEditorWindowToHud(editor);
 			return true;
 		},
+		!command,
 	);
-	const { showRecordingHud } = registerIpcHandlers(
+	const { showRecordingHud, leaveRecordingHud } = registerIpcHandlers(
 		() => {
 			if (getOnboardingWindow()) focusOnboardingWindow();
+			else if (command?.do === "hiddenScreen") void handOverTake();
+			else if (command) createEditorWindowWrapper(true, true);
 			else createEditorWindowWrapper();
 		},
 		createSourceSelectorWindowWrapper,
@@ -1616,12 +1655,23 @@ app.whenReady().then(async () => {
 			setDesktopPresenceRecording(recording);
 			if (recording) {
 				reassertHudOverlayMouseState();
+				shoot.session.recordingBegan();
 			}
 			// Idle updates also follow cancelled starts and discarded recordings.
 			// Only the explicit editor handoff should reveal/focus the editor.
 		},
 		authCallbacks.flowStorageHooks,
 	);
+	const shoot = registerShootAgain({
+		isRecording: () => desktopRecordingActive,
+		getHud: getHudOverlayWindow,
+		isHudClickThrough: isHudOverlayMousePassthroughSupported,
+		getEditor: getExistingEditorWindow,
+		isEditorSaved: () => !editorHasUnsavedChanges,
+		isExporting: () => exportingRenderers.size > 0,
+		showRecordingHud,
+		leaveRecordingHud,
+	});
 	startupWindowsReady = true;
 	refreshHyprlandSharePicker();
 	const agentHudStarts = createHudStartRequests({
@@ -1634,25 +1684,56 @@ app.whenReady().then(async () => {
 	ipcMain.handle("agent-start-listener-ready", (event) =>
 		agentHudStarts.listenerReady(event.sender),
 	);
+	const recordingControl: AgentRecordingControl = {
+		selectSource: (target) => selectAgentRecordingSource(target),
+		steps: agentSteps,
+		isRecording: () => desktopRecordingActive,
+		requestStart: (options) => {
+			// On Hyprland the system picker chooses the screen; without a source
+			// the recorder would block on an alert. Elsewhere the agent chose one.
+			if (!selectedSource && process.platform === "linux") selectLinuxPortalSource();
+			agentHudStarts.request(options);
+			return true;
+		},
+		cancelStart: () => {
+			agentHudStarts.cancel();
+			cancelCountdown();
+		},
+		requestStop: requestStopRecording,
+		editedSteps: async () => {
+			const editor = getExistingEditorWindow();
+			return editor && !editor.isDestroyed()
+				? askRenderer<EditedSteps>(editor.webContents, { kind: "steps" }, 3000)
+				: null;
+		},
+	};
+	const hiddenScreen =
+		process.platform === "linux" && !command
+			? createHiddenScreen({
+					startShowrun: startOnHiddenScreen,
+					answers: {
+						openProject: () => openProject(() => !editorHasUnsavedChanges),
+						editedSteps: () => recordingControl.editedSteps?.() ?? null,
+						openTake(take) {
+							openHiddenTake(take, {
+								findEditor: getExistingEditorWindow,
+								isBusy: () =>
+									editorHasUnsavedChanges || exportingRenderers.size > 0,
+								createEditor: () => createEditorWindowWrapper(true),
+							});
+							return null;
+						},
+					},
+				})
+			: undefined;
 	const desktopControl = createDesktopControl({
 		configPath: path.join(app.getPath("userData"), "agent-control.json"),
 		readSetting: readAppSetting,
 		writeSetting: (key, value) => writeAppSetting(key, value),
 		createDesktop: () => createAgentDesktop(),
-		recording: {
-			selectSource: (target) => selectAgentRecordingSource(target),
-			steps: agentSteps,
-			isRecording: () => desktopRecordingActive,
-			requestStart: () => {
-				// On Hyprland the system picker chooses the screen; without a source
-				// the recorder would block on an alert. Elsewhere the agent chose one.
-				if (!selectedSource && process.platform === "linux") selectLinuxPortalSource();
-				agentHudStarts.request();
-				return true;
-			},
-			cancelStart: () => agentHudStarts.cancel(),
-			requestStop: requestStopRecording,
-		},
+		recording: recordingControl,
+		shoot,
+		...(hiddenScreen ? { hidden: hiddenScreen } : {}),
 	});
 	// Close the control server and any input helper with the app, so the port
 	// and the portal session are free for the next start.
@@ -1663,10 +1744,11 @@ app.whenReady().then(async () => {
 		if (!isTrustedRenderer(event)) throw new Error("Invalid renderer");
 		return desktopControl.apply(typeof enabled === "boolean" ? enabled : undefined);
 	});
-	void desktopControl
-		.init()
-		.catch((error) => console.error("[agent-control] Could not start:", error));
-	if (process.platform !== "darwin") {
+	if (!command)
+		void desktopControl
+			.init()
+			.catch((error) => console.error("[agent-control] Could not start:", error));
+	if (process.platform !== "darwin" && !command) {
 		void appLinks.listen(bringAppForward);
 		app.on("browser-window-focus", () => void appLinks.markFocused());
 	}
@@ -1688,12 +1770,16 @@ app.whenReady().then(async () => {
 		return;
 	}
 
-	createWindow();
+	if (givenProject && hasCompletedOnboarding(readAppSetting)) {
+		setCurrentProjectPath(givenProject);
+		createEditorWindowWrapper();
+	} else if (!command) createWindow();
 	// Older builds may have trashed projects without knowing about their WebP cache.
 	// Keep disk maintenance off the Home critical path, even with multiple instances.
 	if (usesPrimaryInstanceSession())
 		setTimeout(() => void pruneOrphanProjectThumbnails(), 5000).unref();
-	setupAutoUpdates(getUpdateDialogWindow, sendUpdateToastToWindows, canRestartForUpdate);
+	if (!command)
+		setupAutoUpdates(getUpdateDialogWindow, sendUpdateToastToWindows, canRestartForUpdate);
 	if (IS_DEV && process.env.RECORDLY_DEV_PREVIEW_UPDATE === "1") {
 		setTimeout(() => {
 			if (process.platform === "darwin") {
@@ -1812,5 +1898,34 @@ app.whenReady().then(async () => {
 	const currentToastPayload = getCurrentUpdateToastPayload();
 	if (currentToastPayload) {
 		sendUpdateToastToWindows("update-toast-state", currentToastPayload);
+	}
+
+	if (command) {
+		exitCode = await runCommand(command, {
+			hiddenScreen: {
+				recording: recordingControl,
+				shoot,
+				createDesktop: () => createAgentDesktop(),
+			},
+			shoot: {
+				session: shoot.session,
+				recording: recordingControl,
+				createDesktop: () => createAgentDesktop(),
+				pickerScript: hyprlandPickerConfigured()
+					? pickerScriptPath(app.getPath("userData"))
+					: null,
+			},
+			editor: {
+				find: getExistingEditorWindow,
+				open(projectPath) {
+					setCurrentProjectPath(projectPath);
+					createEditorWindowWrapper(true, true);
+				},
+				isSaved: () => !editorHasUnsavedChanges,
+			},
+		});
+		// Closed the usual way, an editor could still ask something.
+		for (const window of BrowserWindow.getAllWindows()) window.destroy();
+		app.quit();
 	}
 });

@@ -17,10 +17,8 @@ vi.mock("@/lib/feedback/exportDiagnostics", () => ({
 	}),
 }));
 vi.mock("./exportRunnerSupport", () => ({ showExportErrorToast: vi.fn() }));
-vi.mock("./gifEstimateCache", () => ({ stopGifSizeEstimates: async () => {} }));
 vi.mock("./runGifExport", () => ({ runGifExport: vi.fn() }));
 vi.mock("./runMp4Export", () => ({ runMp4Export: vi.fn() }));
-vi.mock("./useGifSizeEstimate", () => ({ useGifSizeEstimate: vi.fn() }));
 
 function setup(isPlaying: boolean) {
 	const playback = {
@@ -32,6 +30,8 @@ function setup(isPlaying: boolean) {
 	};
 	const exportSession = {
 		setIsExporting: vi.fn(),
+		setOutput: vi.fn(),
+		setPart: vi.fn(),
 		setExportProgress: vi.fn(),
 		setExportError: vi.fn(),
 		setGifOptimization: vi.fn(),

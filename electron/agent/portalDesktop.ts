@@ -1,15 +1,15 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
 import fs from "node:fs/promises";
+import { type Chord, parseChord } from "../../src/shared/keyChord";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
 import type { AgentDesktop } from "./electronDesktop";
+import { dragPath, GLIDE_FRAME_MS, glidePath, letterMs, turnWheel } from "./handPace";
 import {
 	type DesktopWindow,
-	glidePath,
 	MAX_SCREENSHOT_EDGE,
 	type Monitor,
 	type MouseButton,
 } from "./hyprlandDesktop";
-import { type Chord, parseChord } from "./keyChord";
 
 // GNOME, KDE and other Wayland desktops, through the system's RemoteDesktop
 // portal. Wayland lets no app move the pointer or read the screen on its own,
@@ -17,8 +17,6 @@ import { type Chord, parseChord } from "./keyChord";
 // dialog, and the portal remembers the answer. Screens come from that
 // session, screenshots from the Screenshot portal.
 
-const GLIDE_FRAME_MS = 16;
-const TYPE_DELAY_MS = 8;
 /** The person may take a while to answer the permission dialog. */
 const READY_TIMEOUT_MS = 180_000;
 const COMMAND_TIMEOUT_MS = 30_000;
@@ -424,13 +422,15 @@ export class PortalDesktop implements AgentDesktop {
 		this.pointer = { x: monitor.x + x, y: monitor.y + y };
 	}
 
-	async moveTo(target: ScreenPoint) {
-		const from = await this.cursor();
-		const points = glidePath(from, target);
+	private async glide(points: ScreenPoint[]) {
 		for (const [index, point] of points.entries()) {
 			await this.moveOne(point);
 			if (index + 1 < points.length) await this.sleep(GLIDE_FRAME_MS);
 		}
+	}
+
+	async moveTo(target: ScreenPoint) {
+		await this.glide(glidePath(await this.cursor(), target, await this.layout()));
 	}
 
 	private async button(button: MouseButton, pressed: boolean) {
@@ -450,7 +450,7 @@ export class PortalDesktop implements AgentDesktop {
 		await this.button("left", true);
 		try {
 			await this.sleep(80);
-			await this.moveTo(to);
+			await this.glide(dragPath(from, to));
 			await this.sleep(80);
 		} finally {
 			await this.button("left", false);
@@ -458,8 +458,11 @@ export class PortalDesktop implements AgentDesktop {
 	}
 
 	async scroll(dx: number, dy: number) {
-		if (dy) await this.run({ op: "axis", horizontal: false, steps: Math.round(dy) });
-		if (dx) await this.run({ op: "axis", horizontal: true, steps: Math.round(dx) });
+		const turn = async (x: number, y: number) => {
+			if (y) await this.run({ op: "axis", horizontal: false, steps: y });
+			if (x) await this.run({ op: "axis", horizontal: true, steps: x });
+		};
+		await turnWheel(dx, dy, turn, (ms) => this.sleep(ms));
 	}
 
 	private async key(keysym: number, pressed: boolean) {
@@ -467,11 +470,12 @@ export class PortalDesktop implements AgentDesktop {
 	}
 
 	async typeText(text: string) {
+		const pauseMs = letterMs(text);
 		for (const char of text.replace(/\r\n/g, "\n")) {
 			const keysym = charKeysym(char);
 			await this.key(keysym, true);
 			await this.key(keysym, false);
-			await this.sleep(TYPE_DELAY_MS);
+			await this.sleep(pauseMs);
 		}
 	}
 

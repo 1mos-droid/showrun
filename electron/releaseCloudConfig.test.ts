@@ -1,32 +1,52 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error This release helper is plain JavaScript.
-import { releaseCloudConfigErrors } from "../scripts/check-release-cloud-config.mjs";
+import {
+	releaseCloudConfigErrors,
+	releaseUsesCloud,
+} from "../scripts/check-release-cloud-config.mjs";
 
 const valid = {
-	VITE_CLOUD_SHARE_ENDPOINT: "https://videos.recordly.dev/api/upload",
+	VITE_CLOUD_SHARE_ENDPOINT: "https://share.showrun.test/api/upload",
 	VITE_SUPABASE_URL: "https://project.supabase.co",
 	VITE_SUPABASE_PUBLISHABLE_KEY: `sb_publishable_${"a".repeat(24)}`,
-	RECORDLY_WALLPAPER_SEARCH_URL: "https://wallpapers.recordly.dev",
+	RECORDLY_WALLPAPER_SEARCH_URL: "https://wallpapers.showrun.test",
 };
 
 describe("production release cloud configuration", () => {
 	it("accepts explicit public production settings", () => {
+		expect(releaseUsesCloud(valid)).toBe(true);
 		expect(releaseCloudConfigErrors(valid)).toEqual([]);
-		expect(
-			releaseCloudConfigErrors({
-				...valid,
-				VITE_CLOUD_SHARE_ENDPOINT: "https://recordly.dev/api/upload",
-			}),
-		).toEqual([]);
+	});
+	it.each([
+		{},
+		Object.fromEntries(Object.keys(valid).map((name) => [name, " "])),
+	])("accepts a release without any online service", (env) => {
+		expect(releaseUsesCloud(env)).toBe(false);
+		expect(releaseCloudConfigErrors(env)).toEqual([]);
+	});
+	it.each(Object.entries(valid))("rejects half a service: only %s", (name, value) => {
+		expect(releaseCloudConfigErrors({ [name]: value })).toHaveLength(3);
+	});
+	it.each([
+		["VITE_CLOUD_SHARE_ENDPOINT", "https://recordly.dev/api/upload"],
+		["VITE_CLOUD_SHARE_ENDPOINT", "https://videos.recordly.dev./api/upload"],
+		[
+			"VITE_CLOUD_SHARE_ENDPOINT",
+			"https://recordly-share-staging.youngchen3442.workers.dev/api/upload",
+		],
+		["VITE_SUPABASE_URL", "https://kgmqmaivltdolfzjrjjs.supabase.co"],
+		["RECORDLY_WALLPAPER_SEARCH_URL", "https://wallpapers.recordly.dev."],
+	])("never points a Showrun release at Recordly: %s=%s", (name, value) => {
+		expect(releaseCloudConfigErrors({ ...valid, [name]: value })).toEqual([
+			`${name} points to a server of Recordly, not of Showrun.`,
+		]);
 	});
 	it.each([
 		"",
 		"http://localhost:8787/api/upload",
-		"https://recordly-share-staging.youngchen3442.workers.dev/api/upload",
-		"https://recordly.dev.evil.test/api/upload",
-		"https://videos.recordly.dev.evil.test/api/upload",
-		"https://videos.recordly.dev/api/upload?token=private",
-		"https://user:secret@videos.recordly.dev/api/upload",
+		"https://share.showrun.test/other",
+		"https://share.showrun.test/api/upload?token=private",
+		"https://user:secret@share.showrun.test/api/upload",
 	])("rejects a missing, staging or unsafe endpoint: %s", (endpoint) => {
 		expect(
 			releaseCloudConfigErrors({ ...valid, VITE_CLOUD_SHARE_ENDPOINT: endpoint }),
@@ -49,9 +69,9 @@ describe("production release cloud configuration", () => {
 	});
 	it.each([
 		"",
-		"http://wallpapers.recordly.dev",
-		"https://wallpapers.recordly.dev/v1/photos",
-		"https://wallpapers.recordly.dev/?key=secret",
+		"http://wallpapers.showrun.test",
+		"https://wallpapers.showrun.test/v1/photos",
+		"https://wallpapers.showrun.test/?key=secret",
 	])("requires a safe wallpaper search service: %j", (address) => {
 		expect(
 			releaseCloudConfigErrors({ ...valid, RECORDLY_WALLPAPER_SEARCH_URL: address }),

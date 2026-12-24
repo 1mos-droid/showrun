@@ -56,8 +56,14 @@ beforeEach(async () => {
 	registerAssetHandlers();
 	handlers = new Map(vi.mocked(ipcMain.handle).mock.calls);
 });
+/** A build that ships with this wallpaper service. */
+function useWallpaperService(address: string) {
+	vi.stubGlobal("__RECORDLY_WALLPAPER_SEARCH_URL__", address);
+}
+
 afterEach(async () => {
 	vi.unstubAllEnvs();
+	vi.unstubAllGlobals();
 	await fs.rm(directory, { recursive: true, force: true });
 });
 
@@ -285,7 +291,7 @@ it("stops asking Unsplash for a while once the quota is spent", async () => {
 });
 
 it("searches through the Showrun wallpaper service without sending any Unsplash key", async () => {
-	vi.stubEnv("RECORDLY_WALLPAPER_SEARCH_URL", "https://wallpapers.recordly.dev/");
+	useWallpaperService("https://wallpapers.showrun.test/");
 	vi.stubEnv("RECORDLY_UNSPLASH_ACCESS_KEY", "must-not-be-sent");
 	const search = handlers.get("search-unsplash-wallpapers")!;
 	const track = handlers.get("track-unsplash-wallpaper")!;
@@ -298,7 +304,7 @@ it("searches through the Showrun wallpaper service without sending any Unsplash 
 		photos: [{ id: photoId, downloadLocation: trackingUrl }],
 	});
 	const [searchUrl, searchInit] = state.fetchUnsplash.mock.calls[0];
-	expect(searchUrl).toBe("https://wallpapers.recordly.dev/v1/photos?query=Mountain+lake");
+	expect(searchUrl).toBe("https://wallpapers.showrun.test/v1/photos?query=Mountain+lake");
 	expect(searchInit.headers.Authorization).toBe("Bearer test-session");
 	expect(JSON.stringify(searchInit)).not.toContain("must-not-be-sent");
 	expect(await search(trusted, "Lakes", "test-session")).toEqual({ status: "throttled" });
@@ -312,7 +318,7 @@ it("searches through the Showrun wallpaper service without sending any Unsplash 
 });
 
 it("treats a service-wide rate limit as a cool-down", async () => {
-	vi.stubEnv("RECORDLY_WALLPAPER_SEARCH_URL", "https://wallpapers.recordly.dev");
+	useWallpaperService("https://wallpapers.showrun.test");
 	const search = handlers.get("search-unsplash-wallpapers")!;
 	state.fetchUnsplash.mockResolvedValueOnce(
 		Response.json({ status: "rateLimited" }, { status: 429 }),
@@ -325,7 +331,7 @@ it("treats a service-wide rate limit as a cool-down", async () => {
 it.each([
 	"http://wallpapers.recordly.test",
 	"https://user:pass@wallpapers.recordly.test",
-	"https://wallpapers.recordly.dev/?token=1",
+	"https://wallpapers.showrun.test/?token=1",
 	"not a url",
 ])("ignores an unsafe wallpaper service address: %s", async (address) => {
 	vi.stubEnv("RECORDLY_WALLPAPER_SEARCH_URL", address);
@@ -357,7 +363,7 @@ it("falls back to the Unsplash key bundled into development builds", async () =>
 });
 
 it("rejects offline copies when the download report identifies another photo", async () => {
-	vi.stubEnv("RECORDLY_WALLPAPER_SEARCH_URL", "https://wallpapers.recordly.dev");
+	useWallpaperService("https://wallpapers.showrun.test");
 	const save = handlers.get("save-unsplash-wallpaper-copy")!;
 	state.fetchUnsplash.mockResolvedValueOnce(
 		Response.json({ status: "ok", url: "https://images.unsplash.com/photo-other" }),
@@ -461,7 +467,7 @@ it("keeps directory listings within the canonical asset root", async () => {
 
 it("rejects guests before cache lookup and keeps sessions off runtime override hosts", async () => {
 	const search = handlers.get("search-unsplash-wallpapers")!;
-	vi.stubEnv("RECORDLY_WALLPAPER_SEARCH_URL", "https://wallpapers.recordly.dev");
+	useWallpaperService("https://wallpapers.showrun.test");
 	state.fetchUnsplash.mockResolvedValueOnce(Response.json({ status: "ok", photos: [] }));
 	expect(await search(trusted, "ocean", "test-session")).toMatchObject({ status: "ok" });
 	expect(await search(trusted, "ocean")).toEqual({ status: "error" });

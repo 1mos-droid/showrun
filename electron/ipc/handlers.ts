@@ -13,6 +13,7 @@ import { registerCloudShareHandlers } from "./register/cloudShare";
 import { registerDesktopLicenseHandlers } from "./register/desktopLicense";
 import { registerExportHandlers } from "./register/export";
 import { registerExportDiagnosticHandlers } from "./register/exportDiagnostics";
+import { registerExportFolderHandlers } from "./register/exportFolder";
 import { registerGifOptimizationHandlers } from "./register/gifOptimization";
 import { registerPermissionHandlers } from "./register/permissions";
 import { registerPreviewProxyHandlers } from "./register/previewProxy";
@@ -20,6 +21,7 @@ import { registerProjectHandlers } from "./register/project";
 import { registerRecordingHandlers } from "./register/recording";
 import { registerSettingsHandlers } from "./register/settings";
 import { registerSourceHandlers } from "./register/sources";
+import { registerTakeStepsHandlers } from "./register/takeSteps";
 import { registerVisionMaskHandlers } from "./register/visionMasks";
 import {
 	selectedSource,
@@ -73,7 +75,7 @@ export function registerIpcHandlers(
 	onRecordingStateChange?: (recording: boolean, sourceName: string) => void,
 	authFlowStorageHooks?: AuthFlowStorageHooks,
 ) {
-	const { pickSourceList, showRecordingHud } = registerSourceHandlers({
+	const { pickSourceList, ...recordingHud } = registerSourceHandlers({
 		createEditorWindow,
 		recordingEditor,
 		createSourceSelectorWindow,
@@ -82,6 +84,8 @@ export function registerIpcHandlers(
 	registerCapturePickerHandlers({ pickSourceList });
 	registerRecordingHandlers(onRecordingStateChange);
 	registerVisionMaskHandlers();
+	registerTakeStepsHandlers();
+	registerExportFolderHandlers();
 	registerPermissionHandlers();
 	registerAuthStorageHandlers(authFlowStorageHooks, {
 		canRecoverUnreadableStore: usesPrimaryInstanceSession,
@@ -99,5 +103,5 @@ export function registerIpcHandlers(
 	registerPreviewProxyHandlers();
 	registerProjectHandlers(cancelPendingEditorHide);
 	registerSettingsHandlers();
-	return { showRecordingHud };
+	return recordingHud;
 }

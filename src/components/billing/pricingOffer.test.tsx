@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
 	prices: [] as CloudBillingPrice[],
 	messages: {} as Record<string, string>,
 }));
+vi.mock("@/shared/paidPlans", () => ({ PAID_PLANS: true }));
 vi.mock("./BillingProvider", () => ({
 	useBilling: () => ({ catalog: { prices: state.prices }, openPricing: vi.fn() }),
 	useOptionalBilling: () => ({ catalog: { prices: state.prices } }),

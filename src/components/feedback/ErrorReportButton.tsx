@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useScopedT } from "@/contexts/I18nContext";
 import { reportError } from "@/lib/feedback/errorReporting";
+import { ACCOUNTS_AVAILABLE } from "@/shared/onlineServices";
 
 type ErrorReportButtonProps = {
 	error: string;
@@ -38,7 +39,7 @@ function ReportAction({
 }: Required<Omit<ErrorReportButtonProps, "prepareReport">> &
 	Pick<ErrorReportButtonProps, "prepareReport">) {
 	const t = useScopedT("support");
-	const [state, setState] = useState<"idle" | "sending" | "sent" | "failed">("idle");
+	const [state, setState] = useState<"idle" | "sending" | "sent" | "opened" | "failed">("idle");
 	const [failure, setFailure] = useState("");
 	const sending = useRef(false);
 	return (
@@ -49,7 +50,7 @@ function ReportAction({
 				className={`${compact ? "inline-flex h-8 items-center whitespace-nowrap" : "inline align-baseline"} cursor-pointer rounded-sm border-0 bg-transparent p-0 text-inherit underline underline-offset-2 hover:opacity-80 focus-visible:ring-2 focus-visible:ring-current aria-disabled:cursor-default aria-disabled:opacity-50`}
 				// Keep focus inside the containing dialog while preventing duplicate sends.
 				aria-disabled={state === "sending" || state === "sent"}
-				title={failure || t("reportTitle")}
+				title={failure || t(ACCOUNTS_AVAILABLE ? "reportTitle" : "reportOnGithubTitle")}
 				aria-label={
 					state === "sending"
 						? t("reportSending")
@@ -65,8 +66,7 @@ function ReportAction({
 					setState("sending");
 					setFailure("");
 					try {
-						await reportError(error, context, format, prepareReport);
-						setState("sent");
+						setState(await reportError(error, context, format, prepareReport));
 					} catch {
 						setFailure(t("reportFailed"));
 						setState("failed");
@@ -83,8 +83,19 @@ function ReportAction({
 							? t("reportRetry")
 							: t("reportError")}
 			</button>
-			<span role="status" className={compact || state !== "failed" ? "sr-only" : undefined}>
-				{failure ? ` ${failure}` : state === "sent" ? t("reportSuccess") : ""}
+			<span
+				role="status"
+				className={
+					compact || (state !== "failed" && state !== "opened") ? "sr-only" : undefined
+				}
+			>
+				{failure
+					? ` ${failure}`
+					: state === "sent"
+						? t("reportSuccess")
+						: state === "opened"
+							? ` ${t("reportOpened")}`
+							: ""}
 			</span>
 		</span>
 	);

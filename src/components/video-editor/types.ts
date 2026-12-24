@@ -251,6 +251,7 @@ export type EditorEffectSection =
 	| "cursor"
 	| "captions"
 	| "caption"
+	| "steps"
 	| "webcam"
 	| "settings"
 	| "zoom"
@@ -571,6 +572,32 @@ export function clipsToTrims(clips: ClipRegion[], totalDurationMs: number): Trim
 		trims.push({ id: `trim-gap-${trimId++}`, startMs: cursor, endMs: totalDurationMs });
 	}
 	return trims;
+}
+
+/** The speeds of clips on the recording's clock, next to speeds that were set there. */
+export function clipsToSpeeds(
+	clips: readonly ClipRegion[],
+	speedRegions: SpeedRegion[],
+): SpeedRegion[] {
+	const own = clips
+		.filter(({ speed }) => speed !== 1)
+		.map((clip) => ({
+			id: `clip-speed-${clip.id}`,
+			startMs: getClipSourceStartMs(clip),
+			endMs: getClipSourceEndMs(clip),
+			speed: clip.speed as SpeedRegion["speed"],
+		}));
+	if (own.length === 0) return speedRegions;
+	return [
+		...speedRegions,
+		...own.filter(
+			(candidate) =>
+				!speedRegions.some(
+					(region) =>
+						region.endMs > candidate.startMs && region.startMs < candidate.endMs,
+				),
+		),
+	];
 }
 
 /** Convert legacy trim regions to clip regions (complement). */

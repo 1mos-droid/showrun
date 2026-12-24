@@ -231,6 +231,35 @@ describe("portable project media resolution (#1104)", () => {
 		expect(media).toMatchObject({ success: true, relinkedAudio: [] });
 	});
 
+	it("finds a wallpaper that lies beside the project", async () => {
+		await fs.mkdir(path.join(tempDir, "demo-take"));
+		await fs.writeFile(path.join(tempDir, "demo-take", "clip.mp4"), "video data");
+		const beach = path.join(tempDir, "demo-take", "beach.jpg");
+		await fs.writeFile(beach, "picture data");
+		const open = async (wallpaper: string) => {
+			const project = { videoPath: "demo-take/clip.mp4", editor: { wallpaper } };
+			const media = await resolveProjectMediaSources(
+				project,
+				path.join(tempDir, "demo.showrun"),
+			);
+			if (!media.success) throw new Error(media.message);
+			const relinked = applyRelinkedProjectMedia(project, media);
+			return { wallpaper: project.editor.wallpaper, isRelinked: relinked.has(beach) };
+		};
+		expect(await open("./demo-take/beach.jpg")).toEqual({
+			wallpaper: beach,
+			isRelinked: true,
+		});
+		for (const other of [
+			"./demo-take/gone.jpg",
+			"./../beach.jpg",
+			"./demo-take/clip.txt",
+			"/wallpapers/ventura.jpg",
+			"#ffffff",
+		])
+			expect(await open(other)).toEqual({ wallpaper: other, isRelinked: false });
+	});
+
 	it("collects all relinked sources including audio", async () => {
 		const videoFile = path.join(tempDir, "clip.mp4");
 		const audioFile = path.join(tempDir, "clip.mic.wav");

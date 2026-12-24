@@ -42,6 +42,7 @@ import type {
 	SpeedRegion,
 	TrimRegion,
 	ZoomFocus,
+	ZoomMode,
 	ZoomRegion,
 } from "../types";
 import { getClipSourceStartMs } from "../types";
@@ -59,6 +60,7 @@ import {
 	type TimelineMenuAction,
 	type TimelineMenuHistory,
 } from "./TimelineContextMenu";
+import type { TypedText } from "./zoomClusters";
 
 export interface TimelineEditorProps {
 	history?: TimelineMenuHistory;
@@ -70,9 +72,11 @@ export interface TimelineEditorProps {
 	onSeek?: (time: number) => void;
 	onHoverSeek?: (time: number | null) => void;
 	cursorTelemetry?: CursorTelemetryPoint[];
+	/** Text that was typed in the recording, and where. */
+	typed?: readonly TypedText[];
 	zoomRegions: ZoomRegion[];
 	onZoomAdded: (span: Span) => void;
-	onZoomSuggested?: (span: Span, focus: ZoomFocus) => void;
+	onZoomSuggested?: (span: Span, focus: ZoomFocus, mode?: ZoomMode) => void;
 	onZoomSpanChange: (id: string, span: Span) => void;
 	onZoomDelete: (target: string | readonly string[]) => void;
 	onDuplicateSelectedRegion?: () => void;
@@ -160,6 +164,7 @@ const TimelineEditor = forwardRef<TimelineEditorHandle, TimelineEditorProps>(
 			onSeek,
 			onHoverSeek,
 			cursorTelemetry = [],
+			typed,
 			zoomRegions,
 			zoomPresentationOptions,
 			onZoomAdded,
@@ -404,6 +409,7 @@ const TimelineEditor = forwardRef<TimelineEditorHandle, TimelineEditorProps>(
 			onCopySelectedRegion,
 			onPasteCopiedRegion,
 			cursorTelemetry: autoZoomTelemetry,
+			typed,
 			zoomPresentationOptions,
 			zoomRegions,
 			onZoomAdded,

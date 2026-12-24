@@ -1,16 +1,16 @@
 import { Card } from "@heroui/react";
-import { FilmSlate, Image, X } from "@phosphor-icons/react";
+import { FileText, FilmSlate, Image, X } from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useEffectEvent, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
-import type { ExportFormat } from "@/lib/exporter";
+import type { ExportOutput } from "../export/useExportSession";
 import "./EditorExportCard.css";
 
 type Props = {
 	label: string;
 	title: string;
 	titleSuffix?: string;
-	format: ExportFormat;
+	format: ExportOutput;
 	thumbnail?: string;
 	closeLabel: string;
 	onClose: () => void;
@@ -56,12 +56,14 @@ export function ExportActivityCard({
 						<img className="editor-export-card-thumbnail" src={thumbnail} alt="" />
 					) : (
 						<>
-							{format === "gif" ? (
+							{format === "guide" ? (
+								<FileText size={20} aria-hidden />
+							) : format === "gif" ? (
 								<Image size={20} aria-hidden />
 							) : (
 								<FilmSlate size={20} aria-hidden />
 							)}
-							<span>{format.toUpperCase()}</span>
+							<span>{format === "guide" ? "HTML" : format.toUpperCase()}</span>
 						</>
 					)}
 				</div>

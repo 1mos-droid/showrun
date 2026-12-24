@@ -16,6 +16,7 @@ import {
 	windowsCaptureProcess,
 	windowsNativeCaptureActive,
 } from "../../state";
+import { pauseAgentSteps, resumeAgentSteps } from "../agentSteps";
 import { getCompanionAudioFallbackInfo } from "../diagnostics";
 import {
 	isLinuxPortalCaptureActive,
@@ -119,7 +120,9 @@ export function registerNativeControls(
 		}
 
 		if (process.platform === "linux" && isLinuxPortalCaptureActive()) {
-			return await pauseLinuxPortalCapture();
+			const result = await pauseLinuxPortalCapture();
+			if (result.success) pauseAgentSteps();
+			return result;
 		}
 
 		if (process.platform !== "darwin") {
@@ -175,7 +178,9 @@ export function registerNativeControls(
 		}
 
 		if (process.platform === "linux" && isLinuxPortalCaptureActive()) {
-			return await resumeLinuxPortalCapture();
+			const result = await resumeLinuxPortalCapture();
+			if (result.success) resumeAgentSteps();
+			return result;
 		}
 
 		if (process.platform !== "darwin") {

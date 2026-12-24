@@ -7,12 +7,25 @@
   <a href="./LICENSE.md"><img src="https://img.shields.io/badge/source-AGPLv3-3967df?style=for-the-badge" alt="Source code licensed under GNU AGPLv3" /></a>
 </p>
 
-Showrun records polished demo videos of your desktop. You can drive it yourself, or let an AI agent run the show: the agent sees the screen, glides the cursor, clicks and types, and Showrun records it all with automatic zooms, cursor effects, backgrounds and annotations.
+Showrun records polished demo videos of your desktop, and can perform them again. When your app changes, press **Shoot again**: Showrun plays the same steps in the new version and gives you the same video with the same zooms, cuts and notes.
+
+<p align="center">
+  <a href="./demos/showrun.mp4"><img src="./demos/showrun.gif" alt="A demo of an app is out of date. One click on Shoot again plays its steps in the new version of the app. A button has a new name, so Showrun asks. The new video has the same zooms and text." /></a><br>
+  <sub>Showrun recorded this itself, from <a href="./demos/showrun.yaml">a short script</a>. <a href="./demos/README.md">How it was made</a></sub>
+</p>
+
+You can record a demo yourself, or let an AI agent run the show: the agent sees the screen, glides the cursor, clicks and types, and Showrun records it all with automatic zooms, cursor effects, backgrounds and annotations.
 
 Showrun is an independent fork of [Recordly](https://github.com/webadderallorg/Recordly), which itself began as a fork of [OpenScreen](https://github.com/siddharthvaddem/openscreen). It is not affiliated with or endorsed by Recordly.
 
+Showrun is free to use, also at work.
+
 ## Features
 
+- **Shoot again.** Showrun knows what each click was on. It finds those buttons in the new version of your app, even after they moved, and moves your edits along.
+- **Steps.** A recording comes with a list of what happened. Change it, add to it, or put it in another order for the next take.
+- **One take, several results.** A video, a GIF for each chapter, and a written guide with a picture for every step.
+- **Demo scripts.** `showrun shoot demo.yaml` makes the video from the command line, or on GitHub for every release.
 - **Agent control.** A local MCP server lets agents such as Claude Code take screenshots, move the cursor, click, drag, scroll, type, press shortcuts and start or stop recordings. Agent clicks are captured like real ones, so they get click effects and auto-zoom.
 - **Automatic zooms** that follow clicks and typing.
 - **Smooth cursor** rendering, click effects and cursor styles.
@@ -32,7 +45,16 @@ Agent control works on Windows, macOS and Linux (X11, Hyprland, GNOME, KDE and o
 | Linux on Hyprland | Hyprland, `ydotool` (with `ydotoold` running), `wtype`, `grim` | Those four |
 | GNOME, KDE and other Wayland desktops | The system's RemoteDesktop and Screenshot portals, through Showrun's portal helper | Nothing. The desktop asks once to allow remote control. |
 
-`tesseract` is optional everywhere. With it, agents can read text on screen and click a button by its label.
+What was tested in December 2026, with a real app and Showrun's own test (`tests/desktop-control`):
+
+| Desktop | Mouse, keyboard, windows and screenshots | Shoot a demo again |
+| --- | --- | --- |
+| Windows Server 2025 | Works | Works |
+| macOS 26 on Apple silicon | Works | Works |
+| Linux on X11 | Works | Works |
+| Hyprland, GNOME, KDE and other Wayland desktops | Not part of this test | Not part of this test |
+
+Agents can also read the text on screen and click a button by its label. English works without installing anything. For another language, install Tesseract with that language's data and set `SHOWRUN_OCR_LANG`, for example to `deu` for German.
 
 1. Turn on **Desktop control** in Connect agents. Agents you connect there get the desktop tools straight away. You can also start Showrun with `SHOWRUN_AGENT_CONTROL=1`, which keeps it on.
 2. Showrun writes its address and access token to `agent-control.json` in its user data folder (`~/.config/Showrun-dev/` in development). That file contains a ready-made `claude mcp add …` command for Claude Code.
@@ -55,11 +77,23 @@ While an agent records, Showrun logs each action it takes with its time and plac
 
 Typed text is part of the log. For passwords and other private text, agents pass `secret: true` and only the fact that something was typed is saved.
 
+The log is also what the rest builds on. Agents can read and change the steps in the editor (`read_steps`, `edit_steps`), cut out waiting time, make captions from the notes, export a guide or a GIF for each chapter, shoot the demo again (`shoot_again`) and save it as a script (`save_as_script`).
+
+### A screen of its own (Linux)
+
+An agent can work on a hidden screen, so you keep your mouse, keyboard and windows while it records, and none of your notifications get into the video. Ask for it, for example: "Record a demo of my app on a hidden screen."
+
+The agent calls `open_hidden_screen`, starts your app there itself with the settings Showrun gives it, and records as usual. Each finished recording opens in the Showrun you see, and `shoot_again` works there too. `close_hidden_screen` ends it, and so does half an hour without use. If the hidden screen ends by itself, the tools stop working until the agent opens a new one or closes it, so nothing is clicked on your own screen by surprise.
+
+- It needs `Xvfb` and a small window manager: `sudo apt install xvfb openbox xdotool`, or the same programs from your distribution. Your own desktop can be X11 or Wayland.
+- Sound isn't recorded there, because it would be your computer's sound.
+- An app that is already open may put its new window on your screen instead. Start it with a profile of its own.
+
 ### Free plans and local models
 
-Free plans count requests, and local models are slower and less precise at clicking from screenshots. Showrun has a lighter connection for them at `/mcp/lite` (the `liteUrl` in `agent-control.json`). It offers eight tools instead of sixteen:
+Free plans count requests, and local models are slower and less precise at clicking from screenshots. Showrun has a lighter connection for them at `/mcp/lite` (the `liteUrl` in `agent-control.json`). It offers fewer tools, chosen to save requests:
 
-- `read_screen` lists the text on screen with the point to click each line. It sends no image, so models without image input can drive the desktop too. It needs Tesseract (`sudo pacman -S tesseract tesseract-data-eng`).
+- `read_screen` lists the text on screen with the point to click each line. It sends no image, so models without image input can drive the desktop too.
 - `click_text` clicks a button or menu item by its label, such as "Save", so the model never has to work out coordinates.
 - `run_steps` runs up to 30 actions (clicks, typing, keys, waits, scrolling, focusing a window) in one request, and can send back the screen as text or a picture at the end.
 - `screenshot` takes `size: "small"` or `"medium"` for compact JPEGs, which cost a fraction of a full-size PNG.
@@ -81,6 +115,33 @@ To use a local model in LM Studio (0.3.17 or later), load a model that supports 
 
 Any other app that connects to MCP servers over HTTP with a header works the same way. ChatGPT's free web app cannot reach a server on your computer.
 
+## Shoot a demo again
+
+1. Open the demo in the editor, and your app where the demo starts.
+2. Press **Shoot again**. Showrun takes the mouse and the keyboard, and records the steps once more.
+3. If something isn't there any more, Showrun stops and asks: look again, use another button, or leave the step out.
+4. The new take opens as a new project, with a short list of what moved and what to check. The old one stays as it is.
+
+It works with demos that agents recorded, with web demos, and with what you recorded by hand. Showrun never saves what you type yourself, so add that text under **Steps** once. Private text is asked for each time and never saved. A webcam can't be shot again.
+
+This needs **Desktop control**, because Showrun moves your real mouse. It offers to turn that on. On some Wayland desktops Showrun can't see your own clicks, so what you record by hand has no steps there.
+
+## Demos in your repository
+
+**Steps** > **Demo script** > **Save…** writes a demo as files that belong beside your app's code. The script is plain text:
+
+```yaml
+record:
+  window: Taskbook
+look: demo.showrun
+steps:
+  - click: New project
+  - type: Website
+  - click: Create
+```
+
+`showrun shoot demo.yaml` then records it and makes its video, GIFs or guide. With the GitHub Action in this repository, that happens on a hidden screen for every release. [Demo scripts](./docs/demo-scripts.md) has the details.
+
 ## Develop
 
 ```sh
@@ -94,4 +155,4 @@ Brand assets live in `branding/`; `branding/scripts/render-icons.sh` and `brandi
 
 ## License
 
-Showrun is licensed under the [GNU AGPLv3](./LICENSE.md). Third-party components keep their own licenses; see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
+Showrun is licensed under the [GNU AGPLv3](./LICENSE.md), and so are contributions to it; see [CONTRIBUTING.md](./CONTRIBUTING.md). Third-party components keep their own licenses; see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).

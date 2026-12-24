@@ -1,0 +1,49 @@
+name: Showrun's own demo
+
+# Shoots demos/showrun.yaml with the Showrun of this commit, so the video in the README
+# can always be made again. demos/README.md says how to do it on your own computer.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild electron ffmpeg-static
+      - name: Install what the stage needs
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends picom hsetroot
+          # Ubuntu lets programs make no sandbox by themselves, but Chromium's helper may.
+          sudo chown root:root node_modules/electron/dist/chrome-sandbox
+          sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+      - name: Build the app
+        run: npx vite build --config vite.config.ts && npm run normalize:electron-main-cjs
+      - name: Shoot the demo
+        uses: ./.github/actions/shoot
+        with:
+          script: demos/showrun.yaml
+          start: demos/stage.sh
+          screen: 1280x800
+          showrun: demos/this-showrun.sh
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: showrun-demo
+          path: |
+            demos/showrun*.mp4
+            demos/showrun*.gif
+            demos/showrun-problem.png
+          if-no-files-found: ignore

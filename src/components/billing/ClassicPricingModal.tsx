@@ -9,7 +9,6 @@ import "./Billing.css";
 import { EarlyBirdTag } from "./EarlyBirdTag";
 import { PaymentMethods } from "./PaymentMethods";
 import { PlusFeatureDetails } from "./PlusFeatureDetails";
-import { UpgradeTestimonials } from "./UpgradeTestimonials";
 
 export { formatCloudBytes } from "./formatBillingValues";
 
@@ -338,7 +337,6 @@ export function ClassicPricingModal({ onSignIn }: { onSignIn: () => void }) {
 									)}
 								</p>
 							)}
-							<UpgradeTestimonials />
 						</Modal.Body>
 					</Modal.Dialog>
 				</Modal.Container>

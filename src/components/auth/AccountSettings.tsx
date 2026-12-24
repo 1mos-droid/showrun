@@ -20,6 +20,7 @@ import {
 	updateRecordlyPassword,
 } from "@/lib/auth/recordlyAuth";
 import { MARKETING_CONSENT_LABEL, marketingEmailsEnabled } from "@/lib/auth/signupConsent";
+import { PAID_PLANS } from "@/shared/paidPlans";
 import { RecordlyPasswordForm } from "./RecordlyPasswordForm";
 import "./AccountSettings.css";
 
@@ -293,13 +294,20 @@ export function AccountSettings({
 			{actionFeedback("marketing")}
 		</section>
 	);
+	const cloudLabel = PAID_PLANS
+		? t("billing.accountPlan", "Plan & billing")
+		: t("settings.cloudUsage.label", "Cloud usage");
 	const cloudSection = (
 		<section
 			className="account-settings-section account-settings-cloud"
-			aria-label={t("billing.accountPlan", "Plan & billing")}
+			aria-label={cloudLabel}
 		>
-			<DesktopLicenseCard key={user.id} />
-			<AccountPlanCard />
+			{PAID_PLANS && (
+				<>
+					<DesktopLicenseCard key={user.id} />
+					<AccountPlanCard />
+				</>
+			)}
 			<CloudUsageCard showUpgrade={false} />
 		</section>
 	);
@@ -370,7 +378,7 @@ export function AccountSettings({
 				<div className="account-settings-identity-copy">
 					<div className="account-settings-identity-name">
 						<p>{profile.name}</p>
-						{status?.billing.plan === "pro" && <PlusBadge />}
+						{PAID_PLANS && status?.billing.plan === "pro" && <PlusBadge />}
 					</div>
 					<p className="account-settings-identity-email">{user.email}</p>
 				</div>
@@ -389,9 +397,7 @@ export function AccountSettings({
 						<TabsTrigger value="signin">
 							{t("settings.account.signInMethods", "Sign-in methods")}
 						</TabsTrigger>
-						<TabsTrigger value="cloud">
-							{t("billing.accountPlan", "Plan & billing")}
-						</TabsTrigger>
+						<TabsTrigger value="cloud">{cloudLabel}</TabsTrigger>
 					</TabsList>
 					<TabsContent value={section} className="account-settings-tab-panel">
 						<div

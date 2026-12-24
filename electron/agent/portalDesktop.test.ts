@@ -130,7 +130,7 @@ describe("PortalDesktop", () => {
 	it("clicks, drags, scrolls, types and presses keys", async () => {
 		const { desktop, sent } = make();
 		await desktop.click("right", 2);
-		await desktop.scroll(1, -3);
+		await desktop.scroll(1, -2);
 		await desktop.typeText("Hi\r\n");
 		await desktop.pressKeys("ctrl+s");
 		const steps = sent.filter((command) => command.op !== "move");
@@ -139,8 +139,9 @@ describe("PortalDesktop", () => {
 			{ op: "button", button: BUTTON_CODES.right, pressed: false },
 			{ op: "button", button: BUTTON_CODES.right, pressed: true },
 			{ op: "button", button: BUTTON_CODES.right, pressed: false },
-			{ op: "axis", horizontal: false, steps: -3 },
+			{ op: "axis", horizontal: false, steps: -1 },
 			{ op: "axis", horizontal: true, steps: 1 },
+			{ op: "axis", horizontal: false, steps: -1 },
 			{ op: "keysym", keysym: 0x48, pressed: true },
 			{ op: "keysym", keysym: 0x48, pressed: false },
 			{ op: "keysym", keysym: 0x69, pressed: true },

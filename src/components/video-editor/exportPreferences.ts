@@ -89,6 +89,7 @@ export function normalizeExportPreferences(raw: Partial<ExportPreferences>): Exp
 				: 15,
 		gifLoop: typeof raw.gifLoop === "boolean" ? raw.gifLoop : true,
 		gifSizePreset:
+			raw.gifSizePreset === "small" ||
 			raw.gifSizePreset === "medium" ||
 			raw.gifSizePreset === "large" ||
 			raw.gifSizePreset === "original"

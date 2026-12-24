@@ -3,11 +3,7 @@ import { Check, Paperclip } from "@phosphor-icons/react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRecordlyAuth } from "@/components/auth/useRecordlyAuth";
 import { ErrorReportButton } from "@/components/feedback/ErrorReportButton";
-import {
-	DiscordIcon,
-	openExternalLink,
-	RECORDLY_DISCORD_URL,
-} from "@/components/feedback/FeedbackLinks";
+import { openFeedbackIssues } from "@/components/feedback/FeedbackLinks";
 import {
 	Dialog,
 	DialogContent,
@@ -30,6 +26,7 @@ import {
 	submitFeedback,
 	validateAttachments,
 } from "@/lib/feedback/submitFeedback";
+import { ACCOUNTS_AVAILABLE } from "@/shared/onlineServices";
 
 import styles from "./FeedbackDialog.module.css";
 
@@ -119,6 +116,22 @@ export function FeedbackDialog({
 		setFiles(next);
 		setError("");
 	}
+	if (!ACCOUNTS_AVAILABLE)
+		return hideTrigger ? null : (
+			<Button
+				variant="ghost"
+				size="sm"
+				isIconOnly={!showLabel}
+				className={className}
+				aria-label={t("common.feedback.trigger", "Feedback")}
+				onPress={() =>
+					void openFeedbackIssues(t("editor.feedback.openFailed", "Failed to open link."))
+				}
+			>
+				<ChatWarning className="size-4" />
+				{showLabel && t("common.feedback.trigger", "Feedback")}
+			</Button>
+		);
 	return (
 		<Dialog
 			open={open}
@@ -172,19 +185,6 @@ export function FeedbackDialog({
 								: sent.allowReply &&
 									` ${t("common.feedback.replyUnavailable", "Your email couldn't be shared.")}`}
 						</Description>
-						<Button
-							variant="tertiary"
-							className={styles.discord}
-							onPress={() =>
-								void openExternalLink(
-									RECORDLY_DISCORD_URL,
-									t("editor.feedback.openFailed", "Failed to open link."),
-								)
-							}
-						>
-							<DiscordIcon className="size-4 text-muted-foreground" />
-							{t("editing.joinDiscord", "Join Discord")}
-						</Button>
 					</div>
 				) : !user ? (
 					<div className="flex flex-col gap-4">

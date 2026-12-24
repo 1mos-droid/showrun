@@ -1,7 +1,7 @@
 import {
 	buildGifFrameRendererConfig,
 	type GifExporterConfig,
-	type GifSizeEstimate,
+	getGifFrameDelay,
 	getGifRepeat,
 } from "./gifExporterConfig";
 
@@ -9,13 +9,11 @@ export {
 	buildGifFrameRendererConfig,
 	calculateOutputDimensions,
 	type GifExporterConfig,
-	type GifSizeEstimate,
+	getGifFrameDelay,
 	getGifRepeat,
 } from "./gifExporterConfig";
 
 import { FrameRenderer } from "./frameRenderer";
-
-import { optimizeGif } from "./gifOptimization";
 
 import { StreamingVideoDecoder } from "./streamingDecoder";
 
@@ -25,22 +23,12 @@ import type { ExportResult } from "./types";
 
 const PROGRESS_SAMPLE_WINDOW_MS = 1_000;
 
-function createGifEncoder(config: GifExporterConfig): StreamingGifEncoder {
-	return new StreamingGifEncoder({
-		width: config.width,
-		height: config.height,
-		repeat: getGifRepeat(config.loop),
-	});
-}
-
 export class GifExporter {
 	private config: GifExporterConfig;
 	private streamingDecoder: StreamingVideoDecoder | null = null;
 	private renderer: FrameRenderer | null = null;
 	private encoder: StreamingGifEncoder | null = null;
 	private cancelled = false;
-	private cancelEstimate: (() => void) | undefined;
-	private estimateCleanup: Promise<void> = Promise.resolve();
 	private exportStartTimeMs = 0;
 	private progressSampleStartTimeMs = 0;
 	private progressSampleStartFrame = 0;
@@ -48,129 +36,6 @@ export class GifExporter {
 
 	constructor(config: GifExporterConfig) {
 		this.config = config;
-	}
-
-	/** Wait for cancelled preflight rendering to release its resources before exporting. */
-	waitForEstimateCleanup(): Promise<void> {
-		return this.estimateCleanup;
-	}
-
-	/** Encode and optimize a centered 60-frame sample, then extrapolate to the edited duration. */
-	async estimateSize(signal?: AbortSignal): Promise<GifSizeEstimate> {
-		this.cancelEstimate?.();
-		const controller = new AbortController();
-		const decoder = new StreamingVideoDecoder({
-			maxDecodeQueue: this.config.maxDecodeQueue ?? 4,
-			maxPendingFrames: this.config.maxPendingFrames ?? 4,
-		});
-		let renderer: FrameRenderer | undefined;
-		let gif: StreamingGifEncoder | undefined;
-		const abortError = () => new DOMException("GIF size estimate cancelled", "AbortError");
-		const checkAbort = () => {
-			if (controller.signal.aborted) throw abortError();
-		};
-		const cancel = () => {
-			controller.abort();
-			decoder.cancel();
-			renderer?.cancelPendingMedia();
-			gif?.abort();
-		};
-		this.cancelEstimate = cancel;
-		const abort = () => cancel();
-		const timeout = setTimeout(cancel, 45_000);
-		signal?.addEventListener("abort", abort, { once: true });
-		if (signal?.aborted) cancel();
-
-		const work = async (): Promise<GifSizeEstimate> => {
-			try {
-				checkAbort();
-				const videoInfo = await decoder.loadMetadata(this.config.videoUrl);
-				checkAbort();
-				const totalFrames = Math.ceil(
-					decoder.getEffectiveDuration(
-						this.config.trimRegions,
-						this.config.speedRegions,
-						this.config.clipRegions,
-					) * this.config.frameRate,
-				);
-				if (totalFrames <= 0) throw new Error("No frames available to estimate");
-				const sampleLimit = Math.min(totalFrames, 60);
-				const sampleStart = Math.floor((totalFrames - sampleLimit) / 2);
-				renderer = new FrameRenderer({
-					...buildGifFrameRendererConfig(this.config, videoInfo),
-					preferMediaElementSampling: true,
-				});
-				await renderer.initialize();
-				checkAbort();
-				gif = createGifEncoder(this.config);
-				let sampleFrames = 0;
-				const frameDurationUs = 1_000_000 / this.config.frameRate;
-				await decoder.decodeSampleWindow(
-					this.config.frameRate,
-					this.config.trimRegions,
-					this.config.speedRegions,
-					async (frame, timestamp, sourceMs, cursorMs) => {
-						checkAbort();
-						if (sampleFrames >= sampleLimit) return;
-						await renderer!.renderFrame(
-							frame,
-							sourceMs * 1000,
-							cursorMs * 1000,
-							frameDurationUs,
-							timestamp,
-						);
-						checkAbort();
-						await gif!.addFrame(
-							renderer!.getCanvas(),
-							Math.round(1000 / this.config.frameRate),
-						);
-						sampleFrames++;
-					},
-					this.config.clipRegions,
-					sampleStart,
-					sampleLimit,
-				);
-				checkAbort();
-				if (sampleFrames !== sampleLimit) throw new Error("Incomplete GIF size sample");
-				const blob = await gif.finish();
-				checkAbort();
-				const optimized = await optimizeGif(blob, controller.signal);
-				checkAbort();
-				if (optimized.status === "failed") throw new Error("GIF size estimation failed");
-				const scale = totalFrames / sampleFrames;
-				return {
-					originalBytes: Math.round(blob.size * scale),
-					optimizedBytes: Math.round(optimized.blob.size * scale),
-					reductionPercent: optimized.reductionPercent,
-					sampleFrames,
-					totalFrames,
-				};
-			} finally {
-				// Await in-flight rendering before destroying its resources.
-				gif?.abort();
-				renderer?.destroy();
-				decoder.destroy();
-			}
-		};
-		let onAbort: (() => void) | undefined;
-		const interrupted = new Promise<never>((_resolve, reject) => {
-			onAbort = () => reject(abortError());
-			controller.signal.addEventListener("abort", onAbort, { once: true });
-			if (controller.signal.aborted) onAbort();
-		});
-		try {
-			const estimation = work();
-			this.estimateCleanup = estimation.then(
-				() => undefined,
-				() => undefined,
-			);
-			return await Promise.race([estimation, interrupted]);
-		} finally {
-			clearTimeout(timeout);
-			signal?.removeEventListener("abort", abort);
-			if (onAbort) controller.signal.removeEventListener("abort", onAbort);
-			if (this.cancelEstimate === cancel) this.cancelEstimate = undefined;
-		}
 	}
 
 	async export(): Promise<ExportResult> {
@@ -206,8 +71,6 @@ export class GifExporter {
 			);
 			const totalFrames = Math.ceil(effectiveDuration * this.config.frameRate);
 
-			// Calculate frame delay in milliseconds (gif.js uses ms)
-			const frameDelay = Math.round(1000 / this.config.frameRate);
 			let draining = false;
 			this.config.onStage?.("create-gif-encoder");
 			this.encoder = new StreamingGifEncoder({
@@ -223,7 +86,6 @@ export class GifExporter {
 			console.log("[GifExporter] Effective duration:", effectiveDuration, "s");
 			console.log("[GifExporter] Total frames to export:", totalFrames);
 			console.log("[GifExporter] Frame rate:", this.config.frameRate, "FPS");
-			console.log("[GifExporter] Frame delay:", frameDelay, "ms");
 			console.log("[GifExporter] Loop:", this.config.loop ? "infinite" : "once");
 			console.log("[GifExporter] Using streaming decode (web-demuxer + VideoDecoder)");
 
@@ -254,7 +116,10 @@ export class GifExporter {
 
 					if (this.cancelled) throw new Error("Export cancelled");
 					this.config.onStage?.("encode-gif-frame", frameIndex);
-					await this.encoder!.addFrame(this.renderer!.getCanvas(), frameDelay);
+					await this.encoder!.addFrame(
+						this.renderer!.getCanvas(),
+						getGifFrameDelay(frameIndex, this.config.frameRate),
+					);
 					frameIndex++;
 					this.config.onStage?.("decode-frame", frameIndex);
 				},
@@ -326,7 +191,6 @@ export class GifExporter {
 	}
 
 	cancel(): void {
-		this.cancelEstimate?.();
 		this.cancelled = true;
 		if (this.streamingDecoder) {
 			this.streamingDecoder.cancel();

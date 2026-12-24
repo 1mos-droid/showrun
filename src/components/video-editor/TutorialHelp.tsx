@@ -1,9 +1,4 @@
 import { useEffect, useState } from "react";
-import {
-	DiscordIcon,
-	openExternalLink,
-	RECORDLY_DISCORD_URL,
-} from "@/components/feedback/FeedbackLinks";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -34,31 +29,6 @@ export const APP_HEADER_ICON_BUTTON_CLASS =
 interface KeyboardShortcutsDialogProps {
 	triggerLabel?: string;
 	triggerClassName?: string;
-}
-
-export function DiscordLinkButton({ className }: { className?: string }) {
-	const t = useScopedT("editor");
-	const tEditing = useScopedT("editing");
-
-	return (
-		<Button
-			type="button"
-			variant="ghost"
-			size="sm"
-			isIconOnly
-			onClick={() =>
-				void openExternalLink(
-					RECORDLY_DISCORD_URL,
-					t("feedback.openFailed", "Failed to open link."),
-				)
-			}
-			className={className ?? APP_HEADER_ICON_BUTTON_CLASS}
-			title={tEditing("joinDiscord", "Join Discord")}
-			aria-label={tEditing("joinDiscord", "Join Discord")}
-		>
-			<DiscordIcon className="size-4 shrink-0" />
-		</Button>
-	);
 }
 
 export { FeedbackDialog } from "@/components/feedback/FeedbackDialog";

@@ -416,7 +416,7 @@ function Studio() {
 									) : (
 										<input
 											value={draft.actionDestination}
-											placeholder="https://recordly.dev"
+											placeholder="https://github.com/1mos-droid/showrun"
 											onChange={(e) =>
 												update("actionDestination", e.target.value)
 											}

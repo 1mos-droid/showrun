@@ -35,6 +35,10 @@ export function createRecordingEditorLoading() {
 			pending.videoPath = videoPath;
 			return true;
 		},
+		/** The recording that a busy editor can't open. */
+		get stagedVideoPath() {
+			return pending?.videoPath;
+		},
 		wait() {
 			return pending?.promise ?? Promise.resolve(result);
 		},

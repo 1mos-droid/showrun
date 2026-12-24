@@ -1,6 +1,7 @@
 import { Sprite, Texture } from "pixi.js";
 import {
 	activeMask,
+	activeMasks,
 	annotationPose,
 	annotationRect,
 	byLayer,
@@ -22,7 +23,7 @@ export class FrameAnnotations {
 	constructor(
 		private readonly context: Pick<
 			FrameRenderContext,
-			"config" | "scene" | "motion" | "geometry" | "captions"
+			"config" | "scene" | "motion" | "geometry" | "captions" | "unchanged"
 		>,
 	) {}
 
@@ -58,6 +59,12 @@ export class FrameAnnotations {
 		return (this.context.config.annotationRegions ?? []).some((annotation) =>
 			activeMask(annotation, timeMs),
 		);
+	}
+
+	/** Which blurs there are now and where, to compare with another moment. */
+	describeBlurs(timeMs: number): string {
+		const blurs = activeMasks(this.context.config.annotationRegions ?? [], timeMs);
+		return JSON.stringify(blurs.map(({ id, position, size }) => [id, position, size]));
 	}
 
 	ensureExportCompositeCanvas(): ExportCompositeCanvasState | null {
@@ -200,6 +207,8 @@ export class FrameAnnotations {
 	}
 
 	async renderOutput(timeMs: number, cursorTimeMs = timeMs): Promise<void> {
+		const { app } = this.context.scene;
+		if (this.context.unchanged.isDrawn(app!.stage, this.describeBlurs(timeMs))) return;
 		if (this.hasActiveBlurAnnotations(timeMs)) {
 			const annotationContainerVisible =
 				this.context.scene.annotationContainer?.visible ?? true;

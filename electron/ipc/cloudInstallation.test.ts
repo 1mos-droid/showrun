@@ -16,7 +16,7 @@ vi.mock("electron", () => ({
 	},
 }));
 vi.mock("../desktopLicenseEnvironment", () => ({
-	productionDesktopOrigin: () => "https://videos.recordly.dev",
+	productionDesktopOrigin: () => "https://share.showrun.test",
 }));
 
 beforeEach(() => {
@@ -26,15 +26,15 @@ beforeEach(() => {
 afterEach(() => rmSync(runtime.directory, { recursive: true, force: true }));
 
 it("keeps the same installation through independent authenticated requests", () => {
-	const billing = cloudInstallationHeaders("https://videos.recordly.dev/api/billing");
+	const billing = cloudInstallationHeaders("https://share.showrun.test/api/billing");
 	expect(billing["x-recordly-installation"]).toMatch(/^[a-f0-9]{64}$/);
-	expect(cloudInstallationHeaders("https://videos.recordly.dev/api/upload")).toEqual(billing);
+	expect(cloudInstallationHeaders("https://share.showrun.test/api/upload")).toEqual(billing);
 });
 
 it("leaves staging and development requests without an installation identifier", () => {
 	expect(cloudInstallationHeaders("https://example.test/api/billing")).toEqual({});
 	runtime.isPackaged = false;
-	expect(cloudInstallationHeaders("https://videos.recordly.dev/api/billing")).toEqual({});
+	expect(cloudInstallationHeaders("https://share.showrun.test/api/billing")).toEqual({});
 	expect(existsSync(join(runtime.directory, "cloud-session"))).toBe(false);
 });
 
@@ -42,5 +42,5 @@ it("allows Cloud requests when the installation file is corrupt", () => {
 	const directory = join(runtime.directory, "cloud-session");
 	mkdirSync(directory);
 	writeFileSync(join(directory, "installation"), "corrupt");
-	expect(cloudInstallationHeaders("https://videos.recordly.dev/api/billing")).toEqual({});
+	expect(cloudInstallationHeaders("https://share.showrun.test/api/billing")).toEqual({});
 });

@@ -34,6 +34,22 @@ it("restores the capture kind of a reopened recording without a webcam", async (
 	});
 });
 
+it("remembers that the system's own pointer is in the picture", async () => {
+	await persistRecordingSessionManifest({ videoPath, hideOverlayCursorByDefault: true });
+	expect(await resolveRecordingSession(videoPath)).toMatchObject({
+		videoPath,
+		hideOverlayCursorByDefault: true,
+	});
+	await persistRecordingSessionManifest({
+		videoPath,
+		captureSourceKind: "screen",
+		hideOverlayCursorByDefault: false,
+	});
+	expect(await resolveRecordingSession(videoPath)).not.toHaveProperty(
+		"hideOverlayCursorByDefault",
+	);
+});
+
 it("keeps older manifests without a capture kind readable", async () => {
 	const webcamPath = path.join(directory, "recording-1-webcam.mp4");
 	await fs.writeFile(webcamPath, "");

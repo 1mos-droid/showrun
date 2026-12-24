@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { link, mkdtemp, rm } from "node:fs/promises";
+import { link, mkdtemp, readdir, rm } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
@@ -8,7 +8,9 @@ import { z } from "zod";
 
 const run = promisify(execFile);
 const jobId = z.string().uuid();
-const gifSizes = { "720p": "medium", "1080p": "large", source: "original" };
+const gifSizes = { "480p": "small", "720p": "medium", "1080p": "large", source: "original" };
+/** "10 Share it.gif" comes after "9 Name it.gif". */
+const byNumber = new Intl.Collator("en", { numeric: true });
 
 export function registerExports({
 	tool,
@@ -21,20 +23,21 @@ export function registerExports({
 	async function query(kind, id) {
 		const response = await send({ kind, jobId: id });
 		if (response.jobId !== id)
-			throw new ProjectError("The editor returned a different export job. Check Recordly.");
+			throw new ProjectError("The editor returned a different export job. Check Showrun.");
 		return response;
 	}
 	async function result(job) {
 		if (job.state !== "completed") return job;
 		if (!job.path) throw new ProjectError("Completed export did not report an output file.");
+		// A guide, or a GIF for every chapter. An exportId stands for a single file.
+		if (job.isFolder)
+			return { ...job, files: (await readdir(job.path)).sort(byNumber.compare) };
 		return { ...job, exportId: await rememberExport(job.path) };
 	}
 	async function start({ wait, ...options }) {
 		let job = await send({ kind: "export", ...options });
 		if (!jobId.safeParse(job.jobId).success)
-			throw new ProjectError(
-				"Editor did not return a job ID. Update Recordly and reconnect.",
-			);
+			throw new ProjectError("Editor did not return a job ID. Update Showrun and reconnect.");
 		if (!wait) return result(job);
 		const deadline = Date.now() + 14 * 60 * 1000;
 		while (job.state === "running") {
@@ -54,7 +57,7 @@ export function registerExports({
 		}
 		if (job.state !== "completed")
 			throw new ProjectError(
-				job.message ?? "Export cancelled or interrupted. Check Recordly.",
+				job.message ?? "Export cancelled or interrupted. Check Showrun.",
 			);
 		return result(job);
 	}
@@ -76,21 +79,39 @@ export function registerExports({
 
 	tool(
 		"export_gif",
-		"Save a silent GIF locally. The size limits canvas height without upscaling. Short clips are recommended. Use wait=false and export_status for long renders.",
+		"Save a silent GIF locally. The size limits canvas height without upscaling. Short clips are recommended. With perChapter=true it makes a folder with one GIF for every chapter that read_steps lists. Use wait=false and export_status for long renders.",
 		{
 			...common,
-			size: z.enum(["720p", "1080p", "source"]).default("720p"),
+			size: z.enum(["480p", "720p", "1080p", "source"]).default("720p"),
 			fps: z.union([z.literal(15), z.literal(20), z.literal(25), z.literal(30)]).default(15),
 			loop: z.boolean().default(true),
 			optimize: z.boolean().default(false),
+			perChapter: z.boolean().optional(),
 		},
 		(args) => start({ ...args, format: "gif", size: gifSizes[args.size] }),
 		false,
 	);
 
 	tool(
+		"export_guide",
+		"Write a step-by-step guide from the steps of the open recording into a new local folder: guide.html, the same as guide.md, and a picture for every step in images. It shows only what the edited video shows, and its blurs stay on. Chapters become headings and notes become explanations, so write them with edit_steps first.",
+		{
+			...common,
+			title: z
+				.string()
+				.trim()
+				.min(1)
+				.max(120)
+				.optional()
+				.describe("The guide's heading. Without it, the project's name."),
+		},
+		(args) => start({ ...args, format: "guide" }),
+		false,
+	);
+
+	tool(
 		"export_status",
-		"Get progress for an agent export job. Completed jobs return a local path and exportId for inspection.",
+		"Get progress for an agent export job. Completed jobs return a local path, with an exportId for inspection when it is one file, or the names of the files when it is a folder.",
 		{ jobId },
 		async ({ jobId }) => result(await query("status", jobId)),
 	);
@@ -130,7 +151,7 @@ export function registerExports({
 			const parent = dirname(source);
 			const temp = await mkdtemp(join(parent, ".recordly-audio-"));
 			const rendered = join(temp, "audio." + format);
-			const path = join(parent, "Recordly-" + randomUUID() + "." + format);
+			const path = join(parent, "Showrun-" + randomUUID() + "." + format);
 			try {
 				await run(
 					process.env.RECORDLY_FFMPEG || "ffmpeg",

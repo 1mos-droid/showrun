@@ -7,16 +7,21 @@ import { beginAppOperation } from "@/lib/feedback/diagnostics";
 import { createExportDiagnostics } from "@/lib/feedback/exportDiagnostics";
 import type { LibraryExportIdentity } from "../dashboard/libraryExportHistory";
 import { resolveExportStartSettings, resolveShareExportSettings } from "../exportStartSettings";
+import type { Chapter } from "../steps/chapters";
 import type { VideoPlaybackRef } from "../VideoPlayback";
 import { getSourceVideoDimensions } from "../videoPlayback/sourceVideoDimensions";
+import type { ExportOptions } from "./exportBranchContext";
+import { safeFileName } from "./exportFileName";
 import { showCaptionSidecarWarning } from "./exportRunnerSupport";
 import type { useExportSession } from "./useExportSession";
 import type { useExportSettings } from "./useExportSettings";
+import { partsOfChapters } from "./videoPart";
 
 type ExportSession = ReturnType<typeof useExportSession>;
 type ExportSettingsState = ReturnType<typeof useExportSettings>;
 
 type UseExportDialogActionsInput = {
+	projectName: string;
 	videoPath: string | null;
 	videoPlaybackRef: RefObject<VideoPlaybackRef | null>;
 	hasCaptionsForSidecar: boolean;
@@ -24,12 +29,13 @@ type UseExportDialogActionsInput = {
 	session: ExportSession;
 	handleExport: (
 		settings: ExportSettings,
-		options?: { destination?: "download" | "share" },
+		options?: ExportOptions,
 	) => Promise<string | undefined>;
 	recordSuccessfulExport: (identity?: LibraryExportIdentity) => void;
 };
 
 export function useExportDialogActions({
+	projectName,
 	videoPath,
 	videoPlaybackRef,
 	hasCaptionsForSidecar,
@@ -122,14 +128,36 @@ export function useExportDialogActions({
 		[videoPath, videoPlaybackRef, hasCaptionsForSidecar, settings],
 	);
 
-	const handleStartExportFromDropdown = useCallback(() => {
-		const resolvedSettings = resolveCurrentSettings();
-		if (!resolvedSettings) return;
-		session.setExportError(null);
-		session.setExportedFilePath(undefined);
-		scheduleExportUpgradePrompt();
-		void handleExport(resolvedSettings, { destination: "download" });
-	}, [resolveCurrentSettings, session, scheduleExportUpgradePrompt, handleExport]);
+	/** Saves the video, or one GIF for every one of these chapters. */
+	const handleStartExportFromDropdown = useCallback(
+		async (chapters?: readonly Chapter[]) => {
+			const resolvedSettings = resolveCurrentSettings();
+			if (!resolvedSettings) return;
+			const options: ExportOptions = { destination: "download" };
+			if (chapters) {
+				const folder = await window.electronAPI.exportFolder
+					?.choose(
+						translate("guide.gifFolder", "{{name}} GIFs", {
+							name: safeFileName(projectName),
+						}),
+						translate("guide.chooseGifFolder", "Choose where to save the GIFs"),
+					)
+					.catch((error) => {
+						toast.error(translate("notifications.exportFailed", "Export failed"), {
+							description: String(error),
+						});
+						return null;
+					});
+				if (!folder) return;
+				options.parts = { folder, files: partsOfChapters(chapters) };
+			}
+			session.setExportError(null);
+			session.setExportedFilePath(undefined);
+			scheduleExportUpgradePrompt();
+			void handleExport(resolvedSettings, options);
+		},
+		[projectName, resolveCurrentSettings, session, scheduleExportUpgradePrompt, handleExport],
+	);
 
 	const prepareExportForShare = useCallback(async () => {
 		const resolvedSettings = resolveCurrentSettings("mp4", "share");

@@ -1,19 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	normalizeCloudEndpoint,
 	parseCloudRecordingList,
 	parseCloudShareTicket,
 } from "../cloudShareContract";
 
+const configured = "https://share.showrun.test/api/upload";
+afterEach(() => vi.unstubAllEnvs());
+
 describe("cloud share contract", () => {
-	it("accepts only Showrun production, isolated staging, and local development endpoints", () => {
-		expect(
-			normalizeCloudEndpoint(
-				"https://recordly-share-staging.youngchen3442.workers.dev/api/upload",
-			),
-		).toBe("https://recordly-share-staging.youngchen3442.workers.dev/api/upload");
-		expect(normalizeCloudEndpoint("https://videos.recordly.dev/api/upload#ignored")).toBe(
-			"https://videos.recordly.dev/api/upload",
+	it("accepts only the server this build was made for and local development", () => {
+		vi.stubEnv("VITE_CLOUD_SHARE_ENDPOINT", configured);
+		expect(normalizeCloudEndpoint("https://share.showrun.test/api/upload#ignored")).toBe(
+			"https://share.showrun.test/api/upload",
 		);
 		expect(normalizeCloudEndpoint("http://localhost:8787/api/upload")).toBe(
 			"http://localhost:8787/api/upload",
@@ -37,20 +36,28 @@ describe("cloud share contract", () => {
 		});
 	});
 
+	it("uploads nowhere when no server is set up", () => {
+		vi.stubEnv("VITE_CLOUD_SHARE_ENDPOINT", "");
+		expect(() => normalizeCloudEndpoint(configured)).toThrow(
+			"only allowed through the Showrun service",
+		);
+		// Plain HTTP is for the local server only.
+		vi.stubEnv("VITE_CLOUD_SHARE_ENDPOINT", "http://share.example.com/api/upload");
+		expect(() => normalizeCloudEndpoint("http://share.example.com/api/upload")).toThrow(
+			"only allowed through the Showrun service",
+		);
+	});
+
 	it("rejects insecure and untrusted remote endpoints", () => {
-		expect(() =>
-			normalizeCloudEndpoint("https://other.youngchen3442.workers.dev/api/upload"),
-		).toThrow("only allowed through the Showrun service");
-		expect(() =>
-			normalizeCloudEndpoint(
-				"https://recordly-share-staging.youngchen3442.workers.dev.attacker.example/api/upload",
-			),
-		).toThrow("only allowed through the Showrun service");
+		vi.stubEnv("VITE_CLOUD_SHARE_ENDPOINT", configured);
+		expect(() => normalizeCloudEndpoint("https://recordly.dev/api/upload")).toThrow(
+			"only allowed through the Showrun service",
+		);
 		expect(() => normalizeCloudEndpoint("https://untrusted.example.test/api/upload")).toThrow(
 			"only allowed through the Showrun service",
 		);
 		expect(() =>
-			normalizeCloudEndpoint("https://videos.recordly.dev.attacker.example/api/upload"),
+			normalizeCloudEndpoint("https://share.showrun.test.attacker.example/api/upload"),
 		).toThrow("only allowed through the Showrun service");
 		expect(() => normalizeCloudEndpoint("http://share.example.com/api/shares")).toThrow(
 			"only allowed through the Showrun service",
@@ -58,7 +65,7 @@ describe("cloud share contract", () => {
 		expect(() => normalizeCloudEndpoint("https://share.example.com/api/upload")).toThrow(
 			"only allowed through the Showrun service",
 		);
-		expect(() => normalizeCloudEndpoint("https://videos.recordly.dev/api/other")).toThrow(
+		expect(() => normalizeCloudEndpoint("https://share.showrun.test/api/other")).toThrow(
 			"endpoint is invalid",
 		);
 	});
@@ -124,7 +131,7 @@ describe("cloud recording library responses", () => {
 		{ videos: null },
 	])("rejects malformed lists (%j)", (data) => {
 		expect(() =>
-			parseCloudRecordingList(data, "https://videos.recordly.dev/api/upload"),
+			parseCloudRecordingList(data, "https://share.showrun.test/api/upload"),
 		).toThrow("Invalid recordings response.");
 	});
 	it.each([
@@ -136,7 +143,7 @@ describe("cloud recording library responses", () => {
 		{ share_code: "abc", title: 1 },
 	])("rejects malformed rows (%j)", (row) => {
 		expect(() =>
-			parseCloudRecordingList({ videos: [row] }, "https://videos.recordly.dev/api/upload"),
+			parseCloudRecordingList({ videos: [row] }, "https://share.showrun.test/api/upload"),
 		).toThrow("Invalid recording response.");
 	});
 	it("uses the validated endpoint for links and normalizes readiness and size", () => {
@@ -153,7 +160,7 @@ describe("cloud recording library responses", () => {
 						},
 					],
 				},
-				"https://videos.recordly.dev/api/upload",
+				"https://share.showrun.test/api/upload",
 			),
 		).toEqual([
 			{
@@ -162,7 +169,7 @@ describe("cloud recording library responses", () => {
 				size: 8,
 				ready: true,
 				createdAt: "2026-01-01",
-				url: "https://videos.recordly.dev/s/abc123",
+				url: "https://share.showrun.test/s/abc123",
 			},
 		]);
 	});

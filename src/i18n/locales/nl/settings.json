@@ -394,9 +394,6 @@
 		"exportVideo": "{{format}} exporteren",
 		"reportBug": "Bug melden",
 		"starOnGithub": "Ster op GitHub",
-		"estimatedFileSize": "Geschatte bestandsgrootte",
-		"estimating": "Berekenen…",
-		"estimateUnavailable": "Niet beschikbaar",
 		"format": "Formaat",
 		"resolutionTitle": "Resolutie",
 		"advanced": "Geavanceerd",
@@ -413,7 +410,7 @@
 			"hint": "Sla .srt- en .vtt-bestanden op naast de geëxporteerde video."
 		},
 		"size": "Grootte",
-		"optimizeTargetHint": "Streeft naar 90% kleiner door kleuren en resolutie te verminderen. De werkelijke grootte kan afwijken.",
+		"optimizeTargetHint": "Streeft naar de helft van de grootte door kleuren en resolutie te verminderen. De werkelijke grootte kan afwijken.",
 		"optimizeSize": "Grootte optimaliseren",
 		"optimizeSizeFailed": "Optimalisatie niet beschikbaar. Oorspronkelijke GIF behouden.",
 		"optimizeSizeSaved": "{{size}} bespaard ({{percent}}% kleiner)",

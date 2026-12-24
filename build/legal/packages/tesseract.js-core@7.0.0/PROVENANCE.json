@@ -1,0 +1,49 @@
+{
+	"package": "tesseract.js-core",
+	"version": "7.0.0",
+	"npmGitHead": "acffef2b66eb44a31df297e11d905f4b39001068",
+	"builtFrom": "https://raw.githubusercontent.com/naptha/tesseract.js-core/acffef2b66eb44a31df297e11d905f4b39001068/.gitmodules",
+	"compiledIn": [
+		{
+			"library": "leptonica",
+			"licenseUrl": "https://raw.githubusercontent.com/DanBloomberg/leptonica/master/leptonica-license.txt",
+			"sha256": "87829abb5bbb00b55a107365da89e9a33f86c4250169e5a1e5588505be7d5806"
+		},
+		{
+			"library": "libjpeg",
+			"licenseUrl": "https://raw.githubusercontent.com/LuaDist/libjpeg/master/README",
+			"sha256": "ff69b65b5b93f346a388a025b9e840d06393c1351d0062fcb00b0926ab1182b3",
+			"note": "The LEGAL ISSUES section of the README."
+		},
+		{
+			"library": "giflib",
+			"licenseUrl": "https://raw.githubusercontent.com/mirrorer/giflib/master/COPYING",
+			"sha256": "0c9b7990ecdca88b676db232c226548ac408b279f550d424d996f0d83591dd8e"
+		},
+		{
+			"library": "libpng",
+			"licenseUrl": "https://raw.githubusercontent.com/pnggroup/libpng/libpng16/LICENSE",
+			"sha256": "bdb0a645ea18c60507d0368379b1ac5474b92255fcc2d115e07486a7672ba526"
+		},
+		{
+			"library": "libtiff",
+			"licenseUrl": "https://gitlab.com/libtiff/libtiff/-/raw/master/LICENSE.md",
+			"sha256": "0e27c2382d7b8147972bbb746e04059a1152c8d0fda9d03ef1399d1a433c4ade"
+		},
+		{
+			"library": "libwebp",
+			"licenseUrl": "https://raw.githubusercontent.com/webmproject/libwebp/main/COPYING",
+			"sha256": "5aec868f669e384a22372a4e8a1a6cd7d44c64cd451f960ca69cc170d1e13acf"
+		},
+		{
+			"library": "zlib",
+			"licenseUrl": "https://raw.githubusercontent.com/madler/zlib/develop/LICENSE",
+			"sha256": "e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2"
+		},
+		{
+			"library": "openlibm",
+			"licenseUrl": "https://raw.githubusercontent.com/JuliaMath/openlibm/master/LICENSE.md",
+			"sha256": "b1843fbf5b03f519a5f0a44fce751bdd1022ae7148614923f9d6293e17a18b17"
+		}
+	]
+}

@@ -7,6 +7,7 @@ import {
 	buildManualRecordingZoomRegions,
 	type RecordingZoomMarker,
 } from "../timeline/recordingZoomMarkers";
+import type { TypedText } from "../timeline/zoomClusters";
 import { buildInteractionZoomSuggestions } from "../timeline/zoomSuggestionUtils";
 import type { ClipRegion, CursorTelemetryPoint, ZoomFocus, ZoomMode, ZoomRegion } from "../types";
 
@@ -19,6 +20,7 @@ interface Input {
 	clipRegions: ClipRegion[];
 	zoomRegions: ZoomRegion[];
 	cursorTelemetry: CursorTelemetryPoint[];
+	typed?: readonly TypedText[];
 	cursorTelemetrySourcePath: string | null;
 	recordingZoomMarkers: RecordingZoomMarker[];
 	motion?: ZoomPresentationOptions;
@@ -57,11 +59,14 @@ export function applyAutomaticZooms(input: Input, onAdded?: (ids: string[]) => v
 	if (input.cursorTelemetry.length < 2) return false;
 	const result = buildInteractionZoomSuggestions({
 		cursorTelemetry: input.cursorTelemetry,
+		typed: input.typed,
 		clipRegions: input.clipRegions,
 		totalMs: input.totalMs,
 		motion: input.motion,
 	});
-	const ids = result.suggestions.map(({ focus, ...span }) => input.onZoomSuggested(span, focus));
+	const ids = result.suggestions.map(({ focus, mode, ...span }) =>
+		input.onZoomSuggested(span, focus, mode),
+	);
 	if (ids.length) onAdded?.(ids);
 	return true;
 }
@@ -69,18 +74,22 @@ export function applyAutomaticZooms(input: Input, onAdded?: (ids: string[]) => v
 type Controls = {
 	setEnabled: (enabled: boolean) => void;
 	removeZooms: (ids: readonly string[]) => void;
+	/** Every zoom that Showrun adds to this recording by itself is there now. */
+	onSettled?: (sourcePath: string) => void;
 };
 
 export function useAutoApplyZooms(input: Input & Controls) {
 	const checked = useRef(new Set<string>());
 	const [batch, setBatch] = useState<{ source: string; ids: string[] } | null>(null);
-	const { sourcePath, isSavedProject, setEnabled, removeZooms } = input;
+	const { sourcePath, isSavedProject, setEnabled, removeZooms, onSettled } = input;
 	useEffect(() => {
 		if (!sourcePath || checked.current.has(sourcePath)) return;
 		// Latch per source through StrictMode, undo, preference changes and autosaves.
-		if (applyAutomaticZooms(input, (ids) => setBatch({ source: sourcePath, ids })))
+		if (applyAutomaticZooms(input, (ids) => setBatch({ source: sourcePath, ids }))) {
 			checked.current.add(sourcePath);
-	}, [input, sourcePath]);
+			onSettled?.(sourcePath);
+		}
+	}, [input, sourcePath, onSettled]);
 
 	useEffect(() => {
 		if (!batch) return;

@@ -1,0 +1,199 @@
+{
+	"version": 2,
+	"projectId": "b1bfd0b2-05da-4f84-98fa-7128671b8640",
+	"videoPath": "taskbook-take/recording.mp4",
+	"editor": {
+		"wallpaper": "/wallpapers/sequoia-blue.jpg",
+		"shadowIntensity": 0.6,
+		"backgroundBlur": 0,
+		"zoomMotionBlur": 0.35,
+		"connectZooms": true,
+		"zoomInDurationMs": 200,
+		"zoomInOverlapMs": 500,
+		"zoomOutDurationMs": 285.7142857142857,
+		"connectedZoomGapMs": 500,
+		"connectedZoomDurationMs": 1000,
+		"zoomInEasing": "recordly",
+		"zoomOutEasing": "recordly",
+		"connectedZoomEasing": "glide",
+		"showCursor": false,
+		"loopCursor": false,
+		"alwaysUsePointerCursor": false,
+		"cursorStyle": "tahoe",
+		"cursorSize": 2.5,
+		"cursorSmoothing": 0.67,
+		"cursorSpringStiffnessMultiplier": 1.35,
+		"cursorSpringDampingMultiplier": 0.79,
+		"cursorSpringMassMultiplier": 1.29,
+		"cameraSpringStiffnessMultiplier": 1,
+		"cameraSpringDampingMultiplier": 1.13,
+		"cameraSpringMassMultiplier": 1.12,
+		"zoomSmoothness": 0.5,
+		"zoomClassicMode": false,
+		"cursorMotionBlur": 0.6,
+		"cursorClickEffect": "none",
+		"cursorClickEffectColor": "#9CA3AF",
+		"cursorPerButtonClickEffects": {
+			"enabled": false,
+			"buttons": {}
+		},
+		"cursorClickEffectScale": 1,
+		"cursorClickEffectOpacity": 1,
+		"cursorClickEffectDurationMs": 600,
+		"cursorClickBounce": 1.5,
+		"cursorClickBounceDuration": 230,
+		"cursorSway": 0.4,
+		"cursorZoomScaling": 1,
+		"cursorIdleHide": {
+			"enabled": true,
+			"idleThresholdMs": 2000,
+			"fadeDelayMs": 500,
+			"fadeDurationMs": 300,
+			"movementTolerancePx": 2
+		},
+		"borderRadius": 5,
+		"padding": {
+			"top": 22,
+			"bottom": 22,
+			"left": 22,
+			"right": 22,
+			"linked": true
+		},
+		"cropRegion": {
+			"x": 0,
+			"y": 0,
+			"width": 1,
+			"height": 1
+		},
+		"webcam": {
+			"previewFrame": "soft-blur",
+			"shape": "circle",
+			"enabled": false,
+			"sourcePath": null,
+			"loop": false,
+			"mirror": true,
+			"cropRegion": {
+				"x": 0,
+				"y": 0,
+				"width": 1,
+				"height": 1
+			},
+			"positionPreset": "bottom-right",
+			"positionX": 1,
+			"positionY": 1,
+			"corner": "bottom-right",
+			"size": 50,
+			"width": 50,
+			"height": 50,
+			"reactToZoom": true,
+			"roundness": 20,
+			"roundnessVersion": 1,
+			"shadow": 0.2,
+			"timeOffsetMs": 0,
+			"margin": 24
+		},
+		"zoomRegions": [
+			{
+				"id": "zoom-1",
+				"startMs": 850,
+				"endMs": 2250,
+				"depth": 3,
+				"focus": {
+					"cx": 0.9,
+					"cy": 0.06
+				},
+				"focusSpace": "source",
+				"mode": "manual"
+			},
+			{
+				"id": "zoom-2",
+				"startMs": 2350,
+				"endMs": 5700,
+				"depth": 2,
+				"focus": {
+					"cx": 0.5,
+					"cy": 0.52
+				},
+				"focusSpace": "source",
+				"mode": "manual"
+			}
+		],
+		"trimRegions": [
+			{
+				"id": "trim-gap-1",
+				"startMs": 900,
+				"endMs": 1450
+			},
+			{
+				"id": "trim-gap-2",
+				"startMs": 7010,
+				"endMs": 7014
+			}
+		],
+		"clipRegions": [
+			{
+				"id": "clip-1",
+				"startMs": 0,
+				"endMs": 900,
+				"speed": 1,
+				"muted": false,
+				"showSourceAudio": false
+			},
+			{
+				"id": "clip-59393a42-2f48-4ca8-9a6b-926d7bbd41e9",
+				"startMs": 900,
+				"endMs": 6460,
+				"sourceStartMs": 1450,
+				"speed": 1,
+				"muted": false,
+				"showSourceAudio": false
+			}
+		],
+		"speedRegions": [],
+		"annotationRegions": [
+			{
+				"id": "annotation-1",
+				"type": "text",
+				"content": "Every project begins here",
+				"startMs": 500,
+				"endMs": 2100,
+				"position": {
+					"x": 70,
+					"y": 13.5
+				},
+				"size": {
+					"width": 27,
+					"height": 6
+				},
+				"style": {
+					"fontSize": 20,
+					"color": "#ffffff",
+					"backgroundColor": "#1f6f54"
+				},
+				"zIndex": 1
+			}
+		],
+		"audioRegions": [],
+		"autoCaptions": [],
+		"autoCaptionSettings": {
+			"style": "reveal",
+			"enabled": false,
+			"timelineQuickAdd": true,
+			"language": "auto",
+			"fontFamily": "\"SF Pro Text\", \"SF Pro Display\", \"Helvetica Neue\", sans-serif",
+			"fontSize": 30,
+			"bottomOffset": 3,
+			"horizontalPosition": 50,
+			"maxWidth": 62,
+			"maxRows": 1,
+			"animationStyle": "none",
+			"boxRadius": 8,
+			"textColor": "#FFFFFF",
+			"inactiveTextColor": "#FFFFFF",
+			"backgroundOpacity": 1
+		},
+		"aspectRatio": "native",
+		"sourceAudioTrackSettingsByClip": {},
+		"defaultSourceAudioTrackSettings": {}
+	}
+}

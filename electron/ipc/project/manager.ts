@@ -709,6 +709,7 @@ async function openProject(projectPath: string, isCurrent: () => boolean, source
 		mediaSources.videoPath,
 		mediaSources.webcamPath,
 		...projectAudioPaths(project),
+		mediaSources.wallpaperPath,
 	];
 	if (source === "agent") {
 		// A saved reference alone cannot authorize a new external file for an agent.

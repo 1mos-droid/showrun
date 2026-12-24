@@ -550,7 +550,7 @@ export function registerPreview({ tool, send, ProjectError }) {
 			!images.length ||
 			images.some((data) => typeof data !== "string" || !data.startsWith("/9j/"))
 		)
-			throw new ProjectError("No preview available. Check Recordly and try again.");
+			throw new ProjectError("No preview available. Check Showrun and try again.");
 		return {
 			metadata,
 			blocks: images.map((data) => ({ type: "image", mimeType: "image/jpeg", data })),
@@ -558,7 +558,7 @@ export function registerPreview({ tool, send, ProjectError }) {
 	};
 	tool(
 		"preview_frames",
-		"Render current edited timeline frames in Recordly without exporting or moving playback. Use increasing output times in ms and the latest get_editor_state revision. Saves this set as the comparison baseline for this MCP connection.",
+		"Render current edited timeline frames in Showrun without exporting or moving playback. Use increasing output times in ms and the latest get_editor_state revision. Saves this set as the comparison baseline for this MCP connection.",
 		{ revision, timesMs: samples },
 		async (args) => {
 			const { metadata, blocks } = await run("frames", args);
@@ -598,7 +598,7 @@ export function registerPreview({ tool, send, ProjectError }) {
 	);
 	tool(
 		"review_edits",
-		"Inspect edited zoom transitions against Recordly click timing and sample frames around zooms and overlays for possible clipping or occlusion. Returns a labeled sheet and review findings. Overlapping bounding boxes can be intentional. Narrow the time range for more detail.",
+		"Inspect edited zoom transitions against Showrun click timing and sample frames around zooms and overlays for possible clipping or occlusion. Returns a labeled sheet and review findings. Overlapping bounding boxes can be intentional. Narrow the time range for more detail.",
 		range,
 		async (args) => {
 			const { metadata, blocks } = await run("review", args);

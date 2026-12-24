@@ -7,19 +7,19 @@ export function registerNativeCapture({ tool, send, ProjectError }) {
 	const recordingId = z.string().min(1).max(80);
 	tool(
 		"list_capture_sources",
-		"List Recordly recorder screens and windows with source IDs and current HUD audio and camera settings. Wayland uses an interactive system picker. Does not return screenshots.",
+		"List Showrun recorder screens and windows with source IDs and current HUD audio and camera settings. Wayland uses an interactive system picker. Does not return screenshots.",
 		{},
 		() => call("list"),
 	);
 	tool(
 		"native_recording_status",
-		"Inspect the Recordly recorder, including a manual take, current recording ID, active inputs and last finalized take.",
+		"Inspect the Showrun recorder, including a manual take, current recording ID, active inputs and last finalized take.",
 		{},
 		status,
 	);
 	tool(
 		"start_native_recording",
-		"Start the visible Recordly recorder with its normal countdown and cursor tracking. Use list_capture_sources first. All three input flags must match the HUD, only opt in with permission. On supported Mac screens only, area uses absolute desktop points with even dimensions. On Windows and Linux use region with fractions of the monitor (0 to 1) for in-stream crop. In the Wayland picker select a monitor to crop. Native capture may raise a target window. Keep Windows targets unobscured. For background Mac window capture use start_recording instead. Check native_recording_status until recording.",
+		"Start the visible Showrun recorder with its normal countdown and cursor tracking. Use list_capture_sources first. All three input flags must match the HUD, only opt in with permission. On supported Mac screens only, area uses absolute desktop points with even dimensions. On Windows and Linux use region with fractions of the monitor (0 to 1) for in-stream crop. In the Wayland picker select a monitor to crop. Native capture may raise a target window. Keep Windows targets unobscured. For background Mac window capture use start_recording instead. Check native_recording_status until recording.",
 		{
 			sourceId: z.string().regex(/^[a-f0-9]{64}$/),
 			area: z
@@ -49,8 +49,8 @@ export function registerNativeCapture({ tool, send, ProjectError }) {
 		false,
 	);
 	for (const [key, op, description] of [
-		["pause_recording", "pause", "Pause an active native Recordly take."],
-		["resume_recording", "resume", "Resume a paused native Recordly take."],
+		["pause_recording", "pause", "Pause an active native Showrun take."],
+		["resume_recording", "resume", "Resume a paused native Showrun take."],
 		[
 			"stop_native_recording",
 			"stop",
@@ -67,7 +67,7 @@ export function registerNativeCapture({ tool, send, ProjectError }) {
 		);
 	tool(
 		"wait_for_recording",
-		"Wait for the current or next manual Recordly take to finish, or a specific native recording ID. Returns the saved main video name at editor handoff. Audio and camera processing can still be finishing. Timeout leaves the recorder untouched.",
+		"Wait for the current or next manual Showrun take to finish, or a specific native recording ID. Returns the saved main video name at editor handoff. Audio and camera processing can still be finishing. Timeout leaves the recorder untouched.",
 		{
 			recordingId: recordingId.optional(),
 			timeoutSeconds: z.int().min(1).max(300).default(45),
@@ -103,7 +103,7 @@ export function registerNativeCapture({ tool, send, ProjectError }) {
 				target ??= state.recordingId;
 				if (target && state.recordingId !== target)
 					throw new ProjectError(
-						"Take unavailable, canceled, failed or receipt expired (last 100 takes this app session). Inspect Recordly.",
+						"Take unavailable, canceled, failed or receipt expired (last 100 takes this app session). Inspect Showrun.",
 					);
 				await delay(Math.min(750, Math.ceil(deadline - performance.now())));
 			}

@@ -49,7 +49,6 @@ for (const clearSelection of [false, true]) {
 			confirmation.getByText("Your ticket has been logged for Showrun.", { exact: true }),
 		).toBeVisible();
 		await expect(confirmation).not.toContainText(replyConfirmation);
-		await expect(confirmation.getByRole("button", { name: "Join Discord" })).toBeVisible();
 		expect(requestBody).not.toContain('name="replyForAccountId"');
 		expect(requestBody).toContain(
 			`name="title"\r\n\r\n${clearSelection ? "" : "😐 "}Please add more keyboard shortcuts.`,
@@ -329,11 +328,6 @@ test("feedback stores its attachment and saved export logs through the handler",
 	await expect(confirmation).not.toContainText(replyEmail);
 	await expect(confirmation.getByRole("heading")).toBeFocused();
 	await confirmation.screenshot({ path: test.info().outputPath("feedback-sent.png") });
-	await confirmation.getByRole("button", { name: "Join Discord", exact: true }).click();
-	await expect(page.locator("html")).toHaveAttribute(
-		"data-opened-external-url",
-		"https://discord.gg/sdv2FBVNgE",
-	);
 	expect(stored).toHaveLength(1);
 	expect(uploads.size).toBe(1);
 	const [path, contents] = [...uploads.entries()][0];

@@ -14,12 +14,14 @@ import {
 	createRecordingEditorNavigation,
 	type RecordingEditorOptions,
 } from "../../recordingEditorNavigation";
+import { recordingHandover } from "../../recordingHandover";
 import { createSourceListPicker } from "../../sourceListPicker";
 import {
 	cancelHiddenHudRestoreOnActivation,
 	createHudOverlayWindow,
 	getHudOverlayWindow,
 	reassertHudOverlayMousePassthrough,
+	revealHud,
 	setHudRecordingPreparationActive,
 	showOnboardingWindow,
 } from "../../windows";
@@ -37,6 +39,7 @@ import { recordingFocus } from "../recording/focus";
 import { getSourceArea } from "../sourceArea";
 import {
 	currentProjectPath,
+	currentVideoPath,
 	isCursorCaptureActive,
 	retainEditorSavePath,
 	selectedSource,
@@ -754,8 +757,7 @@ body{background:transparent;overflow:hidden;width:100vw;height:100vh}
 		);
 		const hud = getHudOverlayWindow();
 		if (hud && !hud.isDestroyed()) {
-			hud.show();
-			hud.focus();
+			revealHud(hud);
 		} else {
 			createHudOverlayWindow();
 		}
@@ -768,20 +770,33 @@ body{background:transparent;overflow:hidden;width:100vw;height:100vh}
 		setHudRecordingPreparationActive(false);
 		showOnboardingWindow({ permissionsOnly: true });
 	});
-	ipcMain.handle("show-project-dashboard", () => {
+	/** Back to the window that the recording bar took the place of, as it was. */
+	function leaveRecordingHud() {
 		recordingEditorLoading.clearError();
 		setHudRecordingPreparationActive(false);
 		openRecordingEditor(false);
+	}
+	ipcMain.handle("show-project-dashboard", () => {
+		recordingHandover.leave();
+		leaveRecordingHud();
 	});
+	/** Lets "Shoot again" open its project instead of the recording alone. */
+	async function chooseProject(problem?: string) {
+		const recording = recordingEditorLoading.stagedVideoPath ?? currentVideoPath;
+		const project = await recordingHandover.projectFor(recording, problem);
+		if (project && !recordingEditorLoading.handoffBlocked) setCurrentProjectPath(project);
+	}
 	ipcMain.handle("open-loading-recording-editor", (event) => {
 		const sender = event.sender;
 		const owner = sender.id;
 		if (!recordingEditorLoading.begin(owner)) return { success: false };
-		const disconnected = () =>
-			recordingEditorLoading.finish(
-				owner,
-				"Recording preparation was interrupted. Your recording may still be available in Projects.",
-			);
+		const disconnected = () => {
+			const problem =
+				"Recording preparation was interrupted. Your recording may still be available in Projects.";
+			void recordingHandover
+				.projectFor(null, problem)
+				.then(() => recordingEditorLoading.finish(owner, problem));
+		};
 		sender.once("destroyed", disconnected);
 		void recordingEditorLoading.wait().finally(() => {
 			if (!sender.isDestroyed()) sender.removeListener("destroyed", disconnected);
@@ -808,13 +823,14 @@ body{background:transparent;overflow:hidden;width:100vw;height:100vh}
 		}
 	});
 	ipcMain.handle("wait-for-recording-editor", () => recordingEditorLoading.wait());
-	ipcMain.handle("finish-recording-editor", (event, error?: string) => {
-		recordingEditorLoading.finish(
-			event.sender.id,
-			typeof error === "string" ? error.slice(0, 2000) : undefined,
-		);
+	ipcMain.handle("finish-recording-editor", async (event, error?: string) => {
+		const owner = event.sender.id;
+		const problem = typeof error === "string" ? error.slice(0, 2000) : undefined;
+		await chooseProject(problem);
+		recordingEditorLoading.finish(owner, problem);
 	});
-	ipcMain.handle("switch-to-editor", () => {
+	ipcMain.handle("switch-to-editor", async () => {
+		await chooseProject();
 		setHudRecordingPreparationActive(false);
 		console.log("[switch-to-editor] Opening editor window");
 		const sourceSelectorWin = getSourceSelectorWindow();
@@ -823,5 +839,5 @@ body{background:transparent;overflow:hidden;width:100vw;height:100vh}
 		}
 		openRecordingEditor();
 	});
-	return { pickSourceList: () => sourceListPicker.open(), showRecordingHud };
+	return { pickSourceList: () => sourceListPicker.open(), showRecordingHud, leaveRecordingHud };
 }

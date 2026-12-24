@@ -177,7 +177,10 @@ export function RecordlySignInDialog({
 			active = false;
 		};
 	}, []);
-	const canViewPermissions = onboarding && Boolean(user || preview || signInSkipped);
+	// Without an account service the first page only says hello.
+	const withoutAccounts = onboarding && !configured;
+	const canViewPermissions =
+		onboarding && Boolean(user || preview || signInSkipped || withoutAccounts);
 	// Windows and Linux have no permissions page, so their tour ends on the account page.
 	const stage: OnboardingStage =
 		canViewPermissions && page === "permissions" && needsPermissions
@@ -411,9 +414,11 @@ export function RecordlySignInDialog({
 									)
 								}
 								description={
-									user && !showSignInForm
-										? user.email || ot("signedIn")
-										: undefined
+									withoutAccounts
+										? ot("tagline")
+										: user && !showSignInForm
+											? user.email || ot("signedIn")
+											: undefined
 								}
 							/>
 						) : (
@@ -439,7 +444,8 @@ export function RecordlySignInDialog({
 								{ot("restartToUnlockSignIn")}
 							</Button>
 						</div>
-					) : !showSignInForm && onboarding ? null : !showSignInForm ? (
+					) : withoutAccounts ||
+						(!showSignInForm && onboarding) ? null : !showSignInForm ? (
 						<Button
 							variant="secondary"
 							className="w-full"
@@ -584,11 +590,11 @@ export function RecordlySignInDialog({
 							</Alert.Content>
 						</Alert>
 					) : null}
-					{!configured && !user && (!(onboarding && preview) || reauthenticating) && (
+					{!configured && !user && (!onboarding || reauthenticating) && (
 						<Description role="status">{t("editor.cloud.unavailable")}</Description>
 					)}
 				</div>
-				<LegalLinks consent />
+				{!withoutAccounts && <LegalLinks consent />}
 			</SignInBody>
 		</motion.div>
 	);
@@ -660,7 +666,10 @@ export function RecordlySignInDialog({
 												</Button>
 											)}
 										</div>
-										{!permissions && !user && onContinueAsGuest ? (
+										{!permissions &&
+										!user &&
+										!withoutAccounts &&
+										onContinueAsGuest ? (
 											<Button
 												variant="ghost"
 												className="text-muted"

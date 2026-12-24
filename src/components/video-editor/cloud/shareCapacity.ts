@@ -1,7 +1,6 @@
 import { translate } from "@/i18n/runtime";
 import { type CloudBillingResult, parseCloudBillingStatus } from "@/types/cloudBilling";
 import { invalidateCloudBillingReads, readCloudBilling } from "./cloudBillingReads";
-import { isSelfHostedShareEndpoint } from "./endpoint";
 
 const LEGACY_RECORDING_LIMIT = 5;
 export const RECORDING_LIMIT_MESSAGE =
@@ -74,16 +73,14 @@ async function readShareCapacity(
 	token: string,
 	fresh: boolean,
 ): Promise<ShareCapacity> {
-	const selfHosted = isSelfHostedShareEndpoint(endpoint);
 	let result: CloudBillingResult;
 	try {
 		result =
-			selfHosted && typeof window.electronAPI.cloudBilling !== "function"
+			typeof window.electronAPI.cloudBilling !== "function"
 				? { success: false, httpStatus: 404 }
 				: await readCloudBilling(endpoint, "status", token, fresh);
 	} catch (error) {
 		if (
-			!selfHosted ||
 			!(error instanceof Error) ||
 			!/No handler registered for ['"]cloud-billing['"]$/.test(error.message)
 		)
@@ -92,13 +89,12 @@ async function readShareCapacity(
 	}
 	if (!result.success) {
 		if (
-			!selfHosted ||
 			requiresSignIn(result) ||
 			/confirm your email/i.test(result.error ?? "") ||
 			![404, 405, 501].includes(result.httpStatus ?? 0)
 		)
 			throw capacityError(result);
-		// The self-hosted worker has no billing route. Keep its original list-based cap.
+		// The share worker sells no plans and has no billing route. Keep its list-based cap.
 		const library = await window.electronAPI.cloudShareManage({
 			endpoint,
 			token,

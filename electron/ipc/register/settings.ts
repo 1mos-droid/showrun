@@ -43,6 +43,33 @@ function getBrowserMicrophoneProfileFromEnv() {
 	};
 }
 
+const countdown = createCountdownController((remaining) => {
+	setCountdownRemaining(remaining);
+	setCountdownInProgress(remaining !== null);
+	for (const win of BrowserWindow.getAllWindows()) {
+		if (win.isDestroyed() || win.webContents.isDestroyed()) continue;
+		try {
+			win.webContents.send("countdown-tick", remaining ?? 0);
+		} catch (error) {
+			console.warn("Could not deliver countdown tick:", error);
+		}
+	}
+});
+
+/** Calls off a countdown, so that it doesn't lead to a recording. */
+export function cancelCountdown() {
+	recordingFocus.stop();
+	return countdown.cancel();
+}
+
+/** What the windows are told, whatever is saved. */
+const answers = new Map<string, unknown>();
+
+/** Tells the windows that a setting has this value, without saving it. */
+export function answerAppSetting(key: string, value: unknown) {
+	answers.set(key, value);
+}
+
 export function registerSettingsHandlers() {
 	ipcMain.handle(
 		"get-window-fullscreen",
@@ -79,6 +106,10 @@ export function registerSettingsHandlers() {
 				return;
 			}
 
+			if (answers.has(key)) {
+				event.returnValue = { success: true, found: true, value: answers.get(key) };
+				return;
+			}
 			const result = readAppSettingsStoreWithStatus();
 			if (!result.success) {
 				event.returnValue = { success: false, value: null };
@@ -232,18 +263,6 @@ export function registerSettingsHandlers() {
 		}
 	});
 
-	const countdown = createCountdownController((remaining) => {
-		setCountdownRemaining(remaining);
-		setCountdownInProgress(remaining !== null);
-		for (const win of BrowserWindow.getAllWindows()) {
-			if (win.isDestroyed() || win.webContents.isDestroyed()) continue;
-			try {
-				win.webContents.send("countdown-tick", remaining ?? 0);
-			} catch (error) {
-				console.warn("Could not deliver countdown tick:", error);
-			}
-		}
-	});
 	ipcMain.handle("start-countdown", async (event, seconds: number) => {
 		if (countdownInProgress) return countdown.start(seconds);
 		const owner = event.sender;
@@ -260,10 +279,7 @@ export function registerSettingsHandlers() {
 			owner.removeListener("render-process-gone", cancel);
 		}
 	});
-	ipcMain.handle("cancel-countdown", () => {
-		recordingFocus.stop();
-		return countdown.cancel();
-	});
+	ipcMain.handle("cancel-countdown", cancelCountdown);
 
 	ipcMain.handle("get-active-countdown", () => {
 		return {

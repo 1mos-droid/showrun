@@ -5,7 +5,7 @@ export function ExportErrorReportButton({
 	format,
 }: {
 	error: string;
-	format: "mp4" | "gif";
+	format: "mp4" | "gif" | "unknown";
 }) {
 	return <ErrorReportButton error={error} context="export" format={format} />;
 }

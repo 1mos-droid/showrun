@@ -28,6 +28,7 @@ export default function HomeSettingsContent({ accountUser, onShowOnboarding }: P
 		onWallpaperChange: update("wallpaper"),
 		onConnectZoomsChange: update("connectZooms"),
 		onAutoApplyFreshRecordingAutoZoomsChange: update("autoApplyFreshRecordingAutoZooms"),
+		onAutoCutWaitingChange: update("autoCutWaiting"),
 		onZoomInDurationMsChange: update("zoomInDurationMs"),
 		onZoomOutDurationMsChange: update("zoomOutDurationMs"),
 		onCursorSizeChange: update("cursorSize"),

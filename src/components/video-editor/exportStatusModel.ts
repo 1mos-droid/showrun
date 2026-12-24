@@ -1,4 +1,5 @@
-import type { ExportFormat, ExportPipelineModel, ExportProgress } from "@/lib/exporter";
+import type { ExportPipelineModel, ExportProgress } from "@/lib/exporter";
+import type { ExportOutput } from "./export/useExportSession";
 
 export type ExportStatusModel = {
 	isExportSaving: boolean;
@@ -27,7 +28,7 @@ export function resolveExportStatusModel({
 }: {
 	isExporting: boolean;
 	exportProgress: ExportProgress | null;
-	exportFormat: ExportFormat;
+	exportFormat: ExportOutput;
 	exportPipelineModel: ExportPipelineModel;
 }): ExportStatusModel {
 	const isExportSaving = exportProgress?.phase === "saving";

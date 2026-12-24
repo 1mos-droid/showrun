@@ -3,11 +3,14 @@ import {
 	type CursorTelemetryPoint,
 	getClipSourceEndMs,
 	getClipSourceStartMs,
+	type ZoomDepth,
 	type ZoomFocus,
+	type ZoomMode,
 } from "../types";
 import { getCursorPressIntervals } from "../videoPlayback/cursorPress";
 import { getZoomPresentationTiming, type ZoomPresentationOptions } from "./core/zoomPresentation";
 import { detectInteractionCandidates, firstSampleAfter } from "./cursorInteractionCandidates";
+import { buildZoomClusters, type Interaction, type TypedText } from "./zoomClusters";
 
 export {
 	DWELL_MOVE_THRESHOLD,
@@ -16,6 +19,7 @@ export {
 	MAX_DWELL_DURATION_MS,
 	MIN_DWELL_DURATION_MS,
 } from "./cursorInteractionCandidates";
+export { CLICK_CLUSTER_MERGE_GAP_MS } from "./zoomClusters";
 
 export interface ZoomDwellCandidate {
 	centerTimeMs: number;
@@ -40,6 +44,8 @@ export interface SuggestedZoomRegion {
 	start: number;
 	end: number;
 	focus: ZoomFocus;
+	/** Missing when the camera follows the pointer. */
+	mode?: Extract<ZoomMode, "manual">;
 }
 
 export type InteractionZoomSuggestionStatus =
@@ -53,12 +59,11 @@ export interface InteractionZoomSuggestionResult {
 	suggestions: SuggestedZoomRegion[];
 }
 
-/** Max gap between consecutive clicks before they are split into separate zoom clusters. */
-export const CLICK_CLUSTER_MERGE_GAP_MS = 2500;
-
 const AUTO_ZOOM_LEAD_IN_MS = 1000;
 const AUTO_ZOOM_DELAY_MS = 500;
 const MIN_AUTO_ZOOM_LEAD_MS = AUTO_ZOOM_LEAD_IN_MS - AUTO_ZOOM_DELAY_MS;
+/** Typed text stays in view this long, so that it can be read. */
+const READ_TYPED_MS = 600;
 
 const EXPLICIT_CLICK_TYPES = new Set<NonNullable<CursorTelemetryPoint["interactionType"]>>([
 	"click",
@@ -164,34 +169,6 @@ export function normalizeCursorTelemetry(
 	return normalized;
 }
 
-/** Group nearby press intervals and retain the strongest click as the focus. */
-function buildClickClusters(clicks: CursorInteractionCandidate[]) {
-	const clusters: Array<{
-		firstClickMs: number;
-		lastClickMs: number;
-		releaseMs: number;
-		strongest: CursorInteractionCandidate;
-	}> = [];
-	for (const click of [...clicks].sort((a, b) => a.centerTimeMs - b.centerTimeMs)) {
-		const clickMs = click.centerTimeMs;
-		const releaseMs = click.endTimeMs ?? clickMs;
-		const cluster = clusters[clusters.length - 1];
-		if (!cluster || clickMs - cluster.releaseMs > CLICK_CLUSTER_MERGE_GAP_MS) {
-			clusters.push({
-				firstClickMs: clickMs,
-				lastClickMs: clickMs,
-				releaseMs,
-				strongest: click,
-			});
-			continue;
-		}
-		cluster.lastClickMs = clickMs;
-		cluster.releaseMs = Math.max(cluster.releaseMs, releaseMs);
-		if (click.strength > cluster.strongest.strength) cluster.strongest = click;
-	}
-	return clusters;
-}
-
 export function buildInteractionZoomSuggestions(params: {
 	cursorTelemetry: CursorTelemetryPoint[];
 	/** Telemetry uses recording time; zoom blocks use the edited timeline. */
@@ -199,6 +176,9 @@ export function buildInteractionZoomSuggestions(params: {
 	totalMs: number;
 	reservedSpans?: Array<{ start: number; end: number }>;
 	motion?: ZoomPresentationOptions;
+	/** Text that was typed into the recording, and where. */
+	typed?: readonly TypedText[];
+	depth?: ZoomDepth;
 }): InteractionZoomSuggestionResult {
 	const { cursorTelemetry, clipRegions = [], totalMs, reservedSpans = [], motion } = params;
 
@@ -229,11 +209,20 @@ export function buildInteractionZoomSuggestions(params: {
 					...clipRegions.map(getClipSourceEndMs),
 				)
 			: totalMs;
-	const clickCandidates = detectInteractionCandidates(normalizedSamples, recordingEndMs).filter(
-		(candidate) => candidate.source === "explicit",
-	);
+	const interactions: Interaction[] = [
+		...detectInteractionCandidates(normalizedSamples, recordingEndMs).filter(
+			(candidate) => candidate.source === "explicit",
+		),
+		...(params.typed ?? []).map(({ startMs, endMs, place }) => ({
+			centerTimeMs: startMs,
+			endTimeMs: endMs + READ_TYPED_MS,
+			focus: { cx: place.x + place.width / 2, cy: place.y + place.height / 2 },
+			strength: 0,
+			typedAt: place,
+		})),
+	];
 
-	if (clickCandidates.length === 0) {
+	if (interactions.length === 0) {
 		return { status: "no-interactions", suggestions: [] };
 	}
 
@@ -248,7 +237,7 @@ export function buildInteractionZoomSuggestions(params: {
 						const sourceEnd = getClipSourceEndMs(clip);
 						const speed =
 							Number.isFinite(clip.speed) && clip.speed > 0 ? clip.speed : 1;
-						const candidates = clickCandidates.flatMap((candidate) => {
+						const candidates = interactions.flatMap((candidate) => {
 							const end = candidate.endTimeMs ?? candidate.centerTimeMs;
 							if (
 								candidate.centerTimeMs >= sourceEnd ||
@@ -276,7 +265,7 @@ export function buildInteractionZoomSuggestions(params: {
 							end: Math.min(totalMs, clip.endMs),
 						};
 					})
-			: [{ candidates: clickCandidates, start: 0, end: totalMs }];
+			: [{ candidates: interactions, start: 0, end: totalMs }];
 	if (!groups.some(({ candidates }) => candidates.length > 0)) {
 		return { status: "no-interactions", suggestions: [] };
 	}
@@ -286,24 +275,25 @@ export function buildInteractionZoomSuggestions(params: {
 	const blocks: Array<{ region: SuggestedZoomRegion; latestEnd: number }> = [];
 
 	for (const group of groups) {
-		const clusters = buildClickClusters(group.candidates).filter(
-			({ firstClickMs, releaseMs }) =>
-				!reservedSpans.some((span) => firstClickMs < span.end && releaseMs >= span.start),
+		const clusters = buildZoomClusters(group.candidates, params.depth).filter(
+			({ firstMs, releaseMs }) =>
+				!reservedSpans.some((span) => firstMs < span.end && releaseMs >= span.start),
 		);
 		for (const [index, cluster] of clusters.entries()) {
-			const { firstClickMs, lastClickMs, releaseMs, strongest } = cluster;
+			const { firstMs, notBeforeMs = 0, lastClickMs, releaseMs, focus, mode } = cluster;
 			// Use the preset's nominal entry duration for the pause. The block
 			// separately accounts for the full spring settling time on both ramps.
 			const holdUntil = Math.max(lastClickMs + zoomInDurationMs, releaseMs);
 			const previous = blocks[blocks.length - 1]?.region;
 			let start = Math.max(
 				group.start,
-				Math.floor(firstClickMs - leadInMs),
+				Math.floor(firstMs - leadInMs),
+				notBeforeMs,
 				previous?.end ?? 0,
 			);
 			let limit = group.end;
 			for (const span of reservedSpans) {
-				if (span.end <= firstClickMs) start = Math.max(start, span.end);
+				if (span.end <= firstMs) start = Math.max(start, span.end);
 				if (span.start > releaseMs) limit = Math.min(limit, span.start);
 			}
 
@@ -311,15 +301,18 @@ export function buildInteractionZoomSuggestions(params: {
 			let end = Math.min(limit, Math.ceil(holdUntil + exitMs));
 			const next = clusters[index + 1];
 			if (next) {
-				end = Math.min(end, Math.max(releaseMs, Math.floor(next.firstClickMs - leadInMs)));
+				const nextMs = Math.max(next.firstMs - leadInMs, next.notBeforeMs ?? 0);
+				end = Math.min(end, Math.max(releaseMs, Math.floor(nextMs)));
 			}
 			start = Math.ceil(start);
 			end = Math.floor(end);
 			if (end <= start) continue;
 			// Keep at least half a second of anticipation where the cut allows it.
-			const leadSlack = Math.max(0, Math.floor(firstClickMs - start - MIN_AUTO_ZOOM_LEAD_MS));
+			// The first letters come right away, so the camera has to be there by then.
+			const lead = mode ? AUTO_ZOOM_LEAD_IN_MS : MIN_AUTO_ZOOM_LEAD_MS;
+			const leadSlack = Math.max(0, Math.floor(firstMs - start - lead));
 			blocks.push({
-				region: { start, end, focus: strongest.focus },
+				region: { start, end, focus, ...(mode ? { mode } : {}) },
 				latestEnd: Math.min(Math.floor(limit), end + leadSlack),
 			});
 		}

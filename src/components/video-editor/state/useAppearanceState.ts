@@ -36,6 +36,7 @@ export function useAppearanceState(preferences: EditorPreferences) {
 	const [autoApplyFreshRecordingAutoZooms, setAutoApplyFreshRecordingAutoZooms] = useState(
 		preferences.autoApplyFreshRecordingAutoZooms,
 	);
+	const [autoCutWaiting, setAutoCutWaiting] = useState(preferences.autoCutWaiting);
 	const [wallpaper, setWallpaperState] = useState(
 		preferences.wallpaper === DESKTOP_WALLPAPER
 			? DEFAULT_WALLPAPER_PATH
@@ -174,6 +175,8 @@ export function useAppearanceState(preferences: EditorPreferences) {
 		connectZooms,
 		autoApplyFreshRecordingAutoZooms,
 		setAutoApplyFreshRecordingAutoZooms,
+		autoCutWaiting,
+		setAutoCutWaiting,
 		setConnectZooms,
 		zoomInDurationMs,
 		setZoomInDurationMs,

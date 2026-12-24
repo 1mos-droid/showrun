@@ -34,6 +34,10 @@ export class ExportFrameCapture {
 	private passes = 0;
 	private settled = false;
 	private sampler: CanvasRenderingContext2D | null | undefined;
+	/** The last frame while it is needed again. It has to be closed. */
+	private last: VideoFrame | null = null;
+	/** Whether the canvas still shows what it did for the last frame. Undefined when nobody looks. */
+	isRepeat: boolean | undefined;
 	private readback: { canvas: HTMLCanvasElement; context: CanvasRenderingContext2D } | null =
 		null;
 
@@ -53,7 +57,21 @@ export class ExportFrameCapture {
 		this.settled = false;
 	}
 
+	/** The canvas as input for the encoder. While it doesn't change, it is read only once. */
 	createFrame(canvas: HTMLCanvasElement, init: FrameInit): VideoFrame {
+		if (this.isRepeat && this.last) return new VideoFrame(this.last, init);
+		const frame = this.captureFrame(canvas, init);
+		this.release();
+		if (this.isRepeat !== undefined) this.last = frame.clone();
+		return frame;
+	}
+
+	release(): void {
+		this.last?.close();
+		this.last = null;
+	}
+
+	private captureFrame(canvas: HTMLCanvasElement, init: FrameInit): VideoFrame {
 		if (!this.cpuReadback) {
 			return new VideoFrame(canvas, {
 				...init,
@@ -84,7 +102,7 @@ export class ExportFrameCapture {
 		getCanvas: () => HTMLCanvasElement,
 		{ checkCapture }: { checkCapture: boolean },
 	): FrameCheckVerdict | null {
-		if (this.settled || frameIndex % CHECK_EVERY_FRAMES !== 0) return null;
+		if (this.settled || this.isRepeat || frameIndex % CHECK_EVERY_FRAMES !== 0) return null;
 		if (frameIndex > LAST_CHECKED_FRAME) {
 			this.settle("inconclusive", frameIndex);
 			return "inconclusive";

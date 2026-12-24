@@ -57,6 +57,7 @@ import {
 	setWindowsWindowCaptureSize,
 } from "../state";
 import { getScreen } from "../utils";
+import { beginLookup, endLookup } from "./lookups";
 import {
 	captureRecordingZoomMarker,
 	clearActiveCursorTelemetry,
@@ -69,7 +70,7 @@ import {
 	pauseCursorCaptureAtBoundary,
 	persistPendingCursorTelemetry,
 	pushCursorSample,
-	recordedAreaPoint,
+	recordedAreaBounds,
 	releaseWaylandButton,
 	resetCursorCaptureClock,
 	resumeCursorCapture,
@@ -136,32 +137,85 @@ describe("Windows window cursor coordinates", () => {
 	});
 });
 
-it("normalizes a Linux screen cursor in the selected display's DIP coordinates", () => {
-	vi.stubEnv("XDG_SESSION_TYPE", "x11");
+describe("the pointer on X11", () => {
 	const platform = process.platform;
-	Object.defineProperty(process, "platform", { value: "linux" });
-	setSelectedSource({ id: "screen:1:0", name: "Left display", display_id: "2" });
-	// uiohook reports a position in the merged X screen, while Electron uses DIP.
-	setLinuxCursorScreenPoint({ x: 960, y: 540, space: "x11-root", updatedAt: Date.now() });
-	const left = { id: 2, bounds: { x: -1536, y: 0, width: 1536, height: 864 } };
-	const cursor = vi.fn(() => ({ x: -768, y: 432 }));
-	const screen = {
-		getCursorScreenPoint: cursor,
-		getPrimaryDisplay: () => ({ scaleFactor: 1.25 }),
-		getAllDisplays: () => [left],
-	} as unknown as ReturnType<typeof getScreen>;
-	vi.mocked(getScreen).mockReturnValue(screen);
-	try {
-		expect(getNormalizedCursorPoint()).toEqual({ cx: 0.5, cy: 0.5 });
-		cursor.mockReturnValue({ x: -1152, y: 216 });
-		expect(getNormalizedCursorPoint()).toEqual({ cx: 0.25, cy: 0.25 });
-	} finally {
+	const left = { id: 2, scaleFactor: 1.25, bounds: { x: -1536, y: 0, width: 1536, height: 864 } };
+	const restingAt = (x: number, y: number) =>
+		setLinuxCursorScreenPoint({ x, y, space: "x11-root", updatedAt: Date.now() - 60_000 });
+
+	beforeEach(() => {
+		vi.stubEnv("XDG_SESSION_TYPE", "x11");
+		Object.defineProperty(process, "platform", { value: "linux" });
+		vi.mocked(getScreen).mockReturnValue({
+			// Where one of Showrun's own windows last saw it.
+			getCursorScreenPoint: () => ({ x: 11, y: 22 }),
+			// The left display is 1920 pixels wide, and the X screen starts at its left edge.
+			screenToDipPoint: ({ x, y }: { x: number; y: number }) => ({
+				x: (x - 1920) / 1.25,
+				y: y / 1.25,
+			}),
+			getPrimaryDisplay: () => ({ scaleFactor: 2 }),
+			getAllDisplays: () => [left],
+			getDisplayNearestPoint: () => left,
+		} as unknown as ReturnType<typeof getScreen>);
+		setActiveCursorSamples([]);
+	});
+	afterEach(() => {
 		vi.unstubAllEnvs();
 		vi.mocked(getScreen).mockReset();
 		Object.defineProperty(process, "platform", { value: platform });
 		setSelectedSource(null);
+		setSelectedWindowBounds(null);
 		setLinuxCursorScreenPoint(null);
-	}
+		setActiveCursorSamples([]);
+		endLookup("pointer");
+		endLookup("window");
+	});
+
+	it("comes from the X server on a recorded screen, however long it rests", () => {
+		setSelectedSource({ id: "screen:1:0", name: "Left display", display_id: "2" });
+		restingAt(960, 540);
+		expect(getNormalizedCursorPoint()).toEqual({ cx: 0.5, cy: 0.5 });
+		restingAt(480, 270);
+		expect(getNormalizedCursorPoint()).toEqual({ cx: 0.25, cy: 0.25 });
+	});
+
+	it("is placed in a window in pixels, whatever the scale of its display", () => {
+		setSelectedSource({ id: "window:7:0", name: "Document" });
+		setSelectedWindowBounds({ x: 100, y: 200, width: 1000, height: 500 });
+		restingAt(350, 300);
+		expect(getNormalizedCursorPoint()).toEqual({ cx: 0.25, cy: 0.2 });
+	});
+
+	it("isn't saved before its place and the window's place are known", () => {
+		const clock = vi.spyOn(Date, "now").mockReturnValue(5000);
+		try {
+			setSelectedSource({ id: "window:7:0", name: "Document" });
+			beginLookup("pointer");
+			beginLookup("window");
+			sampleCursorPoint();
+			restingAt(350, 300);
+			endLookup("pointer");
+			sampleCursorPoint();
+			expect(activeCursorSamples).toEqual([]);
+			// A zoom that is asked for in the meantime still counts.
+			setIsCursorCaptureActive(true);
+			expect(captureRecordingZoomMarker()).toBe(true);
+			setSelectedWindowBounds({ x: 100, y: 200, width: 1000, height: 500 });
+			endLookup("window");
+			sampleCursorPoint();
+			expect(activeCursorSamples).toMatchObject([{ cx: 0.25, cy: 0.2 }]);
+			// Some systems never tell. A second later the recorder goes on without it.
+			beginLookup("window");
+			clock.mockReturnValue(6000);
+			sampleCursorPoint();
+			expect(activeCursorSamples).toHaveLength(2);
+		} finally {
+			setIsCursorCaptureActive(false);
+			clearActiveCursorTelemetry();
+			clock.mockRestore();
+		}
+	});
 });
 
 function setPortalDisplayId(id: string | null) {
@@ -578,7 +632,7 @@ it("binds a picker share to the recording like a monitor", () => {
 	}
 });
 
-describe("where an agent's point falls in the recording", () => {
+describe("the part of the desktop being recorded", () => {
 	const platform = process.platform;
 	beforeEach(() => {
 		Object.defineProperty(process, "platform", { value: "linux" });
@@ -595,32 +649,46 @@ describe("where an agent's point falls in the recording", () => {
 		setSelectedWindowBounds(null);
 	});
 
-	it("places a point in a recorded window, and nowhere outside it", () => {
+	it("follows a recorded window", () => {
 		setSelectedSource({ id: "window:7:0", name: "Notes" });
+		expect(recordedAreaBounds()).toBeNull();
 		setSelectedWindowBounds({ x: 100, y: 50, width: 400, height: 300 });
-		expect(recordedAreaPoint({ x: 300, y: 200 })).toEqual({ cx: 0.5, cy: 0.5 });
-		expect(recordedAreaPoint({ x: 50, y: 50 })).toBeNull();
+		expect(recordedAreaBounds()).toEqual({ x: 100, y: 50, width: 400, height: 300 });
 	});
 
-	it("leaves a window recording's points out until its bounds are known", () => {
-		setSelectedSource({ id: "window:7:0", name: "Notes" });
-		expect(recordedAreaPoint({ x: 300, y: 200 })).toBeNull();
-	});
-
-	it("places a point in a recorded area, not the whole display", () => {
+	it("is a recorded area, not the whole display", () => {
 		setSelectedSource({
 			id: "area:1",
 			name: "Area",
 			display_id: "2",
 			area: { x: 2020, y: 100, width: 200, height: 100 },
 		});
-		expect(recordedAreaPoint({ x: 2120, y: 125 })).toEqual({ cx: 0.5, cy: 0.25 });
-		expect(recordedAreaPoint({ x: 1930, y: 10 })).toBeNull();
+		expect(recordedAreaBounds()).toEqual({ x: 2020, y: 100, width: 200, height: 100 });
 	});
 
-	it("places a point on a recorded display", () => {
+	it("is the recorded display", () => {
 		setSelectedSource({ id: "screen:2:0", name: "Right", display_id: "2" });
-		expect(recordedAreaPoint({ x: 2420, y: 250 })).toEqual({ cx: 0.5, cy: 0.5 });
-		expect(recordedAreaPoint({ x: 100, y: 100 })).toBeNull();
+		expect(recordedAreaBounds()).toEqual({ x: 1920, y: 0, width: 1000, height: 500 });
+	});
+
+	it("turns the pixels of Windows' own window recorder into desktop points", () => {
+		Object.defineProperty(process, "platform", { value: "win32" });
+		vi.mocked(getScreen).mockReturnValue({
+			screenToDipPoint: ({ x, y }: { x: number; y: number }) => ({ x: x / 1.5, y: y / 1.5 }),
+		} as unknown as ReturnType<typeof getScreen>);
+		setSelectedSource({ id: "window:7:0", name: "Notes" });
+		setWindowsNativeCaptureActive(true);
+		setWindowsWindowCaptureSize({
+			sourceId: "window:7:0",
+			width: 600,
+			height: 450,
+			physicalOrigin: { x: 150, y: 75 },
+		});
+		try {
+			expect(recordedAreaBounds()).toEqual({ x: 100, y: 50, width: 400, height: 300 });
+		} finally {
+			setWindowsNativeCaptureActive(false);
+			setWindowsWindowCaptureSize(null);
+		}
 	});
 });

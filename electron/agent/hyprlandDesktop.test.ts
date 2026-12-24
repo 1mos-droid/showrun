@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
 	chordToWtypeArgs,
-	glidePath,
 	globalToImage,
 	imageToGlobal,
 	MAX_SCREENSHOT_EDGE,
+	parseHyprlandClientBounds,
 	parseHyprlandMonitors,
 	typeTextTimeoutMs,
 	ydotoolButton,
@@ -49,6 +49,26 @@ describe("parseHyprlandMonitors", () => {
 	});
 });
 
+describe("parseHyprlandClientBounds", () => {
+	it("tells where a window is", () => {
+		const clients = JSON.stringify([
+			{ address: "0x1", at: [0, 0], size: [100, 50] },
+			{ address: "0x2", at: [-1200, 40], size: [900, 600] },
+			{ address: "0x3", at: [5, 5], size: [0, 0] },
+			{ address: "0x4" },
+		]);
+		expect(parseHyprlandClientBounds(clients, "0x2")).toEqual({
+			x: -1200,
+			y: 40,
+			width: 900,
+			height: 600,
+		});
+		for (const address of ["0x3", "0x4", "0x5"])
+			expect(parseHyprlandClientBounds(clients, address)).toBeNull();
+		expect(parseHyprlandClientBounds("unknown request", "0x1")).toBeNull();
+	});
+});
+
 describe("coordinate mapping", () => {
 	it("round-trips screenshot pixels through global layout coordinates", () => {
 		const [right] = parseHyprlandMonitors(
@@ -57,22 +77,6 @@ describe("coordinate mapping", () => {
 		const global = imageToGlobal(right, { x: 784, y: 441 });
 		expect(global).toEqual({ x: 1366 + 1920, y: 1080 });
 		expect(globalToImage(right, global)).toEqual({ x: 784, y: 441 });
-	});
-});
-
-describe("glidePath", () => {
-	it("ends exactly at the target and never overshoots", () => {
-		const path = glidePath({ x: 0, y: 0 }, { x: 500, y: -200 });
-		expect(path.at(-1)).toEqual({ x: 500, y: -200 });
-		expect(path.length).toBeGreaterThan(5);
-		for (const point of path) {
-			expect(point.x).toBeGreaterThanOrEqual(0);
-			expect(point.x).toBeLessThanOrEqual(500);
-		}
-	});
-
-	it("moves at least once when already at the target", () => {
-		expect(glidePath({ x: 5, y: 5 }, { x: 5, y: 5 }).at(-1)).toEqual({ x: 5, y: 5 });
 	});
 });
 

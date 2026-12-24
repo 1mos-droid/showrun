@@ -13,7 +13,7 @@ const check = async (file, mode) =>
 export function registerDoctor({ tool, root, media, send }) {
 	tool(
 		"doctor",
-		"Check Recordly runtime, permissions, editor connection and local dependencies without opening files or recording.",
+		"Check Showrun runtime, permissions, editor connection and local dependencies without opening files or recording.",
 		{},
 		async () => {
 			const [scope, projectsReadable, mediaReadable, mediaWritable, ffmpeg, bridge] =
@@ -50,7 +50,7 @@ export function registerDoctor({ tool, root, media, send }) {
 					media && !mediaReadable && "Check media access",
 					media && !mediaWritable && "Check media write permissions",
 					!ffmpeg && "Check FFmpeg",
-					!bridge && "Open the connected Recordly app for live tools",
+					!bridge && "Open the connected Showrun app for live tools",
 				].filter(Boolean),
 			};
 		},

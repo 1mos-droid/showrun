@@ -47,13 +47,13 @@ function setup() {
 describe("agent start requests", () => {
 	it("opens a closed bar and starts once its recorder listens", () => {
 		const { requests, openHud, setHud } = setup();
-		requests.request();
+		requests.request({ withoutPerson: true });
 		expect(openHud).toHaveBeenCalledOnce();
 		const hud = contents(1);
 		setHud(hud);
-		expect(requests.listenerReady(hud)).toBe(true);
+		expect(requests.listenerReady(hud)).toEqual({ withoutPerson: true });
 		// The request is used once.
-		expect(requests.listenerReady(hud)).toBe(false);
+		expect(requests.listenerReady(hud)).toBeNull();
 		expect(hud.send).not.toHaveBeenCalled();
 	});
 
@@ -62,8 +62,10 @@ describe("agent start requests", () => {
 		const hud = contents(1);
 		setHud(hud);
 		requests.listenerReady(hud);
-		requests.request();
-		expect(hud.send).toHaveBeenCalledWith(START_RECORDING_FROM_AGENT_CHANNEL);
+		requests.request({ withoutPerson: true });
+		expect(hud.send).toHaveBeenCalledWith(START_RECORDING_FROM_AGENT_CHANNEL, {
+			withoutPerson: true,
+		});
 		expect(openHud).not.toHaveBeenCalled();
 	});
 
@@ -78,7 +80,7 @@ describe("agent start requests", () => {
 		expect(openHud).toHaveBeenCalledOnce();
 		const second = contents(2);
 		setHud(second);
-		expect(requests.listenerReady(second)).toBe(true);
+		expect(requests.listenerReady(second)).toEqual({});
 	});
 
 	it("drops expired, cancelled and foreign requests", () => {
@@ -87,21 +89,21 @@ describe("agent start requests", () => {
 		requests.request();
 		advance(HUD_START_REQUEST_LIFETIME_MS + 1);
 		setHud(hud);
-		expect(requests.listenerReady(hud)).toBe(false);
+		expect(requests.listenerReady(hud)).toBeNull();
 
 		setHud(null);
 		requests.request();
 		requests.cancel();
 		const next = contents(2);
 		setHud(next);
-		expect(requests.listenerReady(next)).toBe(false);
+		expect(requests.listenerReady(next)).toBeNull();
 
 		// Only the current bar can claim a request.
 		next.destroy();
 		const third = contents(3);
 		setHud(third);
 		requests.request();
-		expect(requests.listenerReady(contents(4))).toBe(false);
-		expect(requests.listenerReady(third)).toBe(true);
+		expect(requests.listenerReady(contents(4))).toBeNull();
+		expect(requests.listenerReady(third)).toEqual({});
 	});
 });

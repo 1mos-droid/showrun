@@ -119,8 +119,7 @@ async function searchPhotos(
 			typeof __RECORDLY_WALLPAPER_SEARCH_URL__ === "string"
 				? parseWallpaperSearchServiceUrl(__RECORDLY_WALLPAPER_SEARCH_URL__)
 				: null;
-		if (url.origin !== "https://wallpapers.recordly.dev" && backend.base !== bundled)
-			return { status: "unconfigured" };
+		if (backend.base !== bundled) return { status: "unconfigured" };
 		const response = await request(url, { token });
 		const payload = await response.json().catch(() => null);
 		if (response.status === 429) {

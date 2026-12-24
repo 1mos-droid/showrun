@@ -3,6 +3,12 @@ import { vertexGlsl, vertexWgsl } from "./filterVertices";
 
 const MAX_SAMPLES = 32;
 const DEFAULT_KERNEL_SIZE = 32;
+const MIN_SAMPLES = 4;
+/**
+ * From one corner of a full HD picture to the other. This times the strength is how
+ * far the blur can reach, and more than one sample for each pixel shows nothing new.
+ */
+const LONGEST_REACH = 2200;
 
 const fragmentGlsl = `precision highp float;
 in vec2 vTextureCoord;
@@ -144,7 +150,7 @@ export class ZoomBlurFilter extends Filter {
 		this._strength = value;
 		const clamped = Math.min(Math.max(value, 0), 1);
 		this.uniforms.uStrength = clamped;
-		this.enabled = clamped > 0.0001 && this._maxKernelSize > 0;
+		this.syncSamples();
 	}
 
 	get center(): { x: number; y: number } {
@@ -175,7 +181,13 @@ export class ZoomBlurFilter extends Filter {
 	}
 	set maxKernelSize(value: number) {
 		this._maxKernelSize = value;
-		this.uniforms.uSampleCount = Math.min(Math.max(Math.round(value), 0), MAX_SAMPLES);
-		this.enabled = this.uniforms.uStrength > 0.0001 && this.uniforms.uSampleCount > 0;
+		this.syncSamples();
+	}
+
+	private syncSamples() {
+		const most = Math.min(Math.max(Math.round(this._maxKernelSize), 0), MAX_SAMPLES);
+		const needed = Math.ceil(this.uniforms.uStrength * LONGEST_REACH);
+		this.uniforms.uSampleCount = Math.min(Math.max(needed, MIN_SAMPLES), most);
+		this.enabled = this.uniforms.uStrength > 0.0001 && most > 0;
 	}
 }

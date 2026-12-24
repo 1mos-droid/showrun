@@ -25,7 +25,8 @@ function rendererContentSecurityPolicy(mode: string): Plugin {
 		}
 	});
 	const loopback = "http://127.0.0.1:* http://localhost:*";
-	const cloud = Array.from(new Set(["https://videos.recordly.dev", ...origins])).join(" ");
+	// Only the services this build was set up with. A build without any reaches none.
+	const cloud = Array.from(new Set(origins), (origin) => ` ${origin}`).join("");
 	return {
 		name: "recordly-renderer-content-security-policy",
 		apply: "build",
@@ -45,10 +46,10 @@ function rendererContentSecurityPolicy(mode: string): Plugin {
 					"base-uri 'none'",
 					"form-action 'none'",
 					"worker-src 'self' blob:",
-					`connect-src 'self' blob: data: ${loopback} ${cloud} https://fonts.googleapis.com https://fonts.gstatic.com https://images.unsplash.com`,
-					`frame-src 'self' ${loopback} ${cloud}`,
+					`connect-src 'self' blob: data: ${loopback}${cloud} https://fonts.googleapis.com https://fonts.gstatic.com https://images.unsplash.com`,
+					`frame-src 'self' ${loopback}${cloud}`,
 					`img-src 'self' blob: data: file: https: ${loopback}`,
-					`media-src 'self' blob: data: file: ${loopback} ${cloud}`,
+					`media-src 'self' blob: data: file: ${loopback}${cloud}`,
 					"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
 					"font-src 'self' blob: data: https://fonts.gstatic.com",
 				].join("; ");

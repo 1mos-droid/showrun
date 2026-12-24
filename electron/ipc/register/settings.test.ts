@@ -57,7 +57,7 @@ import {
 	readAppSettingsStoreWithStatus,
 	writeAppSetting,
 } from "../../appSettingsStore";
-import { registerSettingsHandlers } from "./settings";
+import { answerAppSetting, registerSettingsHandlers } from "./settings";
 
 describe("custom window controls", () => {
 	const platform = process.platform;
@@ -121,6 +121,13 @@ describe("app setting read status", () => {
 		expect(read("history")).toEqual({ success: true, found: true, value: null });
 		vi.mocked(readAppSettingsStoreWithStatus).mockReturnValue({ success: false });
 		expect(read("history")).toEqual({ success: false, value: null });
+	});
+
+	it("can answer for a setting that isn't saved", () => {
+		vi.mocked(readAppSettingsStoreWithStatus).mockReturnValue({ success: true, store: {} });
+		answerAppSetting("welcomed", true);
+		expect(read("welcomed")).toEqual({ success: true, found: true, value: true });
+		expect(read("other")).toEqual({ success: true, found: false, value: null });
 	});
 
 	const write = (key: unknown, value: unknown, expected?: unknown) => {

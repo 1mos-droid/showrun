@@ -394,9 +394,6 @@
 		"exportVideo": "Esporta {{format}}",
 		"reportBug": "Segnala bug",
 		"starOnGithub": "Metti una stella su GitHub",
-		"estimatedFileSize": "Dimensione stimata del file",
-		"estimating": "Calcolo…",
-		"estimateUnavailable": "Non disponibile",
 		"format": "Formato",
 		"resolutionTitle": "Risoluzione",
 		"advanced": "Avanzate",
@@ -413,7 +410,7 @@
 			"hint": "Salva i file .srt e .vtt accanto al video esportato."
 		},
 		"size": "Dimensione",
-		"optimizeTargetHint": "Mira a ridurre le dimensioni del 90% diminuendo colori e risoluzione. Le dimensioni effettive possono variare.",
+		"optimizeTargetHint": "Mira a dimezzare le dimensioni diminuendo colori e risoluzione. Le dimensioni effettive possono variare.",
 		"optimizeSize": "Ottimizza dimensioni",
 		"optimizeSizeFailed": "Ottimizzazione non disponibile. GIF originale conservata.",
 		"optimizeSizeSaved": "Risparmiati {{size}} ({{percent}}% in meno)",

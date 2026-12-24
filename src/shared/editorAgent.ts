@@ -36,6 +36,7 @@ type Edit =
 	| import("../components/video-editor/hooks/agentEffects").AgentEffectsEdit
 	| import("../components/video-editor/hooks/agentTimeline").AgentTimelineEdit
 	| import("../components/video-editor/hooks/agentCaptions").AgentCaptionsEdit
+	| import("../components/video-editor/hooks/agentSteps").AgentStepsEdit
 	| { action: "panel"; panel: "scene" | "cursor" | "export" | "close_export" }
 	| { action: "open"; name: string }
 	| { action: "playback"; play: boolean }
@@ -65,6 +66,8 @@ type Edit =
 
 type EditorCommand =
 	| { kind: "inspect" }
+	/** Asked by Showrun itself, for whatever recording is open. */
+	| { kind: "steps" }
 	| { kind: "open"; name: string; background?: boolean }
 	| import("../components/video-editor/hooks/agentPreview").AgentPreviewCommand
 	| { kind: "edit"; revision: string; edit: Edit }

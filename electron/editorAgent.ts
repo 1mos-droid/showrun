@@ -15,6 +15,7 @@ import { detectAgents } from "./detectAgents";
 import { getProjectsDir } from "./ipc/project/manager";
 import { currentProjectContextVersion, currentProjectPath } from "./ipc/state";
 import { approveUserPath } from "./ipc/utils";
+import { answerRendererRequest } from "./rendererRequests";
 import { isTrustedRenderer, isTrustedRendererDocument } from "./trustedRenderer";
 import { getHudOverlayWindow } from "./windows";
 
@@ -22,6 +23,8 @@ export function registerEditorAgent(
 	findEditor: () => BrowserWindow | null,
 	createEditor: (background: boolean) => BrowserWindow | null,
 	closeBackground: (editor: BrowserWindow) => boolean,
+	/** Only the Showrun that the person uses hears agents. Another one would take them away from it. */
+	hearsAgents = true,
 ) {
 	registerCaptureReceipts();
 	const dir = path.join(app.getPath("userData"), "mcp");
@@ -152,6 +155,9 @@ export function registerEditorAgent(
 					}
 				}
 				if (request.kind === "preview") socket.setTimeout(29000);
+				// Names are read from the video the first time, and so is waiting time.
+				if (request.kind === "edit" && e?.action === "steps")
+					socket.setTimeout(e.op === "cut_waiting" ? 300000 : 29000);
 				if (
 					request.kind === "edit" &&
 					(e?.action === "timeline" || (e?.action === "batch" && e.op === "retake")) &&
@@ -263,12 +269,16 @@ export function registerEditorAgent(
 					return fail("Editor unavailable or busy");
 				const id = randomUUID();
 				if (request.kind === "export") {
-					if (!["mp4", "gif", "wav", "m4a"].includes(request.format))
+					if (!["mp4", "gif", "wav", "m4a", "guide"].includes(request.format))
 						return fail("Unknown export format");
 					socket.setTimeout(900000);
+					// A guide has pictures, and there can be a GIF for every chapter.
+					const isFolder =
+						request.format === "guide" ||
+						(request.format === "gif" && request.perChapter === true);
 					request.outputPath = path.join(
 						app.getPath("downloads"),
-						"Showrun-" + id + "." + request.format,
+						"Showrun-" + id + (isFolder ? "" : "." + request.format),
 					);
 				}
 				const authorized = () => connections.scopeFor(token) === scope;
@@ -295,6 +305,7 @@ export function registerEditorAgent(
 		});
 	});
 	ipcMain.handle("agent-response", (event, id, result) => {
+		if (isTrustedRenderer(event) && answerRendererRequest(event.sender, id, result)) return;
 		if (
 			!pending ||
 			pending.id !== id ||
@@ -306,7 +317,7 @@ export function registerEditorAgent(
 		pending = undefined;
 	});
 	const listen = async () => {
-		if (server.listening) return;
+		if (server.listening || !hearsAgents) return;
 		await mkdir(dir, { recursive: true, mode: 0o700 });
 		if (!(await lstat(dir)).isDirectory()) throw Error("Invalid agent directory");
 		await chmod(dir, 0o700);

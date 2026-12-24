@@ -86,6 +86,7 @@ export function createCameraSampler() {
 		const keys = [
 			zoomRegions,
 			options.cursorTelemetry,
+			options.clipRegions,
 			options.connectZooms,
 			options.zoomInDurationMs,
 			options.zoomOutDurationMs,

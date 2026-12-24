@@ -106,6 +106,7 @@ export function updateAnimationState(
 		connectedZoomDurationMs: context.config.connectedZoomDurationMs,
 		zoomClassicMode: context.config.zoomClassicMode,
 		cursorTelemetry: context.config.cursorTelemetry,
+		clipRegions: context.config.clipRegions,
 		cursorFollowCamera: context.cursorFollowCamera,
 		sourceCrop: context.config.cropRegion,
 	});

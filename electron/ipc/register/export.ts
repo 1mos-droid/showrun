@@ -184,10 +184,12 @@ async function resolveExportTarget(destination: string) {
 	throw new Error("Too many export links");
 }
 
-async function writeDirectExport(destination: string, data: ArrayBuffer) {
+/** Writes a file at a path that was chosen before. A file that is there is overwritten. */
+export async function writeDirectExport(destination: string, data: ArrayBuffer | Buffer | string) {
 	await ensureExportDirectory(destination);
 	const { target, expected } = await resolveExportTarget(destination);
-	if (!expected) return fs.writeFile(target, Buffer.from(data), { flag: "wx" });
+	const content = typeof data === "string" || Buffer.isBuffer(data) ? data : Buffer.from(data);
+	if (!expected) return fs.writeFile(target, content, { flag: "wx" });
 
 	if (!expected.isFile()) throw new Error("Invalid export file");
 	const handle = await fs.open(
@@ -203,7 +205,7 @@ async function writeDirectExport(destination: string, data: ArrayBuffer) {
 		)
 			throw new Error("Invalid export target");
 		await handle.truncate(0);
-		await handle.writeFile(Buffer.from(data));
+		await handle.writeFile(content);
 	} finally {
 		await handle.close();
 	}
@@ -211,6 +213,9 @@ async function writeDirectExport(destination: string, data: ArrayBuffer) {
 
 export async function moveExportedTempFile(tempPath: string, destinationPath: string) {
 	await ensureExportDirectory(destinationPath);
+	// Nobody else may read the file while it is made. A finished one is like any
+	// other: a web server or another person can open it.
+	await fs.chmod(tempPath, 0o666 & ~process.umask()).catch(() => undefined);
 	try {
 		await fs.rename(tempPath, destinationPath);
 		return;

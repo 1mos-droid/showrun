@@ -1,16 +1,17 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { DesktopControlStatus } from "../../src/shared/desktopControl";
+import type { HiddenScreen } from "../hiddenScreen/hiddenScreen";
 import {
 	AGENT_CONTROL_PATHS,
-	type AgentRecordingControl,
 	agentControlPort,
 	DEFAULT_AGENT_CONTROL_PORT,
 	startAgentControlServer,
 } from "./agentControlServer";
 import { DESKTOP_PROGRAMS, type DesktopKind, desktopKind } from "./desktopKind";
 import type { AgentDesktop } from "./electronDesktop";
-import { tesseractCommand } from "./screenText";
+import type { AgentRecordingControl } from "./recordingControl";
+import type { ShootService } from "./shootTools";
 
 // Desktop control as a switch in Connect agents instead of a start-up
 // variable. Turning it on starts the local server; agents connected through
@@ -67,6 +68,10 @@ export function createDesktopControl(options: {
 	start?: typeof startAgentControlServer;
 	/** The desktop agents control; Hyprland's own when not given. */
 	createDesktop?: () => AgentDesktop | null;
+	/** Shoots demos again, for agents and for the button. */
+	shoot?: ShootService;
+	/** A screen for agents alone. */
+	hidden?: HiddenScreen;
 }) {
 	const env = options.env ?? process.env;
 	const platform = options.platform ?? process.platform;
@@ -98,6 +103,8 @@ export function createDesktopControl(options: {
 				env,
 				port: forced() ?? DEFAULT_AGENT_CONTROL_PORT,
 				createDesktop: options.createDesktop,
+				...(options.shoot ? { shoot: options.shoot } : {}),
+				...(options.hidden ? { hidden: options.hidden } : {}),
 			});
 			if (!stop) error = unsupportedReason(kind()) ?? "Desktop control could not start here.";
 		} catch (failure) {
@@ -116,10 +123,7 @@ export function createDesktopControl(options: {
 		const supported = isDesktopControlSupported(env, platform);
 		const exe = platform === "win32" ? ".exe" : "";
 		const missing = DESKTOP_PROGRAMS[desktop].filter(
-			(program) =>
-				!findProgram(program + exe, env) &&
-				// Tesseract is often installed where an app's PATH doesn't reach.
-				!(program === "tesseract" && tesseractCommand(platform, env) !== "tesseract"),
+			(program) => !findProgram(program + exe, env),
 		);
 		let local: DesktopControlStatus["local"];
 		if (stop) {
@@ -140,6 +144,7 @@ export function createDesktopControl(options: {
 			running: stop !== null,
 			forced: forced() !== null,
 			missing,
+			...(options.hidden?.state() === "open" ? { hasHiddenScreen: true } : {}),
 			...(local ? { local } : {}),
 			...(error ? { error } : {}),
 		};

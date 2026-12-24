@@ -9,7 +9,9 @@ export function setActiveLocale(locale: AppLocale) {
 	activeLocale = locale;
 }
 
+export const getActiveLocale = (): AppLocale => activeLocale ?? getInitialLocale();
+
 /** Pure notification lookup, usable by non-React modules and workers. */
 export function translate(key: string, fallback?: string, vars?: Record<string, string | number>) {
-	return translateForLocale(activeLocale ?? getInitialLocale(), key, fallback, vars);
+	return translateForLocale(getActiveLocale(), key, fallback, vars);
 }

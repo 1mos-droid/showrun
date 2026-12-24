@@ -16,14 +16,12 @@ import {
 	invalidateCloudBillingReads,
 	readCloudBilling,
 } from "@/components/video-editor/cloud/cloudBillingReads";
-import {
-	CLOUD_SHARE_ENDPOINT,
-	PUBLIC_BILLING_ENDPOINT,
-} from "@/components/video-editor/cloud/endpoint";
+import { CLOUD_SHARE_ENDPOINT } from "@/components/video-editor/cloud/endpoint";
 import { subscribeShareCapacityChanges } from "@/components/video-editor/cloud/shareCapacity";
 import { translate } from "@/contexts/I18nContext";
 import { hasElectronAppSettings, loadAppSetting, saveAppSetting } from "@/lib/appSettings";
 import { recoverBillingSession } from "@/lib/auth/recoverBillingSession";
+import { PAID_PLANS } from "@/shared/paidPlans";
 import {
 	type CloudBillingInterval,
 	type DesktopVariant,
@@ -40,8 +38,6 @@ import { useDesktopLicense } from "./useDesktopLicense";
 type Status = ReturnType<typeof parseCloudBillingStatus>;
 type Catalog = ReturnType<typeof parseCloudBillingCatalog>;
 type AccountOwner = { userId: string | undefined };
-const usePublicPreviewCatalog =
-	import.meta.env.DEV && !import.meta.env.VITE_CLOUD_SHARE_ENDPOINT?.trim();
 
 type LegacyUsage = { recordings: number; storageBytes: number };
 
@@ -57,7 +53,7 @@ interface BillingContextValue {
 	isMac: boolean;
 	status: Status | null;
 	catalog: Catalog | null;
-	previewCatalog: Catalog | null;
+
 	catalogLoading: boolean;
 	fallbackUsage: LegacyUsage | null;
 	usagePreview: CachedCloudUsage | null;
@@ -148,14 +144,18 @@ export function BillingSessionProvider({
 	const [isMac, setIsMac] = useState(false);
 	const [statusOwner, setStatusOwner] = useState<AccountOwner | null>(null);
 	const [catalog, setCatalog] = useState<Catalog | null>(null);
-	const [previewCatalog, setPreviewCatalog] = useState<Catalog | null>(null);
 	const [catalogLoading, setCatalogLoading] = useState(false);
 	const [fallbackUsage, setFallbackUsage] = useState<LegacyUsage | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 	const [needsSignIn, setNeedsSignIn] = useState(false);
 	const [catalogError, setCatalogError] = useState<string | null>(null);
-	const [pricingOpen, setPricingOpen] = useState(false);
+	const [pricingOpen, setPricingOpenState] = useState(false);
+	// One guard for every entry point: without a plan to sell, no window opens.
+	const setPricingOpen = useCallback(
+		(open: boolean) => setPricingOpenState(PAID_PLANS && open),
+		[],
+	);
 	const [pricingReason, setPricingReason] = useState<UpgradeReason>("general");
 	const [billingInterval, setBillingInterval] = useState<CloudBillingInterval>("yearly");
 	const [busy, setBusy] = useState<{
@@ -202,7 +202,7 @@ export function BillingSessionProvider({
 	const catalogRequest = useRef<symbol | null>(null);
 	const mounted = useRef(true);
 	const userId = auth.user?.id;
-	const desktopLicense = useDesktopLicense(userId, auth.accessToken);
+	const desktopLicense = useDesktopLicense(PAID_PLANS ? userId : undefined, auth.accessToken);
 	// Token rotation refreshes requests, but does not change who owns a verified
 	// plan or an open checkout. A new account lifetime also guards A → B → A.
 	const accountKey = useMemo<AccountOwner>(() => ({ userId }), [userId]);
@@ -244,6 +244,7 @@ export function BillingSessionProvider({
 
 	const refreshPublicCatalog = useCallback((fresh: boolean) => {
 		if (
+			!PAID_PLANS ||
 			!mounted.current ||
 			catalogRequest.current ||
 			!CLOUD_SHARE_ENDPOINT ||
@@ -261,23 +262,11 @@ export function BillingSessionProvider({
 				);
 				if (!isCurrent()) return;
 				setCatalog(result);
-				setPreviewCatalog(null);
 				setCatalogError(null);
 			} catch (failure) {
 				if (!isCurrent()) return;
 				setCatalog(null);
 				setCatalogError(errorMessage(failure));
-				if (usePublicPreviewCatalog) {
-					// Development can display the public offer but not use it to authorize checkout.
-					try {
-						const preview = parseCloudBillingCatalog(
-							await readCloudBilling(PUBLIC_BILLING_ENDPOINT, "catalog"),
-						);
-						if (isCurrent()) setPreviewCatalog(preview);
-					} catch {
-						if (isCurrent()) setPreviewCatalog(null);
-					}
-				}
 			} finally {
 				if (isCurrent()) {
 					catalogRequest.current = null;
@@ -621,7 +610,7 @@ export function BillingSessionProvider({
 			cancelled = true;
 			window.clearTimeout(timer);
 		};
-	}, [desktopCheckout, accountKey, syncDesktop, deviceRequest, pendingKey]);
+	}, [desktopCheckout, accountKey, syncDesktop, deviceRequest, pendingKey, setPricingOpen]);
 	const startBilling = async (
 		action: "checkout" | "portal" | "desktop",
 		interval: CloudBillingInterval = "monthly",
@@ -782,7 +771,7 @@ export function BillingSessionProvider({
 				recordPricingView,
 				status: verifiedStatus,
 				catalog,
-				previewCatalog,
+
 				catalogLoading,
 				fallbackUsage: verifiedFallbackUsage,
 				usagePreview,
@@ -793,6 +782,7 @@ export function BillingSessionProvider({
 				refresh: () => refresh(true),
 				refreshAfterSignIn,
 				openPricing: (reason) => {
+					if (!PAID_PLANS) return;
 					// Press handlers may pass an event; anything unrecognised is a general upgrade.
 					setPricingReason(
 						typeof reason === "string" && UPGRADE_REASONS.has(reason)

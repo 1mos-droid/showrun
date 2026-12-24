@@ -10,6 +10,7 @@ import type {
 	GifFrameRate,
 	GifSizePreset,
 } from "@/lib/exporter";
+import { SHARE_LINKS_AVAILABLE } from "@/shared/onlineServices";
 import { projectCaptionCues } from "../captionTimeline";
 import { type EditorPreferences, saveEditorPreferences } from "../editorPreferences";
 import { DEFAULT_MP4_EXPORT_FRAME_RATE } from "../exportPreferences";
@@ -111,7 +112,8 @@ export function useExportSettings(
 		metalAvailable,
 		nativeMetalExport,
 		setNativeMetalExport,
-		publishDestination,
+		// Without share links there is one place to publish to. The saved choice stays as it was.
+		publishDestination: SHARE_LINKS_AVAILABLE ? publishDestination : ("local" as const),
 		setPublishDestination,
 		includeCaptionSidecar,
 		setIncludeCaptionSidecar,

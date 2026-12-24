@@ -13,22 +13,17 @@ vi.mock("@/contexts/I18nContext", () => ({
 
 import { LegalLinks } from "./LegalLinks";
 
-describe("legal links remain available independently of cloud configuration", () => {
+describe("legal links come from the service that runs the accounts", () => {
 	it.each([
 		"",
 		"not a URL",
-		"https://videos.recordly.dev/api/upload",
 		"file:///private/policies",
 		"javascript:alert(1)",
 		"https://user:pass@cloud.test/api/upload",
-	])("uses the published policies for endpoint %s", (endpoint) => {
+	])("shows none without a usable service: %s", (endpoint) => {
 		state.endpoint = endpoint;
-		const consent = renderToStaticMarkup(<LegalLinks consent />);
-		expect(consent).toContain('href="https://recordly.dev/terms"');
-		expect(consent).toContain('href="https://recordly.dev/privacy"');
-		const footer = renderToStaticMarkup(<LegalLinks />);
-		expect(footer).toContain('href="https://recordly.dev/billing"');
-		expect(footer).toContain('href="https://recordly.dev/contact"');
+		expect(renderToStaticMarkup(<LegalLinks consent />)).toBe("");
+		expect(renderToStaticMarkup(<LegalLinks />)).toBe("");
 	});
 	it.each([
 		"https://self-host.test/api/upload",

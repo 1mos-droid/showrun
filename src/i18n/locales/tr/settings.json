@@ -412,9 +412,6 @@
 		"exportVideo": "{{format}} Dışa Aktar",
 		"reportBug": "Hata Bildir",
 		"starOnGithub": "GitHub'da Yıldızla",
-		"estimatedFileSize": "Tahmini dosya boyutu",
-		"estimating": "Hesaplanıyor…",
-		"estimateUnavailable": "Kullanılamıyor",
 		"format": "Biçim",
 		"resolutionTitle": "Çözünürlük",
 		"advanced": "Gelişmiş",
@@ -431,7 +428,7 @@
 			"hint": "Dışa aktarılan videonuzun yanına .srt ve .vtt dosyalarını kaydedin."
 		},
 		"size": "Boyut",
-		"optimizeTargetHint": "Renkleri ve çözünürlüğü azaltarak %90 daha küçük boyutu hedefler. Gerçek boyut farklılık gösterebilir.",
+		"optimizeTargetHint": "Renkleri ve çözünürlüğü azaltarak yarı boyutu hedefler. Gerçek boyut farklılık gösterebilir.",
 		"optimizeSize": "Boyutu optimize et",
 		"optimizeSizeFailed": "Optimizasyon kullanılamıyor. Orijinal GIF korundu.",
 		"optimizeSizeSaved": "{{size}} tasarruf edildi (%{{percent}} daha küçük)",

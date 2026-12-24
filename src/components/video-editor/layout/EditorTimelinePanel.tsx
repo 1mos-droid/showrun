@@ -20,6 +20,7 @@ import {
 	TIMELINE_COMPACT_TRACK_LIMIT,
 	TIMELINE_PANEL_BOTTOM_PADDING_PX,
 } from "../timeline/timelineLayout";
+import type { TypedText } from "../timeline/zoomClusters";
 import type { VideoPlaybackRef } from "../VideoPlayback";
 
 type Props = {
@@ -42,6 +43,7 @@ type Props = {
 	videoSourcePath: string | null;
 	cursorTelemetrySourcePath: string | null;
 	normalizedCursorTelemetry: ReturnType<typeof useTimelineState>["cursorTelemetry"];
+	typed: readonly TypedText[];
 	currentTime: number;
 	handleSelectAnnotation: (id: string | null) => void;
 	onDuplicateSelectedRegion: () => void;
@@ -120,6 +122,7 @@ export function EditorTimelinePanel(props: Props) {
 				videoSourcePath={videoSourcePath}
 				cursorTelemetrySourcePath={cursorTelemetrySourcePath}
 				cursorTelemetry={normalizedCursorTelemetry}
+				typed={props.typed}
 				zoomRegions={timeline.zoomRegions}
 				onZoomAdded={zoomCommands.handleZoomAdded}
 				onZoomSuggested={zoomCommands.handleZoomSuggested}

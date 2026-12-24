@@ -18,6 +18,8 @@ import {
 import type { NativeMacWindowSource, SelectedSource, WindowBounds } from "../types";
 import { parseWindowId } from "../utils";
 import { resolveWindowsWindowBounds } from "../windowsWindowControl";
+import { beginLookup, endLookup } from "./lookups";
+import { readX11WindowBounds } from "./x11Window";
 
 const execFileAsync = promisify(execFile);
 let pendingMacWindowSources: Promise<NativeMacWindowSource[]> | undefined;
@@ -179,8 +181,10 @@ export async function resolveLinuxWindowBounds(
 			if (bounds && bounds.width > 0 && bounds.height > 0) {
 				return bounds;
 			}
-		} catch {
-			return null;
+		} catch (error) {
+			return (error as NodeJS.ErrnoException).code === "ENOENT"
+				? readX11WindowBounds(windowId)
+				: null;
 		}
 		// Do not track a different same-title window after the selected ID disappears.
 		return null;
@@ -215,6 +219,7 @@ export function stopWindowBoundsCapture() {
 		clearInterval(windowBoundsCaptureInterval);
 		setWindowBoundsCaptureInterval(null);
 	}
+	endLookup("window");
 	setSelectedWindowBounds(null);
 }
 
@@ -237,6 +242,7 @@ async function refreshSelectedWindowBounds(captureInterval: NodeJS.Timeout) {
 
 	if (windowBoundsCaptureInterval === captureInterval && selectedSource?.id === source.id) {
 		setSelectedWindowBounds(bounds);
+		endLookup("window");
 	}
 }
 
@@ -262,5 +268,6 @@ export function startWindowBoundsCapture() {
 	};
 	const interval = setInterval(refresh, 250);
 	setWindowBoundsCaptureInterval(interval);
+	beginLookup("window");
 	refresh();
 }

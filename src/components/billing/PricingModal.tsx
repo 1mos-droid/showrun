@@ -1,3 +1,4 @@
+import { PAID_PLANS } from "@/shared/paidPlans";
 import { ClassicPricingModal } from "./ClassicPricingModal";
 import { SplitPricingModal } from "./SplitPricingModal";
 
@@ -14,6 +15,7 @@ export function PricingModal({
 	onSignIn: () => void;
 	design?: UpgradeModalDesign;
 }) {
+	if (!PAID_PLANS) return null;
 	const previewClassic =
 		import.meta.env.DEV &&
 		new URLSearchParams(window.location.search).get("upgradeModal") === "classic";
