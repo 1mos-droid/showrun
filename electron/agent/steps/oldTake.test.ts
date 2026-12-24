@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AgentStep } from "../../../src/shared/agentSteps";
+import type { AgentStep, PlannedStep } from "../../../src/shared/agentSteps";
 import type { Monitor } from "../hyprlandDesktop";
 import { boxOf, type Drawn, ICON, paint } from "./drawnScreen";
 import { findTarget } from "./findTarget";
-import { edgesOf, resize, sameScreen } from "./looks";
-import { readOldSteps } from "./oldTake";
+import { changedTiles, edgesOf, resize, sameScreen } from "./looks";
+import { readOldTake } from "./oldTake";
 import { isUnchanged, lookAtScreen, monitorOf } from "./screenNow";
 
 const size = { width: 640, height: 400 };
@@ -33,8 +33,11 @@ async function* shown(video: [fromMs: number, Drawn][], timesMs: number[]) {
 	}
 }
 
-const read = (steps: AgentStep[], video: [number, Drawn][]) =>
-	readOldSteps(steps, steps, { pictures: (timesMs) => shown(video, timesMs), size });
+const read = (steps: AgentStep[], video: [number, Drawn][], plan: PlannedStep[] = steps) =>
+	readOldTake({ steps, durationMs: 5000 }, plan, {
+		pictures: (timesMs) => shown(video, timesMs),
+		size,
+	});
 
 describe("the last take", () => {
 	it("remembers what each step was on, and how the screen looked", async () => {
@@ -63,25 +66,32 @@ describe("the last take", () => {
 			},
 		];
 		const dialog = { labels: [{ text: "Name", x: 200, y: 100 }], dark: true };
-		const old = await read(steps, [
+		const video: [number, Drawn][] = [
 			[0, app],
 			[1420, dialog],
 			[2600, app],
-		]);
-		expect([...old.keys()]).toEqual(["b", "c", "d"]);
-		const target = old.get("b")?.target;
+		];
+		const old = await read(steps, video);
+		expect([...old.steps.keys()]).toEqual(["b", "c", "d"]);
+		const target = old.steps.get("b")?.target;
 		expect(target).toMatchObject({ label: "New project", size });
 		expect(target?.box?.x).toBeCloseTo(box.x);
 		// The typing began in the dialog, which had opened after the click.
 		const now = await read([steps[2]], [[0, dialog]]);
-		const [before, same] = [old.get("c")?.before, now.get("c")?.before];
-		if (!before || !same || !target) throw new Error("Nothing was read");
-		expect(sameScreen(before, same)).toBe(1);
+		const [typing, same] = [old.steps.get("c")?.screen, now.last];
+		if (!typing || !same || !old.last || !target) throw new Error("Nothing was read");
+		expect(sameScreen(typing, same)).toBe(1);
+		expect(changedTiles(typing, old.last)?.length).toBeGreaterThan(20);
+
+		// The next take is meant to click something else there.
+		const renamed = { ...steps[1], label: "Add project" };
+		const other = await read(steps, video, [renamed, ...steps.slice(2)]);
+		expect(other.steps.get("b")?.target).toMatchObject({ label: "Add project", looks: [] });
 
 		const moved = { ...app, icons: [{ name: "bell", x: 40, y: 300 }] };
 		const screen = { edges: edgesOf(paint(moved)), read: async () => [] };
 		expect(await findTarget(target, screen)).toMatchObject({ how: "look" });
-		const end = old.get("d")?.end;
+		const end = old.steps.get("d")?.to;
 		expect(end && (await findTarget(end, screen))?.at.x).toBeCloseTo(40 + ICON / 2, 0);
 	});
 
@@ -98,7 +108,7 @@ describe("the last take", () => {
 		const open: Drawn = { icons: [{ name: "menu item", x: 300, y: 200 }] };
 		const covered: Drawn = { icons: [{ name: "something else", x: 300, y: 200 }] };
 		const looks = async (video: [number, Drawn][]) =>
-			(await read([click], video)).get("a")?.target?.looks.length;
+			(await read([click], video)).steps.get("a")?.target?.looks.length;
 		expect(
 			await looks([
 				[0, covered],

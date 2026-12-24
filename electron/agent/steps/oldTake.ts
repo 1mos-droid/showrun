@@ -1,4 +1,9 @@
-import type { AgentStep, AgentStepBox, PlannedStep } from "../../../src/shared/agentSteps";
+import type {
+	AgentStep,
+	AgentStepBox,
+	AgentStepPoint,
+	PlannedStep,
+} from "../../../src/shared/agentSteps";
 import type { TextBox } from "../screenText";
 import type { Target } from "./findTarget";
 import {
@@ -22,11 +27,15 @@ export type OldStep = {
 	/** What it was on, for a step on a place. */
 	target?: Target;
 	/** Where a drag ended. */
-	end?: Target;
-	/** The screen when the step began. */
-	before: Overview;
-	/** The screen right before it did something. */
-	acting: Overview;
+	to?: Target;
+	/** The whole screen right before it did something. */
+	screen: Overview;
+};
+
+export type OldTake = {
+	steps: ReadonlyMap<string, OldStep>;
+	/** The screen at the end. */
+	last?: Overview;
 };
 
 /** Just before the button went down, when the app has not reacted yet. */
@@ -45,14 +54,19 @@ const inPoints = (box: AgentStepBox, size: Size): TextBox => ({
 	height: box.height * size.height,
 });
 
-/** The places of a planned step in points of a recording this large, without how they looked. */
-export function targetOf(step: PlannedStep, size?: Size): Target {
+/**
+ * What a planned step is on, in points of a recording this large, without how
+ * it looked. A label only belongs to where a step begins.
+ */
+export function targetOf(step: PlannedStep, size?: Size, withLabel = true): Target {
 	const { at, box, near, label } = step;
 	return {
 		...(at && size ? { at: { x: at.cx * size.width, y: at.cy * size.height } } : {}),
-		...(label ? { label } : {}),
-		...(box && size ? { box: inPoints(box, size) } : {}),
-		...(near && size ? { near: { text: near.text, ...inPoints(near.box, size) } } : {}),
+		...(withLabel && label ? { label } : {}),
+		...(withLabel && box && size ? { box: inPoints(box, size) } : {}),
+		...(withLabel && near && size
+			? { near: { text: near.text, ...inPoints(near.box, size) } }
+			: {}),
 		looks: [],
 		...(size ? { size } : {}),
 	};
@@ -70,8 +84,10 @@ function looksOf({ at, box }: Target, before: Edges, acting: Edges): Look[] {
 	return isSameThing ? [first, last] : [last];
 }
 
-export async function readOldSteps(
-	steps: readonly AgentStep[],
+const samePoint = (a?: AgentStepPoint, b?: AgentStepPoint) => a?.cx === b?.cx && a?.cy === b?.cy;
+
+export async function readOldTake(
+	{ steps, durationMs }: { steps: readonly AgentStep[]; durationMs: number },
 	plan: readonly PlannedStep[],
 	{
 		pictures,
@@ -84,10 +100,10 @@ export async function readOldSteps(
 		size: Size;
 		onProgress?(done: number, total: number): void;
 	},
-): Promise<Map<string, OldStep>> {
+): Promise<OldTake> {
 	const planned = new Map(plan.map((step) => [step.id, step]));
 	type Job = { step: AgentStep; before?: Edges };
-	const moments: { ms: number; job: Job; isLast: boolean }[] = [];
+	const moments: { ms: number; job?: Job; isLast: boolean }[] = [];
 	for (const step of steps) {
 		if (step.action === "chapter") continue;
 		const job: Job = { step };
@@ -95,36 +111,36 @@ export async function readOldSteps(
 		if (acts > step.startMs) moments.push({ ms: step.startMs, job, isLast: false });
 		moments.push({ ms: Math.max(step.startMs, acts), job, isLast: true });
 	}
+	moments.push({ ms: durationMs, isLast: true });
 	moments.sort((a, b) => a.ms - b.ms);
 	const found = new Map<string, OldStep>();
+	let last: Overview | undefined;
 	let next = 0;
 	for await (const picture of pictures(moments.map(({ ms }) => ms))) {
 		const { job, isLast } = moments[next++];
 		const edges = edgesOf(resize(picture, size));
-		if (!isLast) {
-			job.before = edges;
-			continue;
+		if (!job) last = overviewOf(edges);
+		else if (!isLast) job.before = edges;
+		else {
+			const { step, before = edges } = job;
+			const wanted = planned.get(step.id) ?? step;
+			const target = targetOf(wanted, size);
+			const to = wanted.to && targetOf({ ...wanted, at: wanted.to }, size, false);
+			// A step that is meant for something else now doesn't look as it did.
+			const isChanged = wanted.label !== step.label || !samePoint(wanted.at, step.at);
+			if (!isChanged) {
+				target.looks = looksOf(target, before, edges);
+				const nearLook = target.near && lookOf(edges, target.near, target.near);
+				if (nearLook) target.nearLook = nearLook;
+			}
+			if (to && samePoint(wanted.to, step.to)) to.looks = looksOf(to, before, before);
+			found.set(step.id, {
+				screen: overviewOf(edges),
+				...(target.at || target.label ? { target } : {}),
+				...(to ? { to } : {}),
+			});
 		}
-		const { step, before = edges } = job;
-		const overviews = { before: overviewOf(before), acting: overviewOf(edges) };
-		const plan = planned.get(step.id) ?? step;
-		if (!plan.at) {
-			found.set(step.id, overviews);
-			onProgress?.(next, moments.length);
-			continue;
-		}
-		const target = targetOf(plan, size);
-		target.looks = looksOf(target, before, edges);
-		const nearLook = target.near && lookOf(edges, target.near, target.near);
-		if (nearLook) target.nearLook = nearLook;
-		const end = plan.to && targetOf({ ...plan, at: plan.to, box: undefined }, size);
-		if (end) {
-			delete end.label;
-			delete end.near;
-			end.looks = looksOf(end, before, before);
-		}
-		found.set(step.id, { ...overviews, target, ...(end ? { end } : {}) });
 		onProgress?.(next, moments.length);
 	}
-	return found;
+	return { steps: found, ...(last ? { last } : {}) };
 }

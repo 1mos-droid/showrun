@@ -376,17 +376,40 @@ export const overviewOf = (edges: Edges): Overview => ({
 	height: edges.height,
 });
 
-/** The share of a screen that looks as it did, or null when it has another size. */
-export function sameScreen(before: Overview, now: Overview): number | null {
-	if (before.width !== now.width || before.height !== now.height) return null;
-	let same = 0;
-	let all = 0;
+/** Which tiles look different in two pictures of the same size. */
+function* compare(before: Overview, now: Overview): Generator<[tile: number, isSame: boolean]> {
 	for (let i = 0; i < before.tiles.length; i++) {
 		const less = Math.min(before.tiles[i], now.tiles[i]);
 		const more = Math.max(before.tiles[i], now.tiles[i]);
-		if (more < EMPTY) continue;
+		if (more >= EMPTY) yield [i, less >= more / 2];
+	}
+}
+
+const sameSize = (a: Size, b: Size) => a.width === b.width && a.height === b.height;
+
+/** The share of a screen that looks as it did, or null when it has another size. */
+export function sameScreen(before: Overview, now: Overview): number | null {
+	if (!sameSize(before, now)) return null;
+	let same = 0;
+	let all = 0;
+	for (const [, isSame] of compare(before, now)) {
 		all++;
-		if (less >= more / 2) same++;
+		if (isSame) same++;
 	}
 	return all ? same / all : 1;
+}
+
+/** The parts of a screen that changed, by their number, or null when all of it has another size. */
+export function changedTiles(before: Overview, now: Overview): number[] | null {
+	if (!sameSize(before, now)) return null;
+	return [...compare(before, now)].flatMap(([tile, isSame]) => (isSame ? [] : [tile]));
+}
+
+/** The share of these parts that looks as it did, or null when the screen has another size. */
+export function sameTiles(tiles: readonly number[], before: Overview, now: Overview) {
+	const changed = changedTiles(before, now);
+	if (!changed) return null;
+	const others = new Set(changed);
+	const same = tiles.filter((tile) => !others.has(tile));
+	return tiles.length ? same.length / tiles.length : 1;
 }
