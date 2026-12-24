@@ -280,12 +280,17 @@ export function buildInteractionZoomSuggestions(params: {
 				!reservedSpans.some((span) => firstMs < span.end && releaseMs >= span.start),
 		);
 		for (const [index, cluster] of clusters.entries()) {
-			const { firstMs, lastClickMs, releaseMs, focus, mode } = cluster;
+			const { firstMs, notBeforeMs = 0, lastClickMs, releaseMs, focus, mode } = cluster;
 			// Use the preset's nominal entry duration for the pause. The block
 			// separately accounts for the full spring settling time on both ramps.
 			const holdUntil = Math.max(lastClickMs + zoomInDurationMs, releaseMs);
 			const previous = blocks[blocks.length - 1]?.region;
-			let start = Math.max(group.start, Math.floor(firstMs - leadInMs), previous?.end ?? 0);
+			let start = Math.max(
+				group.start,
+				Math.floor(firstMs - leadInMs),
+				notBeforeMs,
+				previous?.end ?? 0,
+			);
 			let limit = group.end;
 			for (const span of reservedSpans) {
 				if (span.end <= firstMs) start = Math.max(start, span.end);
@@ -296,7 +301,8 @@ export function buildInteractionZoomSuggestions(params: {
 			let end = Math.min(limit, Math.ceil(holdUntil + exitMs));
 			const next = clusters[index + 1];
 			if (next) {
-				end = Math.min(end, Math.max(releaseMs, Math.floor(next.firstMs - leadInMs)));
+				const nextMs = Math.max(next.firstMs - leadInMs, next.notBeforeMs ?? 0);
+				end = Math.min(end, Math.max(releaseMs, Math.floor(nextMs)));
 			}
 			start = Math.ceil(start);
 			end = Math.floor(end);

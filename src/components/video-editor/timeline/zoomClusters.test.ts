@@ -42,18 +42,35 @@ describe("what one zoom shows", () => {
 	it("goes to a dialog that a click opened, and stays there for its button", () => {
 		const clusters = buildZoomClusters([
 			click(2400, 0.9, 0.06),
-			typing(3100, 0.32, 0.47),
-			click(5100, 0.64, 0.58),
-			click(6000, 0.95, 0.06),
+			typing(4100, 0.32, 0.47),
+			click(6100, 0.64, 0.58),
+			click(7000, 0.95, 0.06),
 		]);
 		expect(clusters).toMatchObject([
 			{ firstMs: 2400, releaseMs: 2460, focus: { cx: 0.9, cy: 0.06 } },
-			{ firstMs: 3100, lastClickMs: 5100, releaseMs: 5160, mode: "manual" },
-			{ firstMs: 6000, focus: { cx: 0.95, cy: 0.06 } },
+			{ firstMs: 4100, lastClickMs: 6100, releaseMs: 6160, mode: "manual" },
+			{ firstMs: 7000, focus: { cx: 0.95, cy: 0.06 } },
 		]);
 		expect(clusters[1].focus.cx).toBeCloseTo(0.48);
 		expect(clusters[1].focus.cy).toBeCloseTo(0.525);
 		expect(clusters[0].mode ?? clusters[2].mode).toBeUndefined();
+	});
+
+	it("shows a click in the whole picture when typing somewhere else follows at once", () => {
+		const hurried = [click(2400, 0.9, 0.06), typing(3100, 0.32, 0.47)];
+		const field = { firstMs: 3100, notBeforeMs: 2460, mode: "manual" };
+		expect(buildZoomClusters(hurried)).toMatchObject([field]);
+		// There must be time to zoom out before that click.
+		const early = typing(300, 0.32, 0.9);
+		expect(buildZoomClusters([early, ...hurried])).toHaveLength(3);
+		const late = hurried.map((one) => ({
+			...one,
+			centerTimeMs: one.centerTimeMs + 3000,
+			endTimeMs: (one.endTimeMs ?? 0) + 3000,
+		}));
+		expect(buildZoomClusters([early, ...late])).toMatchObject([{ firstMs: 300 }, {}]);
+		// Several clicks deserve their zoom.
+		expect(buildZoomClusters([click(1500, 0.9, 0.06), ...hurried])).toHaveLength(2);
 	});
 
 	it("shows a click and the typing at once when both fit", () => {
@@ -69,7 +86,8 @@ describe("what one zoom shows", () => {
 	it("looks at the beginning of a wide text, and sees less when it is closer", () => {
 		const [wide] = buildZoomClusters([typing(1000, 0.1, 0.5, { width: 0.9 })]);
 		expect(wide.focus.cx).toBeCloseTo(0.1 + 0.84 / 1.8 / 2);
-		const both = [click(1000, 0.7, 0.3), typing(1700, 0.35, 0.3)];
+		const both = [click(1000, 0.7, 0.3), typing(2800, 0.35, 0.3)];
+		expect(buildZoomClusters(both)).toHaveLength(1);
 		expect(buildZoomClusters(both, 5)).toHaveLength(2);
 	});
 });
@@ -95,18 +113,25 @@ describe("automatic zooms on typed text", () => {
 	const suggest = (more: object) =>
 		buildInteractionZoomSuggestions({ cursorTelemetry, totalMs: 12_000, ...more }).suggestions;
 
-	it("pans from the button to the field before the first letter", () => {
+	it("shows the click first, then the field before the first letters", () => {
 		expect(suggest({})).toHaveLength(2);
-		const [button, field, ...others] = suggest({ typed });
+		const [field, ...others] = suggest({ typed });
+		expect(others).toEqual([]);
+		expect(field.mode).toBe("manual");
+		expect(field.start).toBe(2460);
+		expect(field.end).toBeGreaterThan(5700);
+	});
+
+	it("pans from the button to the field when there is time for both", () => {
+		const [button, field, ...others] = suggest({
+			typed: [{ ...typed[0], startMs: 4100, endMs: 4550 }],
+		});
 		expect(others).toEqual([]);
 		expect(button).toMatchObject({ focus: { cx: 0.9, cy: 0.06 } });
-		expect(button.mode).toBeUndefined();
-		expect(field.mode).toBe("manual");
 		// Zooms that touch are joined by a pan.
-		expect(field.start).toBe(button.end);
-		expect(field.start).toBeGreaterThanOrEqual(2460);
-		expect(field.start).toBeLessThan(2700);
-		expect(field.end).toBeGreaterThan(5700);
+		expect(field).toMatchObject({ mode: "manual", start: button.end });
+		expect(field.start).toBeGreaterThan(2460);
+		expect(field.start).toBeLessThanOrEqual(3100);
 	});
 
 	it("leaves typing out that was cut", () => {

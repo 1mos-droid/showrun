@@ -34,6 +34,8 @@ export type Interaction = {
 
 export type ZoomCluster = {
 	firstMs: number;
+	/** Before this, the camera shows the whole picture. */
+	notBeforeMs?: number;
 	/** The last click. The camera stays long enough to see it. */
 	lastClickMs: number;
 	releaseMs: number;
@@ -46,9 +48,14 @@ export type ZoomCluster = {
 export const CLICK_CLUSTER_MERGE_GAP_MS = 2500;
 /** What is this close to the edge of the view can't be seen well, as a share of the view. */
 const EDGE = 0.08;
+/** The camera needs this long to show one place well and then another. */
+const TWO_PLACES_MS = 1500;
+/** And this long to go back to the whole picture. */
+const ZOOM_OUT_MS = 2000;
 
 type Draft = ZoomCluster & {
 	strength: number;
+	isOneClick: boolean;
 	/** Where the pointer is. */
 	pointer?: ZoomFocus;
 	/** Around everything that it shows. */
@@ -103,8 +110,19 @@ export function buildZoomClusters(
 				? fits(together) || (!cluster.mode && sees(cluster.pointer, place))
 				: true);
 		if (!joins) {
+			// A click that opens a dialog, which is typed into right away: the click is
+			// seen in the whole picture, then the camera goes to the dialog.
+			const before = clusters[clusters.length - 2];
+			const isHurried =
+				typedAt &&
+				cluster?.isOneClick &&
+				startMs - cluster.releaseMs < TWO_PLACES_MS &&
+				(!before || cluster.firstMs - before.releaseMs >= ZOOM_OUT_MS);
+			if (isHurried) clusters.pop();
 			clusters.push({
 				firstMs: startMs,
+				...(isHurried ? { notBeforeMs: cluster.releaseMs } : {}),
+				isOneClick: !typedAt,
 				lastClickMs: startMs,
 				releaseMs: endTimeMs,
 				strength,
@@ -112,6 +130,7 @@ export function buildZoomClusters(
 			});
 			continue;
 		}
+		cluster.isOneClick = false;
 		cluster.releaseMs = Math.max(cluster.releaseMs, endTimeMs);
 		if (!typedAt) cluster.lastClickMs = startMs;
 		if (cluster.mode || (typedAt && !sees(cluster.pointer, place)))
@@ -124,8 +143,9 @@ export function buildZoomClusters(
 			}
 		}
 	}
-	return clusters.map(({ firstMs, lastClickMs, releaseMs, focus, mode }) => ({
+	return clusters.map(({ firstMs, notBeforeMs, lastClickMs, releaseMs, focus, mode }) => ({
 		firstMs,
+		...(notBeforeMs === undefined ? {} : { notBeforeMs }),
 		lastClickMs,
 		releaseMs,
 		focus,
