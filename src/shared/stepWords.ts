@@ -48,7 +48,8 @@ export function describeKeys(chord: string): string {
 		.join("+");
 }
 
-const shorten = (text: string, length = 60) => {
+/** Long texts are cut short, so that a sentence stays readable. */
+export const shorten = (text: string, length = 60) => {
 	const line = text.replace(/\s+/g, " ").trim();
 	return line.length > length ? `${line.slice(0, length - 1).trimEnd()}…` : line;
 };

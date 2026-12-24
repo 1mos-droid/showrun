@@ -2,7 +2,7 @@ import { ZOOM_DEPTH_SCALES, type ZoomRegion } from "../types";
 import { getZoomFocusSpace } from "../videoPlayback/focusUtils";
 import { type Context, hardlyMoved, type ShownStep, stepsDuring, timeOf } from "./context";
 import { bothPlaces, centerOf, placeOf } from "./places";
-import { nameOf } from "./report";
+import { reportLine } from "./report";
 import { clamp, type Span } from "./spans";
 
 /** The click that a zoom prepares, or that opened what it shows, can be this far outside it. */
@@ -32,13 +32,7 @@ export function followZooms(zooms: readonly ZoomRegion[], context: Context): Zoo
 	for (const zoom of zooms) {
 		const span = timeOf(zoom, context);
 		if (!span) {
-			const [step] = stepsDuring(zoom, context);
-			notes.push({
-				about: "zoom",
-				text: step
-					? `A zoom is gone, together with ${nameOf(step.before)}.`
-					: "A zoom is gone, because what it showed is.",
-			});
+			notes.push(reportLine("zoom", "zoomGone"));
 			continue;
 		}
 		const inPicture = getZoomFocusSpace(zoom) === "viewport";
@@ -72,13 +66,15 @@ export function followZooms(zooms: readonly ZoomRegion[], context: Context): Zoo
 		result.push(now);
 		// An automatic zoom follows the pointer by itself.
 		if (zoom.mode !== "manual") continue;
-		const check = (text: string) =>
-			notes.push({ about: "zoom", text, check: true, atMs: span.startMs });
+		const check = { check: true as const, atMs: span.startMs };
 		const center = { x: focus.x + by.x, y: focus.y + by.y };
 		const lost = seen.find(({ is }) => !sees(is, center));
 		if (lost)
-			check(
-				`This zoom no longer shows ${nameOf(lost.step.after ?? lost.step.before)}: the places it covered moved apart.`,
+			notes.push(
+				reportLine("zoom", "zoomApart", {
+					step: lost.step.after ?? lost.step.before,
+					...check,
+				}),
 			);
 		const gone = seen.length
 			? undefined
@@ -86,19 +82,9 @@ export function followZooms(zooms: readonly ZoomRegion[], context: Context): Zoo
 					const place = after ? undefined : placeOf(before);
 					return place && sees(centerOf(place), focus);
 				});
-		if (gone)
-			check(
-				`This zoom showed ${nameOf(gone.before)}, which is gone. Check where it looks now.`,
-			);
+		if (gone) notes.push(reportLine("zoom", "zoomLostStep", { step: gone.before, ...check }));
 	}
-	if (redirected)
-		notes.push({
-			about: "zoom",
-			text:
-				redirected === 1
-					? "A zoom moved with its button."
-					: `${redirected} zooms moved with their buttons.`,
-		});
+	if (redirected) notes.push(reportLine("zoom", "zoomsMoved", { vars: { count: redirected } }));
 	return overlap(result) && !overlap(zooms) ? separate(result) : result;
 }
 

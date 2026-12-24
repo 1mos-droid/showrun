@@ -126,7 +126,7 @@ describe.skipIf(!hasFfmpeg)("the project for a new take", () => {
 
 		expect(report.from).toBe("Demo");
 		expect(report.notes.map(({ text }) => text)).toContain(
-			"3.0 seconds of extra waiting are left out.",
+			"3 seconds of extra waiting are left out.",
 		);
 		expect(read(agentStepsPath(now))).toMatchObject({ reshot: report });
 		expect(read(agentStepsPath(now)).still.length).toBeGreaterThan(0);

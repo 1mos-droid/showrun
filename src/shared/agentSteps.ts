@@ -265,7 +265,7 @@ export function readAgentSteps(value: unknown): AgentStepsFile | null {
 	}
 	steps.sort((a, b) => a.startMs - b.startMs);
 	const target = readTarget(value.target);
-	const reshot = readReshootReport(value.reshot);
+	const reshot = readReshootReport(value.reshot, (step) => readPlannedStep(step, newStepId));
 	const still = Array.isArray(value.still)
 		? value.still.flatMap((part) =>
 				isRecord(part) && isNumber(part.startMs) && isNumber(part.endMs)

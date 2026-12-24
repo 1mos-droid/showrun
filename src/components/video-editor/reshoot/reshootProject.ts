@@ -14,7 +14,7 @@ import { follow, type MapPart, mapTake, type Take } from "./mapTake";
 import { eventOf, isAct, matchSteps, type StepMatch, sameText } from "./matchSteps";
 import { followAnnotations } from "./notes";
 import { centerOf, placeOf } from "./places";
-import { count, nameOf, quote, type ReshootNote, type ReshootReport, sentence } from "./report";
+import { type ReshootNote, type ReshootReport, reportLine, toSeconds } from "./report";
 import { followSounds, type Sounds, voiceRegions } from "./sounds";
 import { lengthOf, sum } from "./spans";
 import { followZooms } from "./zooms";
@@ -112,34 +112,25 @@ function reportSteps(match: StepMatch, cut: NewCut, context: Context) {
 	};
 	const total = pairs.length + moved.length + removed.length;
 	if (total)
-		notes.push({
-			about: "steps",
-			text:
-				removed.length === 0
-					? `All ${count(total, "step")} are there again.`
-					: `${total - removed.length} of ${count(total, "step")} are there again.`,
-		});
-	for (const step of removed)
-		notes.push({ about: "steps", text: `${sentence(nameOf(step))} is not in it any more.` });
-	for (const step of added)
-		notes.push({
-			about: "steps",
-			text: `${sentence(nameOf(step))} is new. It has no zoom and no note yet.`,
-			...at(step),
-		});
+		notes.push(
+			removed.length === 0
+				? reportLine("steps", "stepsAll", { vars: { count: total } })
+				: reportLine("steps", "stepsSome", {
+						vars: { done: total - removed.length, total },
+					}),
+		);
+	for (const step of removed) notes.push(reportLine("steps", "stepGone", { step }));
+	for (const step of added) notes.push(reportLine("steps", "stepNew", { step, ...at(step) }));
 	for (const { after } of moved)
-		notes.push({
-			about: "steps",
-			text: `${sentence(nameOf(after))} is done at another moment now. Its zooms and notes went along.`,
-			...at(after),
-		});
+		notes.push(reportLine("steps", "stepMoved", { step: after, ...at(after) }));
 	for (const { before, after } of [...pairs, ...moved]) {
 		if (before.label && after.label && !sameText(before.label, after.label))
-			notes.push({
-				about: "steps",
-				text: `${quote(before.label)} is called ${quote(after.label)} now.`,
-				...at(after),
-			});
+			notes.push(
+				reportLine("steps", "renamed", {
+					vars: { was: before.label, is: after.label },
+					...at(after),
+				}),
+			);
 		const [was, is] = [placeOf(before), placeOf(after)];
 		if (!was || !is) continue;
 		const visible = (place: typeof was) => {
@@ -149,12 +140,7 @@ function reportSteps(match: StepMatch, cut: NewCut, context: Context) {
 			);
 		};
 		if (visible(was) && !visible(is))
-			notes.push({
-				about: "crop",
-				text: `${sentence(nameOf(after))} is outside the cropped picture now. Check the crop.`,
-				check: true,
-				...at(after),
-			});
+			notes.push(reportLine("crop", "crop", { step: after, check: true, ...at(after) }));
 	}
 }
 
@@ -163,10 +149,7 @@ function reportWaiting(parts: readonly MapPart[], notes: ReshootNote[]) {
 	const waits = parts.filter(({ cut, from }) => cut && lengthOf(from) === 0);
 	const total = sum(waits.map(({ to }) => lengthOf(to)));
 	if (total >= 500)
-		notes.push({
-			about: "cut",
-			text: `${(total / 1000).toFixed(1)} seconds of extra waiting are left out.`,
-		});
+		notes.push(reportLine("cut", "waiting", { vars: { seconds: toSeconds(total) } }));
 }
 
 /**
@@ -190,11 +173,7 @@ export function reshootProject(
 		const endMs = Math.max(1, Math.round(to.durationMs));
 		const whole: ClipRegion = { id: "clip-1", startMs: 0, endMs, speed: 1 };
 		cut = { clips: [whole], timeline: cut.timeline, origins: new Map() };
-		notes.push({
-			about: "cut",
-			text: "None of the steps in the old video are left, so this is the whole new recording.",
-			check: true,
-		});
+		notes.push(reportLine("cut", "nothingLeft", { check: true }));
 	}
 	const context: Context = {
 		steps: shownSteps(from.steps, match, oldClips),
@@ -223,12 +202,7 @@ export function reshootProject(
 			...spoken.map(({ id }) => [id, sounds.voice?.speech ?? []] as const),
 		]),
 	});
-	if (sounds.lost)
-		notes.push({
-			about: "sound",
-			text: "The old recording had sound of its own, which this one doesn't have. If you spoke, record your voice again.",
-			check: true,
-		});
+	if (sounds.lost) notes.push(reportLine("sound", "soundLost", { check: true }));
 	const autoCaptions = followCaptions(
 		editor.autoCaptions ?? [],
 		context,
@@ -254,11 +228,7 @@ export function reshootProject(
 
 	const { webcam } = editor;
 	if (webcam?.enabled && webcam.sourcePath)
-		notes.push({
-			about: "webcam",
-			text: "The camera picture can't be recorded again, so it is off.",
-			check: true,
-		});
+		notes.push(reportLine("webcam", "webcamOff", { check: true }));
 	const clips = cut.clips;
 	return {
 		editor: {

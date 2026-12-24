@@ -11,7 +11,7 @@ import {
 	toPicture,
 	toRecording,
 } from "./places";
-import { nameOf, quote } from "./report";
+import { reportLine } from "./report";
 import { clamp, type Span } from "./spans";
 
 // Texts, arrows, pictures and blurs.
@@ -52,16 +52,18 @@ function stepBeside<Places extends { was: AgentStepBox }>(
 function followNote(note: AnnotationRegion, context: Context): AnnotationRegion | null {
 	const { crop, notes } = context;
 	const span = timeOf(note, context);
-	const name =
-		note.type === "text" && note.content ? `The note ${quote(note.content)}` : "A note";
+	const words = note.type === "text" && note.content;
+	const report = (
+		what: "Moved" | "Tight" | "Gone" | "LostStep",
+		details: Parameters<typeof reportLine>[2],
+	) =>
+		notes.push(
+			words
+				? reportLine("note", `note${what}`, { ...details, vars: { note: words } })
+				: reportLine("note", `shape${what}`, details),
+		);
 	if (!span) {
-		const [step] = stepsDuring(note, context);
-		notes.push({
-			about: "note",
-			text: step
-				? `${name} is gone, together with ${nameOf(step.before)}.`
-				: `${name} is gone, because what it was shown on is.`,
-		});
+		report("Gone", {});
 		return null;
 	}
 	const now = { ...note, ...span };
@@ -70,13 +72,7 @@ function followNote(note: AnnotationRegion, context: Context): AnnotationRegion 
 	const thing = toRecording(note, crop);
 	const beside = stepBeside(thing, note, context, inBothTakes)?.places;
 	const gone = beside ? undefined : stepBeside(thing, note, context, onlyBefore)?.step;
-	if (gone)
-		notes.push({
-			about: "note",
-			text: `${name} was next to ${nameOf(gone.before)}, which is gone. Check whether it still fits.`,
-			check: true,
-			atMs: span.startMs,
-		});
+	if (gone) report("LostStep", { step: gone.before, check: true, atMs: span.startMs });
 	const by = beside ? shiftWith(thing, beside.was, beside.is) : { x: 0, y: 0 };
 	if (hardlyMoved(by)) return now;
 
@@ -92,14 +88,8 @@ function followNote(note: AnnotationRegion, context: Context): AnnotationRegion 
 		y: inside(moved.y, note.size.height, note.position.y),
 	};
 	const pushed = Math.hypot(now.position.x - moved.x, now.position.y - moved.y) > 1;
-	notes.push({
-		about: "note",
-		text: pushed
-			? `${name} moved with its button, but there is little room left. Check that it still points at it.`
-			: `${name} moved with its button.`,
-		...(pushed ? { check: true as const } : {}),
-		atMs: span.startMs,
-	});
+	if (pushed) report("Tight", { check: true, atMs: span.startMs });
+	else report("Moved", { atMs: span.startMs });
 	return now;
 }
 
@@ -186,17 +176,8 @@ function followBlur(
 	}
 	if (!result.length) return [];
 	const [{ startMs }] = result;
-	const why = isTracked
-		? "It followed something in the old video. Now it covers the whole way."
-		: elsewhere
-			? "It covers the old and the new place."
-			: "It is still at its old place.";
-	notes.push({
-		about: "blur",
-		text: `Check that this blur covers what it should. ${why}`,
-		check: true,
-		atMs: startMs,
-	});
+	const covers = isTracked ? "blurTracked" : elsewhere ? "blurBoth" : "blurSame";
+	notes.push(reportLine("blur", covers, { check: true, atMs: startMs }));
 	return result;
 }
 

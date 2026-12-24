@@ -3,7 +3,7 @@ import type { AudioRegion, ClipRegion } from "../types";
 import type { Context } from "./context";
 import { sourceSpan } from "./mapClips";
 import { follow } from "./mapTake";
-import { type ReshootNote, seconds } from "./report";
+import { type ReshootNote, reportLine, toSeconds } from "./report";
 import { clamp, lengthOf, type Span, shared } from "./spans";
 
 // Imported sound and the old take's own voice. Music just plays on. A voice is
@@ -67,14 +67,8 @@ export function voiceRegions(
 				trackIndex,
 			});
 	}
-	if (regions.length)
-		notes.push({ about: "voice", text: "Your voice from the last take is in the new video." });
-	if (isSkipped)
-		notes.push({
-			about: "voice",
-			text: "Your voice is missing where the old video ran at another speed.",
-			check: true,
-		});
+	if (regions.length) notes.push(reportLine("voice", "voiceMoved"));
+	if (isSkipped) notes.push(reportLine("voice", "voiceSpeed", { check: true }));
 	return regions;
 }
 
@@ -174,12 +168,13 @@ export function followSounds(
 				}),
 			);
 			if (lateMs > LATE_MS)
-				notes.push({
-					about: "voice",
-					text: `The app is faster now, and the voice-over can't keep up. It is up to ${seconds(lateMs)} late.`,
-					check: true,
-					atMs: Math.round(pieces[0].startMs),
-				});
+				notes.push(
+					reportLine("voice", "voiceLate", {
+						vars: { seconds: toSeconds(lateMs) },
+						check: true,
+						atMs: Math.round(pieces[0].startMs),
+					}),
+				);
 			return pieces.map(
 				(piece, index): AudioRegion => ({
 					...region,
@@ -201,15 +196,16 @@ export function followSounds(
 			if (left !== undefined)
 				endMs = Math.min(newEndMs, Math.max(endMs, Math.round(startMs + left - offset)));
 			if (newEndMs - endMs > LATE_MS)
-				notes.push({
-					about: "sound",
-					text: `The music ends ${seconds(newEndMs - endMs)} before the video does. It isn't any longer.`,
-					check: true,
-					atMs: endMs,
-				});
+				notes.push(
+					reportLine("sound", "musicShort", {
+						vars: { seconds: toSeconds(newEndMs - endMs) },
+						check: true,
+						atMs: endMs,
+					}),
+				);
 		}
 		if (endMs <= startMs) {
-			notes.push({ about: "sound", text: "A sound is gone, because its place is." });
+			notes.push(reportLine("sound", "soundGone"));
 			return [];
 		}
 		return [{ ...region, startMs, endMs }];

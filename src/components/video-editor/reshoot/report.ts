@@ -1,43 +1,49 @@
 import type { AgentStep } from "../../../shared/agentSteps";
+import type { ReshootNote } from "../../../shared/reshootReport";
+import { type ReportSentence, sayReshootNote } from "../../../shared/reshootWords";
+import { shorten } from "../../../shared/stepWords";
 
 export type { ReshootNote, ReshootReport } from "../../../shared/reshootReport";
 
-const DONE: Record<AgentStep["action"], string> = {
-	chapter: "the chapter",
-	move: "the pointer move",
-	click: "the click",
-	drag: "the drag",
-	scroll: "the scrolling",
-	type: "the typing",
-	keys: "the key press",
-	wait: "the wait",
-	focus_window: "the window change",
-	select: "the choice",
-	navigate: "the page change",
+type Details = {
+	vars?: Record<string, string | number>;
+	/** The step that the sentence is about. */
+	step?: AgentStep;
+	check?: true;
+	atMs?: number;
 };
 
-/** Long texts are cut short, so that the report stays readable. */
-export function quote(text: string, length = 40): string {
-	const plain = text.replace(/\s+/g, " ").trim();
-	return `“${plain.length > length ? `${plain.slice(0, length - 1).trimEnd()}…` : plain}”`;
+/** What a step does, without when and where. */
+const inShort = ({ id, action, ...step }: AgentStep) => {
+	const { label, text, keys, value, window, button, count, dx, dy, note } = step;
+	const known = { label, text, keys, value, window, button, count, dx, dy, note };
+	const said = Object.entries(known).filter(([, value]) => value !== undefined);
+	return { id, action, ...Object.fromEntries(said) };
+};
+
+/** One line of the report. Texts in it are cut short. */
+export function reportLine(
+	about: ReshootNote["about"],
+	key: ReportSentence,
+	{ vars, step, check, atMs }: Details = {},
+): ReshootNote {
+	const short = Object.entries(vars ?? {}).map(([name, value]) => [
+		name,
+		typeof value === "string" ? shorten(value, 40) : value,
+	]);
+	const line = {
+		key,
+		...(vars ? { vars: Object.fromEntries(short) } : {}),
+		...(step ? { steps: { step: inShort(step) } } : {}),
+	};
+	return {
+		about,
+		text: sayReshootNote({ ...line, text: "" }),
+		...line,
+		...(check ? { check } : {}),
+		...(atMs === undefined ? {} : { atMs }),
+	};
 }
 
-/** What to call a step in a sentence, like: the click on “Save”. */
-export function nameOf(step: AgentStep): string {
-	const done = DONE[step.action];
-	if (step.label) return `${done} on ${quote(step.label)}`;
-	if (step.action === "keys" && step.keys) return `${done} ${step.keys}`;
-	if (step.action === "type" && step.text && !step.secret)
-		return `${done} of ${quote(step.text)}`;
-	if (step.action === "focus_window" && step.window)
-		return `${done} to ${quote(step.window.title)}`;
-	return step.note ? `${done} (${quote(step.note)})` : done;
-}
-
-export const count = (number: number, one: string, many = `${one}s`) =>
-	`${number} ${number === 1 ? one : many}`;
-
-export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
-
-/** The first letter as a capital, for the start of a sentence. */
-export const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** With one digit, like 2.5. */
+export const toSeconds = (ms: number) => Math.round(ms / 100) / 10;

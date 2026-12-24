@@ -4,7 +4,7 @@ import { shownNow } from "./context";
 import { shownAt, sourceSpan } from "./mapClips";
 import { follow } from "./mapTake";
 import { eventOf, isAct } from "./matchSteps";
-import { quote } from "./report";
+import { reportLine } from "./report";
 import { clamp, lengthOf, type Span, shared } from "./spans";
 
 // Captions keep the clock of the recording, not of the finished video.
@@ -92,17 +92,12 @@ export function followCaptions(
 		];
 	});
 	if (lost.length)
-		notes.push({
-			about: "caption",
-			text:
-				lost.length === 1
-					? `The caption ${quote(lost[0])} is gone, because what it was about is.`
-					: `${lost.length} captions are gone, because what they were about is: ${lost
-							.slice(0, 3)
-							.map((text) => quote(text, 24))
-							.join(", ")}${lost.length > 3 ? " and more" : ""}.`,
-			check: true,
-		});
+		notes.push(
+			reportLine("caption", "captionsGone", {
+				vars: { count: lost.length, list: lost.join(" · ") },
+				check: true,
+			}),
+		);
 	return result;
 }
 
@@ -130,12 +125,13 @@ export function findOldNames(
 		const word = new RegExp(`(?<![\\p{L}\\p{N}])${literally(was)}(?![\\p{L}\\p{N}])`, "iu");
 		for (const { kind, text, atMs } of texts) {
 			if (!word.test(text)) continue;
-			notes.push({
-				about: kind,
-				text: `The ${kind} ${quote(text)} still says ${quote(was)}. The button is called ${quote(is)} now.`,
-				check: true,
-				...(atMs === null ? {} : { atMs }),
-			});
+			notes.push(
+				reportLine(kind, kind === "note" ? "noteOldName" : "captionOldName", {
+					vars: { [kind]: text, was, is },
+					check: true,
+					...(atMs === null ? {} : { atMs }),
+				}),
+			);
 		}
 	}
 }

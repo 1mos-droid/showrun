@@ -96,7 +96,7 @@ describe("an edit made again", () => {
 		expect(texts(report, false)).toEqual([
 			"All 3 steps are there again.",
 			"“New project” is called “Create project” now.",
-			"4.0 seconds of extra waiting are left out.",
+			"4 seconds of extra waiting are left out.",
 		]);
 	});
 
@@ -148,7 +148,7 @@ describe("an edit made again", () => {
 			},
 		);
 		expect(texts(report, true)).toEqual([
-			"This zoom no longer shows the click on “New project”: the places it covered moved apart.",
+			"This zoom no longer shows this step: Click “New project”. The places it covered moved apart.",
 		]);
 	});
 
@@ -291,8 +291,8 @@ describe("an edit made again", () => {
 		expect(editor.zoomRegions).toHaveLength(2);
 		expect(editor.annotationRegions).toHaveLength(1);
 		expect(texts(report, true)).toEqual([
-			"This zoom showed the click on “New project”, which is gone. Check where it looks now.",
-			"The note “Start here” was next to the click on “New project”, which is gone. Check whether it still fits.",
+			"This zoom showed a step that is gone: Click “New project”. Check where it looks now.",
+			"The note “Start here” was next to a step that is gone: Click “New project”. Check whether it still fits.",
 		]);
 	});
 
@@ -312,9 +312,9 @@ describe("an edit made again", () => {
 		expect(editor.autoCaptions).toEqual([]);
 		expect(texts(report, false)).toEqual([
 			"2 of 3 steps are there again.",
-			"The click on “Create” is not in it any more.",
-			"A zoom is gone, together with the click on “Create”.",
-			"The note “Start here” is gone, together with the click on “Create”.",
+			"This step is gone: Click “Create”.",
+			"A zoom is gone, because what it showed is.",
+			"The note “Start here” is gone, because what it was shown with is.",
 		]);
 		expect(texts(report, true)).toEqual([
 			"The caption “Done” is gone, because what it was about is.",
@@ -344,7 +344,7 @@ describe("an edit made again", () => {
 		expect(editor.annotationRegions).toMatchObject([{ startMs: 7200, endMs: 9200 }]);
 		expect(editor.autoCaptions).toMatchObject([{ startMs: 9500, endMs: 10_500 }]);
 		expect(texts(report, false)).toContain(
-			"The click on “New project” is done at another moment now. Its zooms and notes went along.",
+			"This step is done at another moment now: Click “New project”. Its zooms and notes went along.",
 		);
 	});
 
