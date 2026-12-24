@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { type Drawn, readDrawn } from "./drawnScreen";
-import { guessName } from "./newName";
+import { guessName, newNameOf } from "./newName";
+import type { OldTake } from "./oldTake";
 
 const area = { width: 640, height: 400 };
 type Placed = [text: string, x: number, y: number];
@@ -85,4 +86,25 @@ it.each<[string, string | undefined, Placed[]]>([
 it("has nothing to guess for an icon", () => {
 	const { label: _, ...icon } = target;
 	expect(guessName(icon, [], lines(["Add", 520, 20]), area)).toBeUndefined();
+});
+
+it("never guesses what another step was on, even when the last take is misread", async () => {
+	const box = { x: 380, y: 20, width: 54, height: 14 };
+	const step = (known: object) => ({ target: { looks: [], ...known }, screen: null as never });
+	const old: OldTake = {
+		steps: new Map([
+			["add", step({ label: "New project", near: { text: "Import", ...box } })],
+			["search", step({ label: "Search here", box })],
+		]),
+		labels: async () => lines(["Quarterly report", 40, 90]),
+	};
+	const now = (...labels: Placed[]) => ({
+		edges: { ...area, data: new Uint8Array() } as never,
+		read: async () => lines(...labels),
+	});
+	// Its neighbour moved to its place.
+	const moved: Placed = ["Import", 520, 20];
+	expect(await newNameOf(target, old, "add", now(moved))).toBeUndefined();
+	const all = now(moved, ["Search here", 500, 40], ["Create project", 20, 300]);
+	expect(await newNameOf(target, old, "add", all)).toBe("Create project");
 });

@@ -59,6 +59,22 @@ export function guessName(
 	return only && !others.length && wordsOf(only.text).size <= 4 ? only.text : undefined;
 }
 
+/**
+ * What the steps of the last take were on, and what was beside that. When its
+ * pictures are read again, one of these may be missed.
+ */
+function knownLabels({ steps }: OldTake): ScreenLine[] {
+	return [...steps.values()].flatMap(({ target }) => {
+		const { label, box, near } = target ?? {};
+		const names = [...(label && box ? [{ ...box, text: label }] : []), ...(near ? [near] : [])];
+		return names.map((name) => ({
+			...name,
+			confidence: 100,
+			words: name.text.split(/\s+/).map((text) => ({ ...name, text })),
+		}));
+	});
+}
+
 /** What a button that isn't found could be called now. */
 export async function newNameOf(
 	target: Target | undefined,
@@ -74,5 +90,5 @@ export async function newNameOf(
 		}),
 		now.read(),
 	]);
-	return guessName(target, before, lines, now.edges);
+	return guessName(target, [...before, ...knownLabels(old)], lines, now.edges);
 }
