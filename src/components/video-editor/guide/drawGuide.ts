@@ -1,11 +1,13 @@
 import type { AgentStepBox } from "../../../shared/agentSteps";
 import type { GuidePicture } from "../../../shared/exportFolder";
 import { type FinishedVideo, openFinishedFrames } from "../export/finishedFrames";
+import { CLOSEST, closenessFor, partAround } from "./closeUp";
 import { areaAround, findControl, type Rect } from "./findControl";
 import type { GuidePlan, GuidePicture as PlannedPicture } from "./guidePlan";
 
-// The guide's pictures are frames of the finished video, so blurs, zooms and
-// the background are there, too.
+// The guide's pictures are frames of the finished video, so its blurs, notes and
+// background are there, too. Its zooms aren't: a camera on its way to a button
+// says little in a picture that stands still.
 
 const LONG_SIDE = 1600;
 const QUALITY = 0.9;
@@ -28,6 +30,11 @@ function boundsOf(points: readonly Point[]): Rect {
 		height: Math.max(...points.map((point) => point.y)) - y,
 	};
 }
+
+const cornersOf = ({ x, y, width, height }: AgentStepBox): Point[] => [
+	{ x, y },
+	{ x: x + width, y: y + height },
+];
 
 type Size = { width: number; height: number };
 
@@ -95,29 +102,37 @@ export async function drawGuide(
 	const frames = await openFinishedFrames(
 		{
 			...input,
-			// A picture stands still, and the guide says in words what captions say.
+			effectiveZoomRegions: [],
+			// The guide says in words what captions say.
 			appearance: { ...input.appearance, zoomMotionBlur: 0, cursorMotionBlur: 0 },
 			timeline: { ...input.timeline, autoCaptions: [] },
 		},
-		{ longSide: LONG_SIDE, signal },
+		{ longSide: LONG_SIDE * CLOSEST, signal },
 	);
 	try {
-		const { width, height } = frames;
+		const width = Math.round(frames.width / CLOSEST);
+		const height = Math.round(frames.height / CLOSEST);
 		const unit = Math.max(width, height) / LONG_SIDE;
 		const canvas = document.createElement("canvas");
 		canvas.width = width;
 		canvas.height = height;
 		const context = canvas.getContext("2d", { alpha: false, willReadFrequently: true });
 		if (!context) throw new Error("Canvas unavailable.");
+		context.imageSmoothingQuality = "high";
 
-		const placeOf = ({ x, y, width, height }: AgentStepBox): Rect | null => {
-			const corners = [
-				frames.placeOf({ x, y }),
-				frames.placeOf({ x: x + width, y: y + height }),
-			];
-			const points = corners.flatMap((corner) => corner ?? []);
-			return points.length === corners.length ? boundsOf(points) : null;
+		/** Where places of the recording are in a frame. It has to be drawn first. */
+		const boundsInFrame = (places: readonly Point[]): Rect | null => {
+			const points = places.flatMap((place) => frames.placeOf(place) ?? []);
+			return points.length && points.length === places.length ? boundsOf(points) : null;
 		};
+		let closeness: number | undefined;
+		const measure = () =>
+			closenessFor(
+				steps.flatMap(({ mark }) => {
+					const words = mark && boundsInFrame(cornersOf(mark));
+					return words ? [words.height / CLOSEST] : [];
+				}),
+			);
 		/** The button or the field that has these words on it. */
 		const controlAround = (words: Rect): Rect | null => {
 			if (isPoint(words) || !markAround(words, { width, height })) return null;
@@ -130,8 +145,35 @@ export async function drawGuide(
 		const draw = async ({ atMs, mark, to }: PlannedPicture, name: string) => {
 			const last = Math.max(0, frames.durationMs - 1);
 			const frame = await frames.draw(Math.min(atMs, last));
-			context.drawImage(frame.canvas, 0, 0, width, height);
-			const place = mark && placeOf(mark);
+			closeness ??= measure();
+			const end = to && { x: to.cx, y: to.cy };
+			const about = mark && boundsInFrame([...cornersOf(mark), ...(end ? [end] : [])]);
+			const part = partAround(about ?? null, frames, closeness);
+			const scale = width / part.width;
+			const { x: left, y: top } = part;
+			context.drawImage(
+				frame.canvas,
+				left,
+				top,
+				part.width,
+				part.height,
+				0,
+				0,
+				width,
+				height,
+			);
+			const placeOf = (places: readonly Point[]): Rect | null => {
+				const found = boundsInFrame(places);
+				return (
+					found && {
+						x: (found.x - left) * scale,
+						y: (found.y - top) * scale,
+						width: found.width * scale,
+						height: found.height * scale,
+					}
+				);
+			};
+			const place = mark && placeOf(cornersOf(mark));
 			const control = place && controlAround(place);
 			const around =
 				place && markAround(control ?? place, { width, height }, Boolean(control));
@@ -141,10 +183,10 @@ export async function drawGuide(
 				const radius = isPoint(place) ? around.width / 2 : 12 * unit;
 				path.roundRect(x, y, around.width, around.height, radius);
 				drawLine(context, path, unit);
-				const end = to && frames.placeOf({ x: to.cx, y: to.cy });
-				if (end) {
+				const target = end && placeOf([end]);
+				if (target) {
 					const center = { x: x + around.width / 2, y: y + around.height / 2 };
-					drawLine(context, arrow(center, end, unit), unit);
+					drawLine(context, arrow(center, target, unit), unit);
 				}
 			}
 			const data = canvas.toDataURL("image/jpeg", QUALITY).split(",")[1] ?? "";

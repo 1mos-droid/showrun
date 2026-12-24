@@ -37,7 +37,7 @@ type Start = { kind: "export"; revision: string; outputPath: string } & (
 			perChapter?: boolean;
 	  }
 	/** A folder with a page, the same as Markdown, and pictures. */
-	| { format: "guide" }
+	| { format: "guide"; title?: string }
 	| { format: "wav" | "m4a"; trackId?: string; trackIndex?: number }
 );
 export type AgentAudioExport = Extract<Start, { format: "wav" | "m4a" }>;
@@ -67,7 +67,7 @@ type Context = {
 	run: ReturnType<typeof useExportRunner>["handleExport"];
 	runAudio: (request: AgentAudioExport) => Promise<string | undefined>;
 	/** Writes a guide into a folder and gives its page. */
-	makeGuide: (folder: string) => Promise<string | undefined>;
+	makeGuide: (folder: string, title?: string) => Promise<string | undefined>;
 	/** Of the finished video. */
 	chapters: readonly Chapter[];
 	/** Whether the recording has steps that a guide can show. */
@@ -115,7 +115,7 @@ function start(request: Start, context: Context): Promise<string | undefined> {
 				: run(settings, { agentOutputPath: outputPath });
 		}
 		case "guide":
-			return makeGuide(outputPath).then((page) => page && outputPath);
+			return makeGuide(outputPath, request.title).then((page) => page && outputPath);
 		default:
 			return runAudio(request);
 	}

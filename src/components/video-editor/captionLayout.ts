@@ -1,5 +1,6 @@
 import type { CaptionEditTarget } from "./captionEditing";
 import { getCaptionDisplayText, getCaptionPreset } from "./captionPresets";
+import { isNoteCue } from "./steps/noteCue";
 import type {
 	AutoCaptionAnimation,
 	AutoCaptionSettings,
@@ -557,10 +558,12 @@ export function prepareCaptionLayout(
 		}
 		// The visible page owns the cue through overlaps and bridged gaps.
 		const currentCue = prepared.cue;
+		// Nobody speaks a written note, so no word of it is next: it is there as a whole.
+		const isWritten = isNoteCue(currentCue);
 		// Hold emphasis through acoustic gaps; a cue lead-in cannot highlight its predecessor.
 		let activeWordIndex = -1;
 		sourceWords.forEach((word, index) => {
-			if (word.cueId !== currentCue.id) return;
+			if (isWritten || word.cueId !== currentCue.id) return;
 			if (
 				timeMs >= word.startMs &&
 				(activeWordIndex < 0 || word.startMs >= sourceWords[activeWordIndex].startMs)
@@ -576,13 +579,13 @@ export function prepareCaptionLayout(
 					state:
 						word.index === activeWordIndex
 							? "active"
-							: timeMs >= word.startMs
+							: isWritten || timeMs >= word.startMs
 								? "spoken"
 								: "upcoming",
 				}),
 			),
 		}));
-		if (revealWords) {
+		if (revealWords && !isWritten) {
 			visibleLines = visibleLines.flatMap((line) => {
 				const revealed = line.words
 					.filter((word) => timeMs >= word.startMs)

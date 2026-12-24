@@ -103,6 +103,9 @@ test("a guide and chapter GIFs come as a folder with the names of its files", as
 		"images",
 	]);
 	assert.deepEqual(requests.shift(), { kind: "export", revision, format: "guide" });
+	requests.length = 0;
+	await api.export_guide({ revision, title: "First steps", wait: false });
+	assert.equal(requests[0].title, "First steps");
 
 	for (const name of ["10 Share.gif", "2 Name.gif", "1 Begin.gif"])
 		await writeFile(join(path, name), "");

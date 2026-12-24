@@ -36,7 +36,7 @@ function setup(file: AgentStepsFile | null = { version: 2, steps }, more: object
 	const t = {
 		clipRegions: clips,
 		autoCaptions: [] as unknown[],
-		autoCaptionSettings: { enabled: false, fontSize: 30 },
+		autoCaptionSettings: { enabled: false, fontSize: 30, maxRows: 1 },
 		setAutoCaptions: vi.fn(),
 		setAutoCaptionSettings: vi.fn(),
 	};
@@ -245,7 +245,11 @@ describe("an agent using the steps", () => {
 		expect(t.setAutoCaptions).toHaveBeenCalledWith([
 			expect.objectContaining({ text: "Every project begins here" }),
 		]);
-		expect(t.setAutoCaptionSettings).toHaveBeenCalledWith({ enabled: true, fontSize: 30 });
+		expect(t.setAutoCaptionSettings).toHaveBeenCalledWith({
+			enabled: true,
+			fontSize: 30,
+			maxRows: 2,
+		});
 	});
 
 	it("needs notes for that", async () => {

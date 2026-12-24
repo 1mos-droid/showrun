@@ -459,3 +459,31 @@ it("preparing Reveal does not add transcript measurements beyond line layout", (
 	};
 	expect(measurements("reveal")).toEqual(measurements("classic"));
 });
+
+describe("captions made from notes", () => {
+	const text = "Open the project and look at its first page";
+	const layoutAt = (id: string, style: "reveal" | "tiktok", timeMs: number) =>
+		buildActiveCaptionLayout({
+			cues: [{ id, startMs: 1000, endMs: 5000, text }],
+			timeMs,
+			settings: { ...DEFAULT_SETTINGS, style, maxRows: 2 },
+			maxWidthPx: 200,
+			measureText: (value) => value.length * 7,
+		});
+	const wordsAt = (...args: Parameters<typeof layoutAt>) =>
+		layoutAt(...args)?.visibleLines.flatMap((line) => line.words) ?? [];
+
+	it("show the whole sentence at once", () => {
+		expect(wordsAt("cue", "reveal", 1010)).toHaveLength(1);
+		const words = wordsAt("note-a", "reveal", 1010);
+		expect(words.map((word) => word.text).join(" ")).toBe(text);
+		expect(words.every((word) => word.revealProgress === undefined)).toBe(true);
+	});
+
+	it("don't mark a word that nobody speaks", () => {
+		expect(wordsAt("cue", "tiktok", 1010).map((word) => word.state)).toContain("active");
+		const states = wordsAt("note-a", "tiktok", 1010).map((word) => word.state);
+		expect(new Set(states)).toEqual(new Set(["spoken"]));
+		expect(layoutAt("note-a", "tiktok", 1010)?.activeWordIndex).toBe(-1);
+	});
+});

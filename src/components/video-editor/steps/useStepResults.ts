@@ -8,7 +8,7 @@ import { lengthOf, sum } from "../reshoot/spans";
 import type { useTimelineState } from "../state/useTimelineState";
 import type { CaptionCue } from "../types";
 import { chaptersOf, listChapters } from "./chapters";
-import { captionsFromNotes, followNotes, showNotes } from "./noteCaptions";
+import { captionsFromNotes, followNotes, noteSettings, showNotes } from "./noteCaptions";
 import type { TakeSteps } from "./useTakeSteps";
 import type { useWaitingTime } from "./useWaitingTime";
 import { findWaits } from "./waits";
@@ -63,7 +63,7 @@ export function useStepResults({ take, timeline, isOpen, cutWaits }: Input) {
 		if (!steps) return;
 		const { setAutoCaptions, setAutoCaptionSettings } = timeline;
 		setAutoCaptions(captionsFromNotes(steps, clipRegions));
-		setAutoCaptionSettings({ ...autoCaptionSettings, enabled: true });
+		setAutoCaptionSettings(noteSettings(autoCaptionSettings));
 		toast.success(translate("steps.captions.done", "Your notes are captions now"), {
 			duration: 9000,
 			...(autoCaptions.length

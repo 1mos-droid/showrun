@@ -16,7 +16,7 @@ export function useGuideExport(input: FinishedVideo, take: TakeSteps) {
 	const { session, projectName, videoPath, videoPlaybackRef } = input;
 
 	/** Writes the guide into a folder and gives its page. */
-	const makeGuide = useLatestCallback(async (folder: string): Promise<string | undefined> => {
+	const makeGuide = useLatestCallback(async (folder: string, title: string = projectName) => {
 		const api = window.electronAPI?.exportFolder;
 		if (!api || !videoPath || session.isExporting) return;
 		const { exportRunIdRef, cancelledExportRunIdRef, exporterRef } = session;
@@ -50,7 +50,7 @@ export function useGuideExport(input: FinishedVideo, take: TakeSteps) {
 			const file = await take.read();
 			if (isOver()) return;
 			const plan = planGuide({
-				title: projectName,
+				title,
 				steps: file?.steps ?? [],
 				clips: input.timeline.clipRegions,
 				annotations: input.timeline.annotationRegions,

@@ -174,8 +174,8 @@ describe("editor export jobs", () => {
 		take.hasSteps = false;
 		expect(request(guide).error).toContain("no steps");
 		take.hasSteps = true;
-		const first = request(guide).jobId!;
-		expect(makeGuide).toHaveBeenCalledExactlyOnceWith("/tmp/Showrun-1");
+		const first = request({ ...guide, title: "First steps" }).jobId!;
+		expect(makeGuide).toHaveBeenCalledExactlyOnceWith("/tmp/Showrun-1", "First steps");
 		await finish("/tmp/Showrun-1/guide.html");
 		await vi.waitFor(() =>
 			expect(request({ kind: "status", jobId: first })).toMatchObject({

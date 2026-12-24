@@ -2,13 +2,18 @@ import type { AgentStep } from "../../../shared/agentSteps";
 import { sourceSpan } from "../reshoot/mapClips";
 import { eventOf } from "../reshoot/matchSteps";
 import { lengthOf, type Span, shared } from "../reshoot/spans";
-import { type CaptionCue, type ClipRegion, sortClipRegions } from "../types";
+import {
+	type AutoCaptionSettings,
+	type CaptionCue,
+	type ClipRegion,
+	sortClipRegions,
+} from "../types";
+import { isNoteCue, noteCueId } from "./noteCue";
 import { readingMs } from "./waits";
 
 // Notes say what a step shows. As captions they tell the story of a demo that
 // nobody speaks in.
 
-const PREFIX = "note-";
 /** A caption stays this long after its step happened, however short it is. */
 const AFTER_MS = 800;
 
@@ -53,15 +58,19 @@ export function captionsFromNotes(
 		const readMs = readUntil({ startMs, endMs: limitMs }, readingMs(step.note), clips);
 		if (readMs === null) return [];
 		const endMs = Math.round(Math.max(readMs, Math.min(limitMs, event.endMs + AFTER_MS)));
-		return endMs > startMs
-			? [{ id: `${PREFIX}${step.id}`, startMs, endMs, text: step.note }]
-			: [];
+		return endMs > startMs ? [{ id: noteCueId(step.id), startMs, endMs, text: step.note }] : [];
 	});
 }
 
+/** A whole sentence needs more room than the few words of a speaker. */
+export const noteSettings = (settings: AutoCaptionSettings): AutoCaptionSettings => ({
+	...settings,
+	enabled: true,
+	maxRows: Math.max(2, settings.maxRows),
+});
+
 /** Whether the captions were made from notes. */
-export const showNotes = (captions: readonly CaptionCue[]) =>
-	captions.some(({ id }) => id.startsWith(PREFIX));
+export const showNotes = (captions: readonly CaptionCue[]) => captions.some(isNoteCue);
 
 /**
  * The captions after notes changed. Those made from notes follow them, unless
@@ -83,7 +92,7 @@ export function followNotes(
 	if (!changed.length) return null;
 	let next = [...captions];
 	for (const { id } of changed) {
-		const cueId = `${PREFIX}${id}`;
+		const cueId = noteCueId(id);
 		const old = next.find((cue) => cue.id === cueId);
 		if (old && old.text !== noteOf(before, id)) continue;
 		next = next.filter((cue) => cue.id !== cueId);

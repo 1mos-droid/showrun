@@ -7,7 +7,7 @@ import { eventOf, isAct } from "../reshoot/matchSteps";
 import { placeOf, toPicture } from "../reshoot/places";
 import type { useTimelineState } from "../state/useTimelineState";
 import { chaptersOf } from "../steps/chapters";
-import { captionsFromNotes } from "../steps/noteCaptions";
+import { captionsFromNotes, noteSettings } from "../steps/noteCaptions";
 import { setChapters } from "../steps/plan";
 import type { TakeSteps } from "../steps/useTakeSteps";
 import type { useWaitingTime } from "../steps/useWaitingTime";
@@ -177,7 +177,7 @@ export async function agentSteps(input: Input, edit: AgentStepsEdit) {
 				return { error: "Confirm replacement of existing captions first." };
 			flushSync(() => {
 				t.setAutoCaptions(cues);
-				t.setAutoCaptionSettings({ ...t.autoCaptionSettings, enabled: true });
+				t.setAutoCaptionSettings(noteSettings(t.autoCaptionSettings));
 			});
 			return { captions: cues.length };
 		}

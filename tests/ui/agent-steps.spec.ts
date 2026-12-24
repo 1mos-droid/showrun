@@ -197,7 +197,11 @@ test("an agent writes notes and chapters, and makes captions, a guide and GIFs o
 		captions: 2,
 	});
 
-	const guide = await exported(page, { format: "guide", outputPath: "/home/me/Showrun-1" });
+	const guide = await exported(page, {
+		format: "guide",
+		title: "First steps",
+		outputPath: "/home/me/Showrun-1",
+	});
 	expect(guide).toMatchObject({
 		state: "completed",
 		path: "/home/me/Showrun-1",
@@ -205,6 +209,7 @@ test("an agent writes notes and chapters, and makes captions, a guide and GIFs o
 	});
 	const [{ folder, files }] = await page.evaluate(() => window.written.guides);
 	expect(folder).toBe("/home/me/Showrun-1");
+	expect(files.markdown).toMatch(/^# First steps\n/);
 	expect(files.markdown).toContain("## Begin");
 	expect(files.markdown).toContain("It is there right away");
 

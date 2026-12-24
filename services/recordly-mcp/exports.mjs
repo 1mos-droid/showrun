@@ -95,7 +95,16 @@ export function registerExports({
 	tool(
 		"export_guide",
 		"Write a step-by-step guide from the steps of the open recording into a new local folder: guide.html, the same as guide.md, and a picture for every step in images. It shows only what the edited video shows, and its blurs stay on. Chapters become headings and notes become explanations, so write them with edit_steps first.",
-		common,
+		{
+			...common,
+			title: z
+				.string()
+				.trim()
+				.min(1)
+				.max(120)
+				.optional()
+				.describe("The guide's heading. Without it, the project's name."),
+		},
 		(args) => start({ ...args, format: "guide" }),
 		false,
 	);
