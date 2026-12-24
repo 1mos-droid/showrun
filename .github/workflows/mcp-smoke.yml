@@ -51,6 +51,22 @@ jobs:
           run=(node --test tests/desktop-control/desktopControl.native.test.mjs)
           if [[ "$RUNNER_OS" == "Linux" ]]; then run=(tests/desktop-control/on-hidden-screen.sh "${run[@]}"); fi
           "${run[@]}"
+      - name: Build the app
+        if: ${{ !cancelled() }}
+        run: npx vite build --config vite.config.ts && npm run normalize:electron-main-cjs
+      - name: Shoot a demo again
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          SHOWRUN_DESKTOP_CONTROL_TEST: "1"
+          SHOWRUN_DESKTOP_CONTROL_OUT: desktop-control-results
+        run: |
+          run=(node --test tests/desktop-control/shootAgain.native.test.mjs)
+          if [[ "$RUNNER_OS" == "Linux" ]]; then
+            export SCREEN_SIZE=1440x900
+            run=(tests/desktop-control/on-hidden-screen.sh "${run[@]}")
+          fi
+          "${run[@]}"
       - name: Show what macOS refused
         if: ${{ failure() && matrix.system == 'macos' }}
         run: log show --last 6m --style compact --predicate 'subsystem == "com.apple.TCC" AND eventMessage CONTAINS "AUTHREQ"' | grep -E "kTCCService(Accessibility|PostEvent|ScreenCapture|AppleEvents)|RESULT" | tail -40
