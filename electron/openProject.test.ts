@@ -21,6 +21,16 @@ it("waits while the editor saves a change", async () => {
 	await expect(found).resolves.toEqual({ path: "/projects/Demo.showrun", isUnsaved: false });
 });
 
+it("doesn't wait for an export, and says that one is running", async () => {
+	setCurrentProjectPath("/projects/Demo.showrun");
+	await expect(
+		openProject(
+			() => true,
+			() => true,
+		),
+	).rejects.toThrow("exporting");
+});
+
 it("says so when it can't be saved, and doesn't wait for one without a file", async () => {
 	setCurrentProjectPath("/projects/Demo.showrun");
 	const found = openProject(() => false);

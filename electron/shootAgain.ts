@@ -29,8 +29,9 @@ type Windows = {
 	/** Whether clicks go through the recording bar's window where that shows nothing. */
 	isHudClickThrough(): boolean;
 	getEditor(): BrowserWindow | null;
-	/** Whether the editor can make room for a recording without losing anything. */
-	canLeaveEditor(): boolean;
+	/** Both have to be right before the editor can make room for a recording. */
+	isEditorSaved(): boolean;
+	isExporting(): boolean;
 	showRecordingHud(origin: BrowserWindow | null, options?: { hideEditor?: boolean }): void;
 	leaveRecordingHud(): void;
 };
@@ -110,7 +111,7 @@ export function registerShootAgain(windows: Windows): ShootService {
 		questions.show(status.question, session.area());
 	}
 
-	const project = () => openProject(windows.canLeaveEditor);
+	const project = () => openProject(windows.isEditorSaved, windows.isExporting);
 	async function current() {
 		const { path: projectPath, isUnsaved } = await project();
 		if (!projectPath) throw new Error("Save this project first.");

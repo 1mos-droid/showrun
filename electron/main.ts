@@ -1667,7 +1667,8 @@ app.whenReady().then(async () => {
 		getHud: getHudOverlayWindow,
 		isHudClickThrough: isHudOverlayMousePassthroughSupported,
 		getEditor: getExistingEditorWindow,
-		canLeaveEditor: () => !editorHasUnsavedChanges && exportingRenderers.size === 0,
+		isEditorSaved: () => !editorHasUnsavedChanges,
+		isExporting: () => exportingRenderers.size > 0,
 		showRecordingHud,
 		leaveRecordingHud,
 	});
