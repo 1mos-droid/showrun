@@ -1,11 +1,14 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { desktopCapturer, nativeImage, screen } from "electron";
+import { resolveLinuxWindowBounds, resolveMacWindowBounds } from "../ipc/cursor/bounds";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
+import { toDesktopPoints } from "../ipc/cursor/telemetry";
 import { ensureMacInputBinary, getLinuxPortalCaptureBinaryPath } from "../ipc/paths/binaries";
 import { broadcastSelectedSourceChange, getDesktopSources } from "../ipc/register/sources";
 import { createAreaSource, supportsAreaCapture, validateAreaOnDisplay } from "../ipc/sourceArea";
 import { setSelectedSource } from "../ipc/state";
+import { resolveWindowsWindowBounds } from "../ipc/windowsWindowControl";
 import { desktopKind } from "./desktopKind";
 import { type AgentDesktop, ElectronDesktop, type InputDriver } from "./electronDesktop";
 import { HyprlandDesktop } from "./hyprlandDesktop";
@@ -57,6 +60,15 @@ function electronDesktop(name: string, input: InputDriver): AgentDesktop {
 					name: source.windowTitle ?? source.name,
 					appName: source.appName,
 				})),
+		windowBounds: async (id) => {
+			const resolve = {
+				darwin: resolveMacWindowBounds,
+				win32: resolveWindowsWindowBounds,
+				linux: resolveLinuxWindowBounds,
+			}[process.platform as string];
+			const bounds = await resolve?.({ id, name: "" });
+			return bounds ? toDesktopPoints(bounds) : null;
+		},
 		input,
 	});
 }

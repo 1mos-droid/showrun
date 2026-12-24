@@ -5,6 +5,7 @@ import {
 	globalToImage,
 	imageToGlobal,
 	MAX_SCREENSHOT_EDGE,
+	parseHyprlandClientBounds,
 	parseHyprlandMonitors,
 	typeTextTimeoutMs,
 	ydotoolButton,
@@ -46,6 +47,26 @@ describe("parseHyprlandMonitors", () => {
 		expect(parseHyprlandMonitors("not json")).toEqual([]);
 		expect(parseHyprlandMonitors(monitor({ scale: 0 }))).toEqual([]);
 		expect(parseHyprlandMonitors(monitor({ name: 3 }))).toEqual([]);
+	});
+});
+
+describe("parseHyprlandClientBounds", () => {
+	it("tells where a window is", () => {
+		const clients = JSON.stringify([
+			{ address: "0x1", at: [0, 0], size: [100, 50] },
+			{ address: "0x2", at: [-1200, 40], size: [900, 600] },
+			{ address: "0x3", at: [5, 5], size: [0, 0] },
+			{ address: "0x4" },
+		]);
+		expect(parseHyprlandClientBounds(clients, "0x2")).toEqual({
+			x: -1200,
+			y: 40,
+			width: 900,
+			height: 600,
+		});
+		for (const address of ["0x3", "0x4", "0x5"])
+			expect(parseHyprlandClientBounds(clients, address)).toBeNull();
+		expect(parseHyprlandClientBounds("unknown request", "0x1")).toBeNull();
 	});
 });
 

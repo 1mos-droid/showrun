@@ -360,6 +360,24 @@ export function getNormalizedCursorPoint() {
 	return { cx, cy };
 }
 
+/** A window's place as this system tells it, in Electron's DIP coordinates. */
+export function toDesktopPoints(area: { x: number; y: number; width: number; height: number }) {
+	const screen = getScreen();
+	const primarySf =
+		process.platform !== "darwin" ? screen.getPrimaryDisplay().scaleFactor || 1 : 1;
+	const sf =
+		process.platform === "win32" || process.platform === "darwin"
+			? 1
+			: screen.getDisplayNearestPoint({ x: area.x / primarySf, y: area.y / primarySf })
+					.scaleFactor || 1;
+	return {
+		x: area.x / sf,
+		y: area.y / sf,
+		width: Math.max(1, area.width / sf),
+		height: Math.max(1, area.height / sf),
+	};
+}
+
 /**
  * What is being recorded (a window, an area or a display) as a rectangle on
  * the desktop, in Electron's DIP coordinates. It is found the way
@@ -385,21 +403,7 @@ export function recordedAreaBounds() {
 		}
 	}
 	const area = isWindowSource ? selectedWindowBounds : getSourceArea(selectedSource);
-	if (area) {
-		const primarySf =
-			process.platform !== "darwin" ? screen.getPrimaryDisplay().scaleFactor || 1 : 1;
-		const sf =
-			process.platform === "win32" || process.platform === "darwin"
-				? 1
-				: screen.getDisplayNearestPoint({ x: area.x / primarySf, y: area.y / primarySf })
-						.scaleFactor || 1;
-		return {
-			x: area.x / sf,
-			y: area.y / sf,
-			width: Math.max(1, area.width / sf),
-			height: Math.max(1, area.height / sf),
-		};
-	}
+	if (area) return toDesktopPoints(area);
 	const bounds = isWindowSource ? null : capturedDisplay()?.bounds;
 	return bounds
 		? {

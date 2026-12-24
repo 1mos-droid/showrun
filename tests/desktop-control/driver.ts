@@ -158,6 +158,25 @@ async function drive() {
 		expect(address, "no window to bring forward");
 		await desktop.focusWindow(address);
 	});
+	await check("knows where the window is", async () => {
+		const place = await desktop.windowBounds?.(address);
+		expect(place, "no position");
+		const layout = entries().findLast((entry) => entry.type === "layout");
+		const real = layout?.bounds as Box;
+		// The title bar and the edges belong to the window, but not to the page in it.
+		const edges = [
+			real.x - place.x,
+			real.y - place.y,
+			place.x + place.width - real.x - real.width,
+			place.y + place.height - real.y - real.height,
+		];
+		const text = (box: Box) => `${box.x}, ${box.y}, ${box.width} x ${box.height}`;
+		expect(
+			edges.every((edge) => edge >= -1 && edge <= 60),
+			`it says ${text(place)}, but the page is at ${text(real)}`,
+		);
+		return text(place);
+	});
 	await check("moves the pointer smoothly", async () => {
 		const target = middle(boxOf("import"));
 		await desktop.moveTo({ x: target.x - 300, y: target.y + 240 });

@@ -8,6 +8,7 @@ import {
 } from "./hyprlandDesktop";
 import type { Chord } from "./keyChord";
 import { parseChord } from "./keyChord";
+import type { TextBox } from "./screenText";
 
 // Desktop control on desktops other than Hyprland. Electron itself knows the
 // displays, the cursor and how to take screenshots on Windows, macOS and X11;
@@ -33,6 +34,8 @@ export interface AgentDesktop {
 	typeText(text: string): Promise<void>;
 	pressKeys(chord: string): Promise<void>;
 	focusWindow(address: string): Promise<void>;
+	/** Where a window is, on desktops that tell. */
+	windowBounds?(address: string): Promise<TextBox | null>;
 	/**
 	 * Who chooses what gets recorded: Showrun itself, or the system's own
 	 * dialog. Hyprland has its own picker set-up and leaves this out.
@@ -87,6 +90,8 @@ export type ElectronDesktopOptions = {
 	captureScreens(size: { width: number; height: number }): Promise<CapturedScreen[]>;
 	/** Recordable windows, as the source list shows them. */
 	listWindows(): Promise<Array<{ id: string; name: string; appName?: string }>>;
+	/** Where one of them is, in display coordinates. */
+	windowBounds?(id: string): Promise<TextBox | null>;
 	input: InputDriver;
 };
 
@@ -156,6 +161,10 @@ export class ElectronDesktop implements AgentDesktop {
 			workspace: "",
 			focused: false,
 		}));
+	}
+
+	async windowBounds(address: string) {
+		return (await this.options.windowBounds?.(address)) ?? null;
 	}
 
 	async cursor(): Promise<ScreenPoint> {

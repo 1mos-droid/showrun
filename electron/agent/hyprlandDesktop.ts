@@ -145,6 +145,24 @@ export function parseHyprlandClients(response: string, monitors: Monitor[]): Des
 	return windows;
 }
 
+/** Where one of the windows in Hyprland's j/clients is. */
+export function parseHyprlandClientBounds(response: string, address: string) {
+	try {
+		const clients = JSON.parse(response) as {
+			address?: unknown;
+			at?: unknown;
+			size?: unknown;
+		}[];
+		const window = clients.find((client) => client.address === address);
+		const [x, y, width, height] = [window?.at, window?.size].flat().map(Number);
+		return width > 0 && height > 0 && Number.isFinite(x) && Number.isFinite(y)
+			? { x, y, width, height }
+			: null;
+	} catch {
+		return null;
+	}
+}
+
 /** Converts a point in a monitor's screenshot to global logical coordinates. */
 export function imageToGlobal(monitor: Monitor, point: ScreenPoint): ScreenPoint {
 	return {
@@ -342,6 +360,10 @@ export class HyprlandDesktop {
 	async windows(): Promise<DesktopWindow[]> {
 		const [clients, monitors] = await Promise.all([this.request("j/clients"), this.monitors()]);
 		return parseHyprlandClients(clients, monitors);
+	}
+
+	async windowBounds(address: string) {
+		return parseHyprlandClientBounds(await this.request("j/clients"), address);
 	}
 
 	async cursor(): Promise<ScreenPoint> {
