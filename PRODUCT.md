@@ -51,6 +51,7 @@ Agent-driven recording. A local MCP server lets an agent take screenshots, move 
 ## Evidence on Hand
 
 - `public/auth/showrun-demo.mp4`, `showrun-banner-{light,dark}.png` and `showrun-demo.jpg` are rendered illustrations of an agent cursor in a mock window, not recordings of real use.
+- `demos/showrun.mp4` and `demos/showrun.gif` are a real recording of Showrun, made by Showrun from `demos/showrun.yaml`. Only waiting time is cut or sped up. The app in it, Taskbook, is this repository's own test app.
 - No customers, testimonials, usage numbers or press exist yet. Do not fabricate them.
 
 ## Product Principles

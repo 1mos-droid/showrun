@@ -205,6 +205,17 @@ test("the mouse and keyboard are asked for first", async ({ page }) => {
 	await expect(dialog.getByRole("button", { name: "Shoot again" })).toBeEnabled();
 });
 
+test("control that is allowed but didn't start says why", async ({ page }) => {
+	const error = "Port 47615 is already in use. Is another copy running?";
+	await openEditor(page, {
+		plan: { sources: undefined },
+		control: { running: false, error },
+	});
+	const dialog = await openDialog(page);
+	await expect(dialog.getByRole("alert")).toHaveText(error);
+	await expect(dialog.getByRole("button", { name: "Shoot again" })).toBeDisabled();
+});
+
 test("a missing program is named, and looked for again", async ({ page }) => {
 	await openEditor(page, { control: { missing: ["xdotool"] } });
 	const dialog = await openDialog(page);

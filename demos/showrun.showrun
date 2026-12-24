@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "projectId": "db8efa18-86df-42e8-9a59-353d8acdde7b",
+  "projectId": "c1494b60-0eaf-411c-b0fa-2265577634ac",
   "videoPath": "showrun-take/recording.mp4",
   "editor": {
     "wallpaper": "/wallpapers/sequoia-blue.jpg",
@@ -95,8 +95,8 @@
     "zoomRegions": [
       {
         "id": "zoom-1",
-        "startMs": 1878,
-        "endMs": 3223,
+        "startMs": 1777,
+        "endMs": 3058,
         "depth": 3,
         "focus": {
           "cx": 0.77,
@@ -107,8 +107,8 @@
       },
       {
         "id": "zoom-2",
-        "startMs": 3623,
-        "endMs": 5321,
+        "startMs": 3458,
+        "endMs": 5053,
         "depth": 2,
         "focus": {
           "cx": 0.5,
@@ -119,8 +119,8 @@
       },
       {
         "id": "zoom-3",
-        "startMs": 7921,
-        "endMs": 11672,
+        "startMs": 7553,
+        "endMs": 12724,
         "depth": 3,
         "focus": {
           "cx": 0.14,
@@ -131,8 +131,8 @@
       },
       {
         "id": "zoom-4",
-        "startMs": 22060,
-        "endMs": 30209,
+        "startMs": 22942,
+        "endMs": 30993,
         "depth": 3,
         "focus": {
           "cx": 0.345,
@@ -145,40 +145,40 @@
     "trimRegions": [
       {
         "id": "trim-gap-1",
-        "startMs": 3323,
-        "endMs": 5076
+        "startMs": 3158,
+        "endMs": 4212
       },
       {
         "id": "trim-gap-2",
-        "startMs": 7174,
+        "startMs": 6207,
         "endMs": 8600
       },
       {
         "id": "trim-gap-3",
         "startMs": 10900,
-        "endMs": 17105
+        "endMs": 13709
       },
       {
         "id": "trim-gap-4",
-        "startMs": 19756,
-        "endMs": 20607
+        "startMs": 19180,
+        "endMs": 19959
       },
       {
         "id": "trim-gap-5",
-        "startMs": 45219,
-        "endMs": 47608
+        "startMs": 44271,
+        "endMs": 45215
       },
       {
         "id": "trim-gap-6",
-        "startMs": 58341,
-        "endMs": 59589
+        "startMs": 55780,
+        "endMs": 56379
       }
     ],
     "clipRegions": [
       {
         "id": "clip-1",
         "startMs": 0,
-        "endMs": 3323,
+        "endMs": 3158,
         "sourceStartMs": 0,
         "speed": 1,
         "muted": false,
@@ -186,17 +186,17 @@
       },
       {
         "id": "clip-2",
-        "startMs": 3323,
-        "endMs": 5421,
-        "sourceStartMs": 5076,
+        "startMs": 3158,
+        "endMs": 5153,
+        "sourceStartMs": 4212,
         "speed": 1,
         "muted": false,
         "showSourceAudio": false
       },
       {
         "id": "clip-3",
-        "startMs": 5421,
-        "endMs": 7721,
+        "startMs": 5153,
+        "endMs": 7453,
         "sourceStartMs": 8600,
         "speed": 1,
         "muted": false,
@@ -204,45 +204,36 @@
       },
       {
         "id": "clip-4",
-        "startMs": 7721,
-        "endMs": 10721,
-        "sourceStartMs": 17105,
-        "speed": 0.5,
+        "startMs": 7453,
+        "endMs": 12924,
+        "sourceStartMs": 13709,
+        "speed": 1,
         "muted": false,
         "showSourceAudio": false
       },
       {
         "id": "clip-5",
-        "startMs": 10721,
-        "endMs": 11872,
-        "sourceStartMs": 18605,
-        "speed": 1,
-        "muted": false,
-        "showSourceAudio": false
-      },
-      {
-        "id": "clip-6",
-        "startMs": 11872,
-        "endMs": 20076,
-        "sourceStartMs": 20607,
+        "startMs": 12924,
+        "endMs": 21028,
+        "sourceStartMs": 19959,
         "speed": 3,
         "muted": false,
         "showSourceAudio": false
       },
       {
-        "id": "clip-7",
-        "startMs": 20076,
-        "endMs": 22010,
-        "sourceStartMs": 47608,
+        "id": "clip-6",
+        "startMs": 21028,
+        "endMs": 22892,
+        "sourceStartMs": 45215,
         "speed": 1,
         "muted": false,
         "showSourceAudio": false
       },
       {
-        "id": "clip-8",
-        "startMs": 22010,
-        "endMs": 30809,
-        "sourceStartMs": 49542,
+        "id": "clip-7",
+        "startMs": 22892,
+        "endMs": 31593,
+        "sourceStartMs": 47079,
         "speed": 1,
         "muted": false,
         "showSourceAudio": false
@@ -255,37 +246,37 @@
       {
         "id": "note-script-2",
         "startMs": 150,
-        "endMs": 3273,
+        "endMs": 3108,
         "text": "This demo is out of date: the app has changed."
       },
       {
         "id": "note-script-3",
-        "startMs": 5076,
-        "endMs": 7174,
+        "startMs": 4212,
+        "endMs": 6207,
         "text": "One click plays it again in the new version."
       },
       {
         "id": "note-script-5",
-        "startMs": 17105,
-        "endMs": 19756,
+        "startMs": 13709,
+        "endMs": 19180,
         "text": "A button has a new name, so Showrun asks."
       },
       {
-        "id": "note-script-6",
-        "startMs": 20607,
-        "endMs": 45218,
+        "id": "note-script-8",
+        "startMs": 19959,
+        "endMs": 44271,
         "text": "It does the same steps and records them."
       },
       {
-        "id": "note-script-8",
-        "startMs": 47608,
-        "endMs": 49542,
+        "id": "note-script-10",
+        "startMs": 45215,
+        "endMs": 47079,
         "text": "The new take has the same zooms and text."
       },
       {
-        "id": "note-script-10",
-        "startMs": 49542,
-        "endMs": 58341,
+        "id": "note-script-12",
+        "startMs": 47079,
+        "endMs": 55780,
         "text": "Every edit moved along with its button."
       }
     ],

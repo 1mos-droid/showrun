@@ -15,8 +15,11 @@ steps:
     note: One click plays it again in the new version.
 
   - chapter: It asks when something is gone
-  - click: Use “Create project”
+  - point at: Use “Create project”
     note: A button has a new name, so Showrun asks.
+  # Time to read the question.
+  - wait: 2.5s
+  - click: Use “Create project”
   # The Showrun in the film has the mouse now.
   - wait: 25s
     note: It does the same steps and records them.
@@ -31,3 +34,6 @@ steps:
 outputs:
   - file: showrun.mp4
     size: 720p
+  # GitHub shows pictures up to 10 MB.
+  - file: showrun.gif
+    size: small

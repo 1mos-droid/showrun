@@ -9,6 +9,11 @@
 
 Showrun records polished demo videos of your desktop, and can perform them again. When your app changes, press **Shoot again**: Showrun plays the same steps in the new version and gives you the same video with the same zooms, cuts and notes.
 
+<p align="center">
+  <a href="./demos/showrun.mp4"><img src="./demos/showrun.gif" alt="A demo of an app is out of date. One click on Shoot again plays its steps in the new version of the app. A button has a new name, so Showrun asks. The new video has the same zooms and text." /></a><br>
+  <sub>Showrun recorded this itself, from <a href="./demos/showrun.yaml">a short script</a>. <a href="./demos/README.md">How it was made</a></sub>
+</p>
+
 You can record a demo yourself, or let an AI agent run the show: the agent sees the screen, glides the cursor, clicks and types, and Showrun records it all with automatic zooms, cursor effects, backgrounds and annotations.
 
 Showrun is an independent fork of [Recordly](https://github.com/webadderallorg/Recordly), which itself began as a fork of [OpenScreen](https://github.com/siddharthvaddem/openscreen). It is not affiliated with or endorsed by Recordly.

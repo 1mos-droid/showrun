@@ -6,8 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 electron=(node_modules/electron/dist/electron)
-showrun=("${1:-${electron[0]}}")
-[ $# -gt 0 ] || showrun+=(.)
+showrun=("${1:-demos/this-showrun.sh}")
 # Chromium's sandbox doesn't work for root, which jobs in a container are.
 if [ "$(id -u)" = 0 ]; then
 	electron+=(--no-sandbox)
