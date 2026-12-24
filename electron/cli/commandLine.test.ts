@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Command, readCommandLine } from "./commandLine";
+import { type Command, readCommandLine, readProjectFile } from "./commandLine";
 
 const read = (line: string) => readCommandLine(line.split(" "));
 const why = (line: string) => (read(line) as Extract<Command, { do: "nothing" }>).why;
@@ -81,5 +81,23 @@ describe("readCommandLine", () => {
 		["shoot demo.yaml demo.mp4 --check", "It makes no files"],
 	])("says what is wrong with %j", (line, message) => {
 		expect(why(line)).toContain(message);
+	});
+});
+
+describe("readProjectFile", () => {
+	it("finds the project to open", () => {
+		expect(readProjectFile(["--no-sandbox", "docs/My demo.showrun"])).toBe(
+			"docs/My demo.showrun",
+		);
+	});
+
+	it.each([
+		"",
+		"demo.yaml",
+		"showrun://open",
+		"--inspect",
+		"a.b/showrun",
+	])("leaves out %j", (line) => {
+		expect(readProjectFile([line])).toBeNull();
 	});
 });

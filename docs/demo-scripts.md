@@ -47,6 +47,7 @@ showrun shoot docs/demo.yaml --check    # only play it, to see whether it still 
 showrun shoot docs/demo.yaml out.gif    # make something else than the script says
 showrun render "My demo.showrun" demo.mp4 --size 720p
 showrun guide "My demo.showrun" guide/
+showrun "My demo.showrun"               # open it in the editor
 showrun help
 ```
 

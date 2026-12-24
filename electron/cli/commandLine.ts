@@ -1,3 +1,5 @@
+import path from "node:path";
+import { IN_PLACE_PROJECT_FILE_EXTENSIONS } from "../../src/shared/projectFiles";
 import { type Output, readOutput } from "../script/outputs";
 import { ScriptError } from "../script/scriptValues";
 
@@ -29,6 +31,7 @@ export const HELP = `Showrun makes demos of your app from a script.
   showrun shoot <script.yaml> --check    Only plays it, to see whether it still works
   showrun render <project.showrun> <files…>   Makes files from a project
   showrun guide <project.showrun> <folder>    Writes a guide with pictures
+  showrun <project.showrun>              Opens a project to change it
 
 Files
   demo.mp4          A video
@@ -52,6 +55,13 @@ only scripts that you trust. Text that nobody should read stays out of it:
 export const HIDDEN_SCREEN = "hidden-screen";
 const COMMANDS = ["shoot", "render", "guide", "help", "version"];
 const OPTIONS = ["--size", "--fps", "--title", "--out"];
+
+/** The project that the arguments ask to open. */
+export function readProjectFile(args: readonly string[]): string | null {
+	const file = args.find((arg) => !arg.startsWith("-"));
+	const kind = path.extname(file ?? "").slice(1);
+	return file && IN_PLACE_PROJECT_FILE_EXTENSIONS.includes(kind) ? file : null;
+}
 
 /**
  * The command in the arguments of the program, or null when it was only

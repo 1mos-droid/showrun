@@ -1,8 +1,9 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { app } from "electron";
 import { isOver } from "../../src/shared/shootAgain";
 import { type ServeParts, serveHiddenScreen } from "../hiddenScreen/serve";
-import { type Command, HELP, readCommandLine } from "./commandLine";
+import { type Command, HELP, readCommandLine, readProjectFile } from "./commandLine";
 import { checkNeededFiles } from "./neededFiles";
 import {
 	checkProject,
@@ -23,11 +24,7 @@ export type AppCommand = Extract<Command, { do: "shoot" | "render" | "hiddenScre
 
 const [WORKED, FAILED, WRONG_USE] = [0, 1, 2];
 
-/**
- * The command this program was started with, or null when it was only opened.
- * What needs no window is answered right here, and the program ends.
- */
-export function takeCommand(): AppCommand | null {
+function givenArguments() {
 	const args = process.argv.slice(1);
 	// In development the app itself comes first.
 	if (process.defaultApp)
@@ -35,7 +32,21 @@ export function takeCommand(): AppCommand | null {
 			args.findIndex((arg) => !arg.startsWith("-")),
 			1,
 		);
-	const command = readCommandLine(args);
+	return args;
+}
+
+/** The project in "showrun demo.showrun", which opens in the editor. */
+export function takeProject(): string | null {
+	const file = readProjectFile(givenArguments());
+	return file && existsSync(file) ? path.resolve(file) : null;
+}
+
+/**
+ * The command this program was started with, or null when it was only opened.
+ * What needs no window is answered right here, and the program ends.
+ */
+export function takeCommand(): AppCommand | null {
+	const command = readCommandLine(givenArguments());
 	if (!command) return null;
 	switch (command.do) {
 		case "help":

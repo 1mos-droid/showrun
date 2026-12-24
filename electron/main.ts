@@ -35,7 +35,7 @@ import { createAppLinkRelay, findActivationLink, shouldForwardPlainLaunch } from
 import { initializeInstanceSession, RECORDINGS_DIR, usesPrimaryInstanceSession } from "./appPaths";
 import { readAppSetting, writeAppSetting } from "./appSettingsStore";
 import { createAuthCallbackController } from "./authCallback";
-import { runCommand, takeCommand } from "./cli/runCommand";
+import { runCommand, takeCommand, takeProject } from "./cli/runCommand";
 import { showCursor } from "./cursorHider";
 import {
 	desktopPresenceNeedsTray,
@@ -157,6 +157,7 @@ const electronMainDir = path.dirname(fileURLToPath(import.meta.url));
 const IS_SMOKE_EXPORT = process.env.RECORDLY_SMOKE_EXPORT === "1";
 /** Showrun was started in a terminal to do one thing, and ends after it. */
 const command = takeCommand();
+const givenProject = command ? null : takeProject();
 // The recording bar sends newcomers to the welcome steps first. A command, which
 // often runs on a computer that has never seen Showrun, can't go through them.
 if (command) answerAppSetting(ONBOARDING_COMPLETED_KEY, true);
@@ -397,7 +398,7 @@ async function forwardActivationLink(): Promise<boolean> {
 		shouldForwardPlainLaunch({
 			platform: process.platform,
 			isPackaged: app.isPackaged,
-			smokeExport: IS_SMOKE_EXPORT || command !== null,
+			smokeExport: IS_SMOKE_EXPORT || command !== null || givenProject !== null,
 		})
 	) {
 		if (await appLinks.forward()) return true;
@@ -1772,7 +1773,10 @@ app.whenReady().then(async () => {
 		return;
 	}
 
-	if (!command) createWindow();
+	if (givenProject && hasCompletedOnboarding(readAppSetting)) {
+		setCurrentProjectPath(givenProject);
+		createEditorWindowWrapper();
+	} else if (!command) createWindow();
 	// Older builds may have trashed projects without knowing about their WebP cache.
 	// Keep disk maintenance off the Home critical path, even with multiple instances.
 	if (usesPrimaryInstanceSession())
