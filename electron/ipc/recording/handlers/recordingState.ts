@@ -2,7 +2,11 @@ import { BrowserWindow } from "electron";
 import { showCursor } from "../../../cursorHider";
 import { hideAreaRecordingBorder, showAreaRecordingBorder } from "../../../windows";
 import { startWindowBoundsCapture, stopWindowBoundsCapture } from "../../cursor/bounds";
-import { startInteractionCapture, stopInteractionCapture } from "../../cursor/interaction";
+import {
+	shouldStartGlobalInteractionHook,
+	startInteractionCapture,
+	stopInteractionCapture,
+} from "../../cursor/interaction";
 import { startNativeCursorMonitor, stopNativeCursorMonitor } from "../../cursor/monitor";
 import {
 	startPortalShareTracking,
@@ -16,6 +20,7 @@ import {
 	startCursorSampling,
 	stopCursorCapture,
 } from "../../cursor/telemetry";
+import { startX11PointerTracking, stopX11PointerTracking } from "../../cursor/x11Pointer";
 import { getSourceArea } from "../../sourceArea";
 import {
 	isCursorCaptureActive,
@@ -47,6 +52,8 @@ function startRecordingCursorCapture(recordingStartedAtMs?: number, browser = fa
 	stopInteractionCapture();
 	startWindowBoundsCapture();
 	startPortalShareTracking();
+	if (process.platform === "linux" && shouldStartGlobalInteractionHook())
+		startX11PointerTracking();
 	void startNativeCursorMonitor();
 	setIsCursorCaptureActive(true);
 	clearActiveCursorTelemetry();
@@ -92,6 +99,7 @@ export function applyRecordingState(
 		stopInteractionCapture();
 		stopWindowBoundsCapture();
 		stopPortalShareTracking();
+		stopX11PointerTracking();
 		stopNativeCursorMonitor();
 		showCursor();
 		setLinuxCursorScreenPoint(null);

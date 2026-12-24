@@ -18,6 +18,7 @@ import {
 import type { NativeMacWindowSource, SelectedSource, WindowBounds } from "../types";
 import { parseWindowId } from "../utils";
 import { resolveWindowsWindowBounds } from "../windowsWindowControl";
+import { beginLookup, endLookup } from "./lookups";
 import { readX11WindowBounds } from "./x11Window";
 
 const execFileAsync = promisify(execFile);
@@ -218,6 +219,7 @@ export function stopWindowBoundsCapture() {
 		clearInterval(windowBoundsCaptureInterval);
 		setWindowBoundsCaptureInterval(null);
 	}
+	endLookup("window");
 	setSelectedWindowBounds(null);
 }
 
@@ -240,6 +242,7 @@ async function refreshSelectedWindowBounds(captureInterval: NodeJS.Timeout) {
 
 	if (windowBoundsCaptureInterval === captureInterval && selectedSource?.id === source.id) {
 		setSelectedWindowBounds(bounds);
+		endLookup("window");
 	}
 }
 
@@ -265,5 +268,6 @@ export function startWindowBoundsCapture() {
 	};
 	const interval = setInterval(refresh, 250);
 	setWindowBoundsCaptureInterval(interval);
+	beginLookup("window");
 	refresh();
 }

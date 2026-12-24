@@ -36,6 +36,7 @@ import {
 import type { CursorInteractionType, CursorTelemetryPoint, CursorVisualType } from "../types";
 import { getScreen, getTelemetryPathForVideo } from "../utils";
 import { isPointInRect, normalizePointInRect } from "./hyprlandShare";
+import { isLookingUp } from "./lookups";
 
 let activeRecordingZoomMarkers: CursorTelemetryPoint[] = [];
 
@@ -212,18 +213,21 @@ export function getCursorCaptureElapsedMs(nowMs = Date.now()) {
 
 function getFreshLinuxCursor(nowMs = Date.now()) {
 	const cached = process.platform === "linux" ? linuxCursorScreenPoint : null;
-	return cached && nowMs - cached.updatedAt <= 1000 ? cached : null;
+	if (!cached) return null;
+	// X11 tells of every move, so a pointer it is silent about still rests there.
+	return cached.space === "x11-root" || nowMs - cached.updatedAt <= 1000 ? cached : null;
 }
 
 /**
- * The cursor in DIP. Electron cannot read the global pointer on Wayland, so
- * there the interaction capture's position is the only one that moves.
+ * The cursor in DIP. Electron cannot read the global pointer on Wayland, and
+ * on X11 it only knows where one of its own windows last saw it. There the
+ * interaction capture's position is the only one that moves.
  */
 export function getCursorScreenPoint() {
 	const cached = getFreshLinuxCursor();
-	return cached?.space === "dip"
-		? { x: cached.x, y: cached.y }
-		: getScreen().getCursorScreenPoint();
+	if (!cached) return getScreen().getCursorScreenPoint();
+	const point = { x: cached.x, y: cached.y };
+	return cached.space === "x11-root" ? getScreen().screenToDipPoint(point) : point;
 }
 
 // Newly opened evdev descriptors use CLOCK_REALTIME. Compare the
@@ -295,6 +299,7 @@ export function getNormalizedCursorPoint() {
 		const cursor = getFreshLinuxCursor();
 		return cursor && portalShareRect ? normalizePointInRect(cursor, portalShareRect) : null;
 	}
+	if (isLookingUp()) return null;
 	const screen = getScreen();
 	const screenCursor = getCursorScreenPoint();
 	const isWindowSource = selectedSource?.id?.startsWith("window:") === true;
@@ -316,14 +321,14 @@ export function getNormalizedCursorPoint() {
 
 	// Areas are fixed rectangles, so they normalize like a window that never moves.
 	const windowBounds = isWindowSource ? selectedWindowBounds : getSourceArea(selectedSource);
+	const x11Cursor = getFreshLinuxCursor();
+	if (windowBounds && x11Cursor?.space === "x11-root") {
+		// X11 tells both in the pixels of its whole screen.
+		return normalizePointInRect(x11Cursor, windowBounds);
+	}
 	if (windowBounds) {
 		const primarySf =
 			process.platform !== "darwin" ? screen.getPrimaryDisplay().scaleFactor || 1 : 1;
-		const linuxCursor = getFreshLinuxCursor();
-		const cursor =
-			linuxCursor?.space === "x11-root"
-				? { x: linuxCursor.x / primarySf, y: linuxCursor.y / primarySf }
-				: screenCursor;
 		const sf =
 			process.platform === "win32" || process.platform === "darwin"
 				? 1
@@ -335,8 +340,8 @@ export function getNormalizedCursorPoint() {
 		const height = Math.max(1, windowBounds.height / sf);
 
 		return {
-			cx: clamp((cursor.x - windowBounds.x / sf) / width, 0, 1),
-			cy: clamp((cursor.y - windowBounds.y / sf) / height, 0, 1),
+			cx: clamp((screenCursor.x - windowBounds.x / sf) / width, 0, 1),
+			cy: clamp((screenCursor.y - windowBounds.y / sf) / height, 0, 1),
 		};
 	}
 
@@ -477,7 +482,8 @@ export function captureRecordingZoomMarker(nowMs = Date.now()) {
 	if (!isCursorCaptureActive || isCursorCapturePaused()) return false;
 	// Manual markers are intentional, even without a usable pointer.
 	const point =
-		getNormalizedCursorPoint() ?? (usingHyprlandPointer() ? { cx: 0.5, cy: 0.5 } : null);
+		getNormalizedCursorPoint() ??
+		(usingHyprlandPointer() || isLookingUp() ? { cx: 0.5, cy: 0.5 } : null);
 	if (!point) return false;
 	activeRecordingZoomMarkers.push({
 		...point,
