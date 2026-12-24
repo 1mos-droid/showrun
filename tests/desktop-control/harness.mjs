@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -16,6 +16,14 @@ function electronEnv(extra) {
 }
 // GitHub's Linux machines don't allow Chromium's sandbox.
 const flags = process.platform === "linux" ? ["--no-sandbox"] : [];
+
+/** Ends a program that was started here. On Windows its helpers would go on without it. */
+export function stopProgram({ pid, exitCode, signalCode }) {
+	if (pid === undefined || exitCode !== null || signalCode !== null) return;
+	if (process.platform === "win32")
+		spawnSync("taskkill", ["/pid", String(pid), "/t", "/f"], { stdio: "ignore" });
+	else process.kill(pid);
+}
 
 /** Bundles one of the Electron programs here, with the app's own code. */
 export async function bundle(entry, outfile) {
@@ -69,17 +77,11 @@ export async function startTaskbook(dir, settings = {}) {
 			}),
 		}),
 	});
-	let gone = false;
-	child.on("exit", () => {
-		gone = true;
-	});
-	const stop = () => {
-		if (!gone) child.kill();
-	};
+	const stop = () => stopProgram(child);
 	for (let i = 0; i < 300; i++) {
 		if (existsSync(log) && readFileSync(log, "utf8").includes('"type":"ready"'))
 			return { log, stop, child };
-		if (gone) throw new Error("Taskbook closed before its window was up");
+		if (child.exitCode !== null) throw new Error("Taskbook closed before its window was up");
 		await new Promise((resolve) => setTimeout(resolve, 100));
 	}
 	stop();

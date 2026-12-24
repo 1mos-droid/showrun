@@ -5,7 +5,7 @@ import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { _electron } from "@playwright/test";
-import { root } from "./harness.mjs";
+import { root, stopProgram } from "./harness.mjs";
 
 export const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -49,7 +49,7 @@ export async function startShowrun(dir) {
 	return {
 		profile,
 		log: () => log.join(""),
-		stop: () => child.kill(),
+		stop: () => stopProgram(child),
 		/** The first window whose address has these words. */
 		window: (words) =>
 			until(`Showrun's window "${words}"`, () =>

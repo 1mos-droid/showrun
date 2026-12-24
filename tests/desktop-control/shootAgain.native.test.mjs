@@ -115,7 +115,7 @@ async function edit(take, log) {
 	);
 	const endMs = Math.max(...editor.clipRegions.map(sourceEnd));
 	const cut = { startMs: mistake.startMs - 100, endMs: mistake.endMs + 200 };
-	const fast = { startMs: query.startMs - 50, endMs: query.endMs + 600 };
+	const fast = { startMs: query.startMs, endMs: query.endMs + 600 };
 	let length = 0;
 	editor.clipRegions = [
 		{ startMs: 0, endMs: cut.startMs, speed: 1 },
@@ -309,7 +309,9 @@ test(
 		});
 		await t.test("what was cut out stays out, and the rest plays at its speed", () => {
 			for (const step of first.acts) {
-				const clip = clipAt(second, eventOf(now(step)));
+				// The typing begins right after the click before it.
+				const inside = step === query ? 20 : -20;
+				const clip = clipAt(second, eventOf(now(step)) + inside);
 				const speed = step === mistake ? undefined : step === query ? 2 : 1;
 				assert.equal(clip && speedOf(clip), speed, step.label ?? step.text);
 			}
