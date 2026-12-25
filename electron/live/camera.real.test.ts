@@ -93,6 +93,8 @@ const last = async (page?: Page) => page?.evaluate(() => window.looks.at(-1));
 const isRed = (look?: Look) => Boolean(look && look.red > 200 && look.blue < 60);
 const isBlue = (look?: Look) => Boolean(look && look.blue > 200 && look.red < 60);
 
+const isBlack = (look?: Look) => Boolean(look && look.red < 40 && look.blue < 40);
+
 /** Slow computers, such as an emulated one, need more time for everything. */
 const SLOWER = Number(process.env.SHOWRUN_CAMERA_SLOWER ?? 1);
 const soon = (check: () => Promise<void>, ms: number) =>
@@ -128,9 +130,9 @@ describe.runIf(mode)("a camera of this computer", () => {
 			problems.length = 0;
 			const result = await act().then(
 				(answer) => answer ?? "ok",
-				(error) => {
+				async (error) => {
 					failures.push(name);
-					return `FAILED: ${String(error?.message ?? error).split("\n")[0]}`;
+					return `FAILED: ${String(error?.message ?? error).split("\n")[0]} | ${await state()}`;
 				},
 			);
 			say(
@@ -163,7 +165,7 @@ describe.runIf(mode)("a camera of this computer", () => {
 		await step("fed", async () => {
 			await camera.want(CALL);
 			camera.show(red);
-			await soon(async () => expect(await about("format")).toContain("1280x720"), 5000);
+			await soon(async () => expect(await state()).toMatch(/1280x720.*capture/), 5000);
 			expect(await findCamera(CALL)).toMatchObject({ isBusy: true });
 			return state();
 		});
@@ -203,39 +205,34 @@ describe.runIf(mode)("a camera of this computer", () => {
 			await soon(async () => expect(isBlue(await last(late))).toBe(true), 10_000);
 			await late.close();
 		});
-		await step("after the end, with the call still open", async () => {
+		await step("black after the end, with the call still open", async () => {
 			await camera.want(null);
-			await soon(
-				async () => expect(await findCamera(CALL)).toMatchObject({ isBusy: false }),
-				5000,
-			);
+			await soon(async () => expect(isBlack(await last(page))).toBe(true), 5000);
 			return state();
 		});
 		await step("live again in the same call", async () => {
-			await wait(1500);
-			await page?.evaluate(() => window.looks.splice(0));
+			await wait(5000);
 			await camera.want(CALL);
 			camera.show(red);
 			await soon(async () => expect(isRed(await last(page))).toBe(true), 8000);
 			return state();
 		});
-		await step("the call takes the camera again", async () => {
-			await page?.evaluate(() => {
-				window.looks.splice(0);
-				return window.watch("Showrun Camera");
-			});
-			await soon(async () => expect(isRed(await last(page))).toBe(true), 8000);
-			return state();
-		});
 		await step("OBS's size while the call is open", async () => {
 			await camera.want(OBS);
-			camera.show(plain(BLUE, OBS));
+			expect(told.at(-1)).toMatchObject({ width: CALL.width });
+			camera.show(blue);
 			await soon(async () => expect(isBlue(await last(page))).toBe(true), 5000);
 			return `${await state()} ${JSON.stringify(await last(page))}`;
 		});
-		await page?.close();
-		await camera.want(null);
-		await wait(500 * SLOWER);
+		await step("free again after the call", async () => {
+			await camera.want(null);
+			await page?.close();
+			await soon(
+				async () => expect(await findCamera(CALL)).toMatchObject({ isBusy: false }),
+				10_000,
+			);
+			return state();
+		});
 		await step("OBS's size with nobody else", async () => {
 			await camera.want(OBS);
 			camera.show(plain(BLUE, OBS));

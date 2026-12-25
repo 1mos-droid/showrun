@@ -26,7 +26,11 @@ export class CameraPictures {
 	/** Right after a drawing. Later, the graphics card may have thrown it away. */
 	take(canvas: HTMLCanvasElement) {
 		if (!this.camera) return;
-		this.picture.drawImage(canvas, 0, 0, this.camera.width, this.camera.height);
+		const { width, height } = this.camera;
+		// Another program may have left the camera in a size of another shape.
+		const scale = Math.min(width / canvas.width, height / canvas.height);
+		const [wide, high] = [canvas.width * scale, canvas.height * scale];
+		this.picture.drawImage(canvas, (width - wide) / 2, (height - high) / 2, wide, high);
 		this.isNew = true;
 		if (!this.isSending) void this.sendNewest();
 	}

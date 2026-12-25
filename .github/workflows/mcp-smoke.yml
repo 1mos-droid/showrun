@@ -36,7 +36,9 @@ jobs:
       - name: Get what GitHub's own kernel leaves out
         run: |
           sudo apt-get update
-          sudo apt-get install -y "linux-headers-$(uname -r)" "linux-modules-extra-$(uname -r)"
+          sudo apt-get install -y "linux-headers-$(uname -r)"
+          # Some of GitHub's kernels have what cameras need in a package of its own.
+          sudo apt-get install -y "linux-modules-extra-$(uname -r)" || modinfo videodev
           echo 'APT::Get::Assume-Yes "true";' | sudo tee /etc/apt/apt.conf.d/90-no-questions
       - name: Set the camera up with the commands that Showrun shows
         run: |

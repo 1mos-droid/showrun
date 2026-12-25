@@ -88,6 +88,28 @@ export async function findCamera(
 	return some.find(({ name }) => name === CAMERA_NAME) ?? some[0] ?? null;
 }
 
+/**
+ * Whether another program has the camera open, such as a browser with a call.
+ * Programs of other people can't be seen, but those have no call here either.
+ */
+export async function isWatched(device: string, feederPid: number | undefined, root = "/") {
+	const folder = path.join(root, "proc");
+	const pids = (await fs.readdir(folder).catch(() => [])).filter(
+		(name) => /^\d+$/.test(name) && Number(name) !== feederPid,
+	);
+	const have = await Promise.all(
+		pids.map(async (pid) => {
+			const open = path.join(folder, pid, "fd");
+			const links = await fs.readdir(open).catch(() => []);
+			const files = await Promise.all(
+				links.map((link) => fs.readlink(path.join(open, link)).catch(() => null)),
+			);
+			return files.includes(device);
+		}),
+	);
+	return have.includes(true);
+}
+
 /** The headers belong to one kernel, and Arch has several. */
 function archHeaders(release: string) {
 	const kind = /-(lts|zen|hardened|rt|cachyos)\b/.exec(release)?.[1];

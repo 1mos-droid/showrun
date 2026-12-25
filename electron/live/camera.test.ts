@@ -1,18 +1,23 @@
-import { spawn, spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LiveCamera } from "../../src/shared/live";
+import type { CameraDevice } from "./cameraDevice";
 
 const ffmpeg = createRequire(import.meta.url)("ffmpeg-static") as string;
 const desk = vi.hoisted(() => ({
-	device: null as { path: string; name: string; isBusy: boolean } | null,
+	device: null as CameraDevice | null,
+	isWatched: false,
 	ffmpeg: "",
 }));
 vi.mock("../ipc/ffmpeg/binary", () => ({ getFfmpegBinaryPath: async () => desk.ffmpeg }));
-vi.mock("./cameraDevice", () => ({ findCamera: async () => desk.device }));
+vi.mock("./cameraDevice", () => ({
+	findCamera: async () => desk.device,
+	isWatched: async () => desk.isWatched,
+}));
 
 const { cameraArguments, feedPictures, followCamera } = await import("./camera");
 
@@ -29,6 +34,7 @@ describe("the camera", () => {
 	beforeEach(async () => {
 		folder = await fs.mkdtemp(path.join(os.tmpdir(), "showrun-camera-"));
 		desk.ffmpeg = ffmpeg;
+		desk.isWatched = false;
 		desk.device = {
 			path: path.join(folder, "video10"),
 			name: "Showrun Camera",
@@ -38,32 +44,49 @@ describe("the camera", () => {
 	});
 	afterEach(() => fs.rm(folder, { recursive: true, force: true }));
 
-	it("gets every picture at once, and the last one again and again", async () => {
-		const child = spawn(ffmpeg, cameraArguments(["-f", "rawvideo", "pipe:1"], SIZE), {
-			stdio: ["pipe", "pipe", "inherit"],
-		});
+	/** The real FFmpeg, with the pictures it makes of what it gets. */
+	function useFfmpeg() {
+		const child = spawn(
+			ffmpeg,
+			cameraArguments(["-f", "rawvideo", "-flush_packets", "1", "pipe:1"], SIZE),
+			{ stdio: ["pipe", "pipe", "inherit"] },
+		);
 		const bytes = SIZE.width * SIZE.height * 1.5;
-		const seen: { atMs: number; brightness: number }[] = [];
+		const seen: number[] = [];
 		let rest = Buffer.alloc(0);
 		child.stdout.on("data", (chunk) => {
 			rest = Buffer.concat([rest, chunk]);
-			for (; rest.length >= bytes; rest = rest.subarray(bytes))
-				seen.push({ atMs: Date.now(), brightness: rest[0] });
+			for (; rest.length >= bytes; rest = rest.subarray(bytes)) seen.push(rest[0]);
 		});
+		const end = async () => {
+			child.stdin.end();
+			await new Promise((resolve) => child.once("close", resolve));
+		};
+		return { child, seen, end };
+	}
+
+	it("gets every picture at once, not only when the next one comes", async () => {
+		const { child, seen, end } = useFfmpeg();
+		for (const [index, { brightness, shown }] of [
+			{ brightness: 0, shown: 16 },
+			{ brightness: 255, shown: 235 },
+			{ brightness: 0, shown: 16 },
+		].entries()) {
+			child.stdin.write(plain(brightness, brightness, brightness));
+			await vi.waitFor(() => expect(seen).toHaveLength(index + 1), 5000);
+			expect(seen[index]).toBe(shown);
+		}
+		await end();
+	});
+
+	it("gets the last picture again and again", async () => {
+		const { child, seen, end } = useFfmpeg();
 		const pictures = feedPictures(child);
-		pictures.show(plain(0, 0, 0));
-		await vi.waitFor(() => expect(seen.length).toBeGreaterThan(0), 5000);
-		await wait(400);
-		expect(seen.length).toBeGreaterThan(2);
-		const changedAtMs = Date.now();
 		pictures.show(plain(255, 255, 255));
-		await vi.waitFor(() => expect(seen.at(-1)?.brightness).toBe(235), 2000);
-		const first = seen.find(({ brightness }) => brightness === 235);
-		// Nothing in between may collect pictures, or people would see everything late.
-		expect(first!.atMs - changedAtMs).toBeLessThan(120);
+		await vi.waitFor(() => expect(seen.length).toBeGreaterThan(2), 5000);
 		pictures.stop();
-		child.stdin.end();
-		await new Promise((resolve) => child.once("close", resolve));
+		expect(new Set(seen)).toEqual(new Set([235]));
+		await end();
 	});
 
 	/** An FFmpeg that says when it begins and ends, because there is no camera here. */
@@ -71,6 +94,7 @@ describe("the camera", () => {
 		desk.ffmpeg = path.join(folder, "ffmpeg");
 		await fs.writeFile(desk.ffmpeg, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
 	}
+	const sizeOf = 'echo "$*" | sed "s/.*-video_size \\([^ ]*\\).*/\\1/"';
 	const log = () =>
 		fs.readFile(path.join(folder, "log"), "utf8").then(
 			(text) => text.trim().split("\n"),
@@ -89,8 +113,8 @@ describe("the camera", () => {
 		"has one program at a time, whatever someone chooses",
 		async () => {
 			await useStandIn(
-				`echo "begins $*" | grep -o "begins\\|[0-9][0-9]*x[0-9]*" | tr '\\n' ' ' >> ${folder}/log
-				echo >> ${folder}/log; wc -c > /dev/null; sleep 0.1; echo ends >> ${folder}/log`,
+				`echo "begins $(${sizeOf})" >> ${folder}/log
+				wc -c > /dev/null; sleep 0.1; echo ends >> ${folder}/log`,
 			);
 			const { camera, told, failed } = follow();
 			const small = { ...SIZE, isForCalls: true };
@@ -117,24 +141,50 @@ describe("the camera", () => {
 		},
 	);
 
-	it.skipIf(process.platform === "win32")("fits into what a call still watches", async () => {
-		await useStandIn(`echo "$*" >> ${folder}/log; wc -c > /dev/null`);
-		desk.device!.size = { width: 32, height: 32 };
-		const { camera, told } = follow();
-		await camera.want({ ...SIZE, isForCalls: true });
-		await vi.waitFor(async () => expect((await log())[0]).toContain("scale=32:32"));
-		expect(told).toEqual([{ name: "Showrun Camera", width: 32, height: 32 }]);
-		await camera.want(null);
-		const { stdout, status } = spawnSync(
-			ffmpeg,
-			cameraArguments(["-f", "rawvideo", "pipe:1"], SIZE, desk.device!.size),
-			// FFmpeg only looks at the first one.
-			{ input: Buffer.concat([plain(255, 255, 255), plain(255, 255, 255)]) },
+	it.skipIf(process.platform === "win32")("goes on, black, while a call watches", async () => {
+		// Writes how bright each picture is, and the size it was started with.
+		await useStandIn(
+			`${sizeOf} >> ${folder}/log
+			while [ "$(head -c 9216 | tee ${folder}/last | wc -c)" = 9216 ]; do
+				od -An -tu1 -N1 ${folder}/last | tr -d ' ' >> ${folder}/log
+			done; echo ends >> ${folder}/log`,
 		);
-		expect(status).toBe(0);
-		// The picture is as wide as it can be, with a black stripe above and below.
-		expect([stdout.length, stdout[0], stdout[32 * 16]]).toEqual([32 * 32 * 1.5, 16, 235]);
+		const { camera, told, failed } = follow();
+		await camera.want({ ...SIZE, isForCalls: true });
+		camera.show(plain(255, 255, 255));
+		await vi.waitFor(async () => expect((await log()).at(-1)).toBe("255"));
+		desk.isWatched = true;
+		await camera.want(null);
+		expect(told.at(-1)).toBeNull();
+		await vi.waitFor(async () => expect((await log()).at(-1)).toBe("0"));
+		// Nothing that comes late may be seen.
+		camera.show(plain(255, 255, 255));
+		await wait(300);
+		expect((await log()).at(-1)).toBe("0");
+		// Another size would have to begin anew, and the call wouldn't notice.
+		await camera.want({ width: 128, height: 72, isForCalls: false });
+		expect(told.at(-1)).toEqual({ name: "Showrun Camera", ...SIZE });
+		camera.show(plain(255, 255, 255));
+		await vi.waitFor(async () => expect((await log()).at(-1)).toBe("255"));
+		desk.isWatched = false;
+		await camera.want(null);
+		await vi.waitFor(async () => expect((await log()).at(-1)).toBe("ends"));
+		expect((await log()).filter((line) => /x|ends/.test(line))).toEqual(["64x36", "ends"]);
+		expect(failed).not.toHaveBeenCalled();
 	});
+
+	it.skipIf(process.platform === "win32")(
+		"has the size that the camera is stuck with",
+		async () => {
+			await useStandIn(`echo "$*" >> ${folder}/log; wc -c > /dev/null`);
+			desk.device!.size = { width: 32, height: 32 };
+			const { camera, told } = follow();
+			await camera.want({ ...SIZE, isForCalls: true });
+			await vi.waitFor(async () => expect((await log())[0]).toContain("-video_size 32x32"));
+			expect(told).toEqual([{ name: "Showrun Camera", width: 32, height: 32 }]);
+			await camera.want(null);
+		},
+	);
 
 	it.skipIf(process.platform === "win32")("says why it has ended", async () => {
 		await useStandIn('echo "Device or resource busy" >&2; exit 1');

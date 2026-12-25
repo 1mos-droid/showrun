@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cameraSetup, findCamera } from "./cameraDevice";
+import { cameraSetup, findCamera, isWatched } from "./cameraDevice";
 
 describe.runIf(process.platform === "linux")("the camera of this computer", () => {
 	let root: string;
@@ -74,6 +74,20 @@ describe.runIf(process.platform === "linux")("the camera of this computer", () =
 			isBusy: false,
 			size: { width: 1280, height: 720 },
 		});
+	});
+
+	it("is watched when another program has it open", async () => {
+		const open = async (pid: number, file: string) => {
+			await fs.mkdir(path.join(root, `proc/${pid}/fd`), { recursive: true });
+			await fs.symlink(file, path.join(root, `proc/${pid}/fd/7`));
+		};
+		await open(20, "/dev/video10");
+		await open(30, "/dev/video1");
+		await write("proc/uptime", "1");
+		expect(await isWatched("/dev/video10", 20, root)).toBe(false);
+		expect(await isWatched("/dev/video10", undefined, root)).toBe(true);
+		await open(40, "/dev/video10");
+		expect(await isWatched("/dev/video10", 20, root)).toBe(true);
 	});
 
 	it("is one that calls can find, unless it is for OBS", async () => {
