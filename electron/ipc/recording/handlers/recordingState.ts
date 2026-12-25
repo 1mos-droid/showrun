@@ -41,6 +41,8 @@ import type { RecordingHandlerContext } from "./handlerContext";
 
 /** Live mode follows the pointer from before a recording starts until after it ends. */
 let isFollowedForLive = false;
+/** Keeps what a take knows of the pointer, before that is forgotten. */
+let keepForTake: () => void = () => undefined;
 
 /** Everything that tells where the pointer is and what its buttons do. */
 function startPointerSources() {
@@ -68,17 +70,30 @@ export function isPointerFollowedForLive() {
 	return isFollowedForLive;
 }
 
+export function beforeLiveForgets(keep: () => void) {
+	keepForTake = keep;
+}
+
 export function followPointerForLive(isOn: boolean) {
 	if (isOn === isFollowedForLive) return;
+	if (!isOn) keepForTake();
 	isFollowedForLive = isOn;
 	stopCursorCapture();
 	clearActiveCursorTelemetry();
 	resetCursorCaptureClock();
+	showAreaBorder(isOn);
 	if (!isOn) return stopPointerSources();
 	setCursorCaptureStartTimeMs(Date.now());
 	setLastLeftClick(null);
 	startPointerSources();
 	void startInteractionCapture();
+}
+
+/** Shows what part of the screen is in the picture, if only a part is. */
+function showAreaBorder(isShown: boolean) {
+	const area = isShown ? getSourceArea(selectedSource) : null;
+	if (area) showAreaRecordingBorder(area);
+	else hideAreaRecordingBorder();
 }
 
 function startRecordingCursorCapture(recordingStartedAtMs?: number, browser = false) {
@@ -119,7 +134,8 @@ export function applyRecordingState(
 	sessionLock.setRecording(ownerId, recording);
 	ownerRecovery.setUserRecording(recording, ownerId);
 	if (recording) {
-		void recordingFocus.start(selectedSource);
+		// Someone who presents looks at more than what is recorded, so nothing gets darker.
+		if (!isFollowedForLive) void recordingFocus.start(selectedSource);
 		if (
 			!isLinuxPortalCaptureActive() &&
 			(!windowsNativeCaptureActive || !isCursorCaptureActive)
@@ -141,14 +157,11 @@ export function applyRecordingState(
 	setRecordingZoomShortcutActive(recording && !isFollowedForLive);
 	if (!recording) recordingFocus.stop();
 	const source = selectedSource || { name: "Screen" };
-	const recordingArea = recording ? getSourceArea(selectedSource) : null;
-	if (recordingArea) {
-		showAreaRecordingBorder(recordingArea);
-	} else {
-		hideAreaRecordingBorder();
-	}
+	showAreaBorder(recording || isFollowedForLive);
+	// The recording bar knows live mode by its own name, and keeps those controls.
+	const isTold = !(recording && isFollowedForLive);
 	BrowserWindow.getAllWindows().forEach((window) => {
-		if (!window.isDestroyed()) {
+		if (isTold && !window.isDestroyed()) {
 			window.webContents.send("recording-state-changed", {
 				recording,
 				sourceName: source.name,

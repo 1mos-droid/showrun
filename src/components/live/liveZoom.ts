@@ -62,13 +62,20 @@ export class LiveZoom {
 		this.pace = { ...this.pace, ...pace };
 	}
 
-	add(point: ZoomPoint) {
-		const { timeMs, cx, cy } = point;
-		if (point.interactionType === "manual-zoom") {
-			if (this.isIn) this.goOut(timeMs);
-			else this.goIn(timeMs, { cx, cy }, true);
-			return;
+	/** True when someone zoomed in with the shortcut. */
+	add(point: ZoomPoint): boolean {
+		if (point.interactionType !== "manual-zoom") {
+			this.addPointer(point);
+			return false;
 		}
+		const { isIn } = this;
+		if (isIn) this.goOut(point.timeMs);
+		else this.goIn(point.timeMs, { cx: point.cx, cy: point.cy }, true);
+		return !isIn;
+	}
+
+	private addPointer(point: ZoomPoint) {
+		const { timeMs, cx, cy } = point;
 		if (isCursorPress(point)) {
 			if (point.mouseButton) this.held.add(point.mouseButton);
 			this.restsAt = { cx, cy };

@@ -344,6 +344,7 @@ const live = createLive({
 	leaveBar() {
 		if (!isAppQuitting) recordingBar?.leave();
 	},
+	isQuitting: () => isAppQuitting,
 	onStatus: (status) => {
 		if (status.phase !== "off") selectedSourceName = status.sourceName || nativeT("live");
 		applyRecordingState();

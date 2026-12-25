@@ -16,6 +16,7 @@ const desk = vi.hoisted(() => ({
 	camera: { wants: [] as unknown[], shown: [] as unknown[], needsSetup: () => undefined as void },
 	copied: "",
 	press: null as ((key: "zoom" | "hold") => void) | null,
+	markers: 0,
 }));
 
 vi.mock("electron", () => ({
@@ -50,7 +51,10 @@ vi.mock("../ipc/cursor/portalShareTracking", () => ({
 		desk.onClosed = listener;
 	},
 }));
-vi.mock("../ipc/cursor/telemetry", () => ({ isPointerKnown: () => true }));
+vi.mock("../ipc/cursor/telemetry", () => ({
+	isPointerKnown: () => true,
+	captureRecordingZoomMarker: () => ++desk.markers > 0,
+}));
 vi.mock("../ipc/recording/handlers/recordingState", () => ({
 	followPointerForLive: (isOn: boolean) => desk.followsPointer.push(isOn),
 }));
@@ -100,13 +104,22 @@ vi.mock("./liveKeys", () => ({
 
 /** A Live window as far as the main process needs one. */
 class StandIn {
-	private readonly listeners = new Map<string, () => void>();
+	private readonly listeners = new Map<string, (event?: unknown) => void>();
 	isShown = false;
 	isGone = false;
 	webContents = { id: 5, on: vi.fn(), send: vi.fn() };
 	on = (event: string, listener: () => void) => this.listeners.set(event, listener);
 	show() {
 		this.isShown = true;
+	}
+	hide() {
+		this.isShown = false;
+	}
+	/** What the desktop does when someone closes it. */
+	close() {
+		const preventDefault = vi.fn();
+		this.listeners.get("close")?.({ preventDefault });
+		if (preventDefault.mock.calls.length === 0) this.destroy();
 	}
 	isVisible = () => this.isShown;
 	isDestroyed = () => this.isGone;
@@ -131,6 +144,7 @@ describe("live mode", () => {
 		obstacle: vi.fn((): string | null => null),
 		showBar: vi.fn(),
 		leaveBar: vi.fn(),
+		isQuitting: vi.fn(() => false),
 		onStatus: vi.fn(),
 	};
 	let live: ReturnType<typeof createLive>;
@@ -148,6 +162,10 @@ describe("live mode", () => {
 		await order({ do: "share" });
 		await report({ do: "shown" });
 	}
+	async function goOnAir() {
+		await becomeReady();
+		await order({ do: "goOnAir" });
+	}
 
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -162,6 +180,7 @@ describe("live mode", () => {
 			camera: { wants: [], shown: [], needsSetup: () => undefined },
 			copied: "",
 			press: null,
+			markers: 0,
 		});
 		parts.obstacle.mockReturnValue(null);
 		live = createLive(parts);
@@ -186,10 +205,59 @@ describe("live mode", () => {
 			onAirSinceMs: expect.any(Number),
 		});
 		expect(desk.broughtForward).toEqual(["Taskbook"]);
+		await order({ do: "setOptions", options: { savesTake: false } });
 		expect(await order({ do: "stop" })).toMatchObject({ phase: "off", onAirSinceMs: null });
 		expect(opened[0].isGone).toBe(true);
 		expect(parts.leaveBar).toHaveBeenCalledTimes(1);
 		expect(live.isOn()).toBe(false);
+	});
+
+	it("waits for the take without showing the window, and leaves the rest to the editor", async () => {
+		await goOnAir();
+		expect(await order({ do: "stop" })).toMatchObject({ phase: "off" });
+		expect(opened[0]).toMatchObject({ isShown: false, isGone: false });
+		expect(live.isLiveWindow(opened[0].webContents as never)).toBe(false);
+		// It is over, so nothing else of it counts.
+		await report({ do: "sourceGone" });
+		await report({ do: "ended", opensEditor: true });
+		expect(opened[0].isGone).toBe(true);
+		expect(parts.leaveBar).not.toHaveBeenCalled();
+		await expect(report({ do: "ended", opensEditor: true })).rejects.toThrow();
+	});
+
+	it("goes back when there is no take after all, and says why", async () => {
+		await goOnAir();
+		await order({ do: "stop" });
+		await report({ do: "ended", opensEditor: false, problem: "The disk is full." });
+		expect(parts.leaveBar).toHaveBeenCalledTimes(1);
+		expect(desk.messages).toEqual(["The disk is full."]);
+	});
+
+	it("can go live again while the last take is still being saved", async () => {
+		await goOnAir();
+		await order({ do: "stop" });
+		await goOnAir();
+		expect(opened).toHaveLength(2);
+		await ask("live-report", opened[0].webContents, { do: "ended", opensEditor: true });
+		expect(opened.map(({ isGone }) => isGone)).toEqual([true, false]);
+		expect(live.isOnAir()).toBe(true);
+	});
+
+	it("saves the take too when someone closes the window, unless Showrun quits", async () => {
+		await goOnAir();
+		opened[0].close();
+		expect(live.isOn()).toBe(false);
+		expect(opened[0].isGone).toBe(false);
+		await goOnAir();
+		parts.isQuitting.mockReturnValueOnce(true);
+		opened[1].close();
+		expect(opened[1].isGone).toBe(true);
+	});
+
+	it("tells the take when someone zooms in", async () => {
+		await goOnAir();
+		await report({ do: "zoomedIn" });
+		expect(desk.markers).toBe(1);
 	});
 
 	it("doesn't begin while something is recorded", async () => {

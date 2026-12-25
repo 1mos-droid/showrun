@@ -14,7 +14,7 @@ import { readAppSetting, writeAppSetting } from "../appSettingsStore";
 import { startInteractionCapture } from "../ipc/cursor/interaction";
 import { isLinuxWaylandPointerCaptureAvailable } from "../ipc/cursor/linuxWaylandPointer";
 import { adoptWindowShareFromFrame, listenToClosedShare } from "../ipc/cursor/portalShareTracking";
-import { isPointerKnown } from "../ipc/cursor/telemetry";
+import { captureRecordingZoomMarker, isPointerKnown } from "../ipc/cursor/telemetry";
 import { plainResult } from "../ipc/plainResult";
 import { followPointerForLive } from "../ipc/recording/handlers/recordingState";
 import {
@@ -50,6 +50,8 @@ export type LiveParts = {
 	showBar(): void;
 	/** Back to where the person was before. */
 	leaveBar(): void;
+	/** Everything closes, so nothing may hold that up. */
+	isQuitting(): boolean;
 	onStatus(status: LiveStatus): void;
 };
 
@@ -68,6 +70,8 @@ export function createLive(parts: LiveParts) {
 	const offersCamera = process.platform === "linux";
 	let status: LiveStatus = { ...LIVE_OFF, options: savedOptions(), offersCamera };
 	let window: BrowserWindow | null = null;
+	/** Live windows that nobody sees any more, while they save what was recorded. */
+	const saving = new Set<BrowserWindow>();
 	let isCheck = false;
 	let pointer: ReturnType<typeof followLivePointer> | undefined;
 	let stopKeys: (() => void) | undefined;
@@ -183,16 +187,33 @@ export function createLive(parts: LiveParts) {
 		const opened = createLiveWindow();
 		window = opened;
 		// Closed by the person, it ends the same way as with the bar.
+		opened.on("close", (event) => {
+			if (window !== opened || !isTaken() || parts.isQuitting()) return;
+			event.preventDefault();
+			stop();
+		});
 		opened.on("closed", () => {
+			saving.delete(opened);
 			if (window === opened) stop();
 		});
-		opened.webContents.on("render-process-gone", () => stop(nativeT("liveEnded")));
+		opened.webContents.on("render-process-gone", () => {
+			if (saving.has(opened)) opened.destroy();
+			else stop(nativeT("liveEnded"));
+		});
 		return opened;
+	}
+
+	/** What is live is also recorded, for the editor. */
+	const isTaken = () => status.phase === "onAir" && status.options.savesTake && !isCheck;
+
+	function show(problem: string) {
+		void dialog.showMessageBox({ type: "error", title: "Showrun", message: problem });
 	}
 
 	function stop(problem?: string) {
 		if (status.phase === "off") return status;
 		const closing = window;
+		const isSaving = isTaken() && !problem && closing !== null && !closing.isDestroyed();
 		window = null;
 		stopKeys?.();
 		stopKeys = undefined;
@@ -200,12 +221,18 @@ export function createLive(parts: LiveParts) {
 		void camera.want(null);
 		forgetPointer();
 		clearPortalPicker();
+		if (isSaving) {
+			closing.hide();
+			saving.add(closing);
+		}
 		change({ ...LIVE_OFF, options: status.options, offersCamera });
+		// It says so when it is done, and until then the bar stays.
+		if (isSaving) return status;
 		if (!closing?.isDestroyed()) closing?.destroy();
 		if (!isCheck) parts.leaveBar();
 		if (problem) {
 			if (isCheck) console.error(problem);
-			else void dialog.showMessageBox({ type: "error", title: "Showrun", message: problem });
+			else show(problem);
 		}
 		return status;
 	}
@@ -246,6 +273,15 @@ export function createLive(parts: LiveParts) {
 
 	function hear(owner: BrowserWindow, report: LiveReport) {
 		switch (report.do) {
+			case "ended":
+				if (!saving.has(owner)) return;
+				if (!report.opensEditor) parts.leaveBar();
+				if (report.problem) show(report.problem);
+				owner.destroy();
+				return;
+			case "zoomedIn":
+				captureRecordingZoomMarker();
+				return;
 			case "setup": {
 				const drawsPointer =
 					process.platform !== "linux" ||
@@ -284,9 +320,11 @@ export function createLive(parts: LiveParts) {
 	);
 	ipcMain.handle("live-report", (event, report: LiveReport) =>
 		plainResult(() => {
-			if (!isTrustedRenderer(event) || !window || event.sender !== window.webContents)
+			const owner = [window, ...saving].find((each) => each?.webContents === event.sender);
+			if (!isTrustedRenderer(event) || !owner)
 				throw new Error("Only the Live window can ask this.");
-			return hear(window, report);
+			if (owner !== window && report.do !== "ended") return;
+			return hear(owner, report);
 		}),
 	);
 

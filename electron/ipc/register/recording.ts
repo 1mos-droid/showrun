@@ -13,6 +13,7 @@ import { registerNativeStart } from "../recording/handlers/nativeStart";
 import { registerRecordingFiles } from "../recording/handlers/recordingFiles";
 import {
 	applyRecordingState,
+	beforeLiveForgets,
 	beginWindowsRecordingCursorCapture,
 	isPointerFollowedForLive,
 } from "../recording/handlers/recordingState";
@@ -115,6 +116,7 @@ export function registerRecordingHandlers(
 	const streams = new RecordingFileStreams();
 	let activeBrowser: { seal: () => void; id: string; owner: number } | undefined;
 	registerRecordingFiles(streams);
+	beforeLiveForgets(() => activeBrowser?.seal());
 	ipcMain.handle("begin-windows-recording-cursor-capture", (event) => {
 		if (!isTrustedRenderer(event) || !sessionLock.isOwnedBy(event.sender.id)) {
 			throw new Error("Invalid recording cursor capture caller");

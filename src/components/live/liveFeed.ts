@@ -52,6 +52,8 @@ export class LiveFeed {
 	onEnd: (() => void) | undefined;
 	/** Told after every drawing, with how long it took. */
 	onDraw: ((canvas: HTMLCanvasElement, tookMs: number, isRepeat: boolean) => void) | undefined;
+	/** Someone zoomed in with the shortcut. */
+	onZoomIn: (() => void) | undefined;
 	/** Drawing failed. It is tried again with the next picture. */
 	onError: ((error: unknown) => void) | undefined;
 
@@ -122,7 +124,7 @@ export class LiveFeed {
 		// What someone does while the picture stands still is nobody's business.
 		if (!this.isHeld && !this.isResting)
 			for (const { atMs, ...point } of points)
-				this.zoom.add({ ...point, timeMs: atMs - this.startedAtMs });
+				if (this.zoom.add({ ...point, timeMs: atMs - this.startedAtMs })) this.onZoomIn?.();
 		const { cursorIdleHide } = this.config;
 		// The pointer fades away once it has rested for a while.
 		const fadesMs = cursorIdleHide?.enabled

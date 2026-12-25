@@ -132,8 +132,12 @@ export type LiveReport =
 	/** The picture is there. */
 	| { do: "shown" }
 	| { do: "sourceGone" }
+	/** Someone zoomed in with the key, which the editor should know too. */
+	| { do: "zoomedIn" }
 	/** Nobody wants to share anything after all, or it can't be done. */
-	| { do: "notShown"; problem?: string };
+	| { do: "notShown"; problem?: string }
+	/** After Stop: everything is saved, and the Live window can go. */
+	| { do: "ended"; opensEditor: boolean; problem?: string };
 
 export type LiveApi = {
 	order(order: LiveOrder): Promise<LiveStatus>;
