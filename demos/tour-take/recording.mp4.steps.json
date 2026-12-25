@@ -1,0 +1,613 @@
+{
+	"version": 2,
+	"target": {
+		"kind": "screen",
+		"name": "display-60",
+		"size": {
+			"width": 1280,
+			"height": 800
+		}
+	},
+	"steps": [
+		{
+			"id": "script-1",
+			"action": "chapter",
+			"note": "Record",
+			"startMs": 174,
+			"endMs": 174
+		},
+		{
+			"id": "script-2",
+			"action": "click",
+			"note": "Pick the window you want to show.",
+			"label": "Pick source",
+			"count": 1,
+			"button": "left",
+			"at": {
+				"cx": 0.429296875,
+				"cy": 0.925625
+			},
+			"box": {
+				"x": 0.40234375,
+				"y": 0.919375,
+				"width": 0.05390625,
+				"height": 0.0125
+			},
+			"startMs": 1997,
+			"endMs": 2587,
+			"pressMs": 2514
+		},
+		{
+			"id": "script-3",
+			"action": "click",
+			"label": "Taskbook",
+			"count": 1,
+			"button": "left",
+			"at": {
+				"cx": 0.3734375,
+				"cy": 0.5721875
+			},
+			"box": {
+				"x": 0.34921875,
+				"y": 0.56125,
+				"width": 0.0484375,
+				"height": 0.021875
+			},
+			"near": {
+				"text": "Windows",
+				"box": {
+					"x": 0.274609375,
+					"y": 0.504375,
+					"width": 0.039453125,
+					"height": 0.01125
+				}
+			},
+			"startMs": 4290,
+			"endMs": 4861,
+			"pressMs": 4789
+		},
+		{
+			"id": "script-4",
+			"action": "click",
+			"note": "Press Record and use your app.",
+			"label": "$y Fi Taskbook",
+			"count": 1,
+			"button": "left",
+			"at": {
+				"cx": 0.353,
+				"cy": 0.926
+			},
+			"box": {
+				"x": 0.346875,
+				"y": 0.91375,
+				"width": 0.099609375,
+				"height": 0.0375
+			},
+			"near": {
+				"text": "Row size",
+				"box": {
+					"x": 0.299609375,
+					"y": 0.8325,
+					"width": 0.05234375,
+					"height": 0.015625
+				}
+			},
+			"startMs": 5527,
+			"endMs": 6079,
+			"pressMs": 6005
+		},
+		{
+			"id": "script-5",
+			"action": "wait",
+			"startMs": 6756,
+			"endMs": 11269
+		},
+		{
+			"id": "script-6",
+			"action": "click",
+			"label": "New project",
+			"count": 1,
+			"button": "left",
+			"at": {
+				"cx": 0.802734375,
+				"cy": 0.1221875
+			},
+			"box": {
+				"x": 0.7609375,
+				"y": 0.111875,
+				"width": 0.08359375,
+				"height": 0.020625
+			},
+			"startMs": 12623,
+			"endMs": 13375,
+			"pressMs": 13301
+		},
+		{
+			"id": "script-7",
+			"action": "type",
+			"text": "Website",
+			"startMs": 13993,
+			"endMs": 14445,
+			"typedAt": {
+				"x": 0.365625,
+				"y": 0.45,
+				"width": 0.0515625,
+				"height": 0.0225
+			}
+		},
+		{
+			"id": "script-8",
+			"action": "click",
+			"label": "Create",
+			"count": 1,
+			"button": "left",
+			"at": {
+				"cx": 0.6080078125,
+				"cy": 0.5390625
+			},
+			"box": {
+				"x": 0.58515625,
+				"y": 0.53125,
+				"width": 0.045703125,
+				"height": 0.015625
+			},
+			"near": {
+				"text": "Cancel",
+				"box": {
+					"x": 0.50859375,
+					"y": 0.530625,
+					"width": 0.040625,
+					"height": 0.01625
+				}
+			},
+			"startMs": 15536,
+			"endMs": 16153,
+			"pressMs": 16081
+		},
+		{
+			"id": "script-9",
+			"action": "wait",
+			"startMs": 16850,
+			"endMs": 18067
+		},
+		{
+			"id": "script-10",
+			"action": "click",
+			"note": "Press Stop.",
+			"count": 1,
+			"button": "left",
+			"at": {
+				"cx": 0.43200000000000005,
+				"cy": 0.926
+			},
+			"near": {
+				"text": "Row size",
+				"box": {
+					"x": 0.299609375,
+					"y": 0.8325,
+					"width": 0.05234375,
+					"height": 0.015625
+				}
+			},
+			"startMs": 18259,
+			"endMs": 18878,
+			"pressMs": 18793
+		},
+		{
+			"id": "script-11",
+			"action": "chapter",
+			"note": "Edit",
+			"startMs": 18878,
+			"endMs": 18878
+		},
+		{
+			"id": "script-12",
+			"action": "wait",
+			"note": "Showrun has already added the zooms.",
+			"startMs": 19560,
+			"endMs": 24572
+		},
+		{
+			"id": "script-13",
+			"action": "click",
+			"note": "Choose how it looks.",
+			"label": "fei",
+			"count": 1,
+			"button": "left",
+			"at": {
+				"cx": 0.909,
+				"cy": 0.361
+			},
+			"box": {
+				"x": 0.8375,
+				"y": 0.33875,
+				"width": 0.090234375,
+				"height": 0.04625
+			},
+			"near": {
+				"text": "Trip to Lisbon",
+				"box": {
+					"x": 0.2265625,
+					"y": 0.360625,
+					"width": 0.049609375,
+					"height": 0.011875
+				}
+			},
+			"startMs": 25256,
+			"endMs": 26010,
+			"pressMs": 25922
+		},
+		{
+			"id": "script-14",
+			"action": "click",
+			"note": "The picture follows your clicks.",
+			"count": 1,
+			"button": "left",
+			"at": {
+				"cx": 0.501,
+				"cy": 0.7289999999999999
+			},
+			"near": {
+				"text": "0:00.0",
+				"box": {
+					"x": 0.409765625,
+					"y": 0.7225,
+					"width": 0.034765625,
+					"height": 0.011875
+				}
+			},
+			"startMs": 26960,
+			"endMs": 27659,
+			"pressMs": 27578
+		},
+		{
+			"id": "script-15",
+			"action": "wait",
+			"startMs": 28367,
+			"endMs": 35376
+		},
+		{
+			"id": "script-16",
+			"action": "chapter",
+			"note": "Export",
+			"startMs": 35376,
+			"endMs": 35376
+		},
+		{
+			"id": "script-17",
+			"action": "click",
+			"note": "Make a video, a GIF or a written guide.",
+			"label": "Export",
+			"count": 1,
+			"button": "left",
+			"at": {
+				"cx": 0.868359375,
+				"cy": 0.0340625
+			},
+			"box": {
+				"x": 0.853125,
+				"y": 0.026875,
+				"width": 0.03046875,
+				"height": 0.014375
+			},
+			"near": {
+				"text": "Shoot again",
+				"box": {
+					"x": 0.74296875,
+					"y": 0.026875,
+					"width": 0.05546875,
+					"height": 0.014375
+				}
+			},
+			"startMs": 39060,
+			"endMs": 39760,
+			"pressMs": 39689
+		},
+		{
+			"id": "script-18",
+			"action": "click",
+			"label": "HD",
+			"count": 1,
+			"button": "left",
+			"at": {
+				"cx": 0.69375,
+				"cy": 0.30625
+			},
+			"box": {
+				"x": 0.68671875,
+				"y": 0.3,
+				"width": 0.0140625,
+				"height": 0.0125
+			},
+			"near": {
+				"text": "Resolution",
+				"box": {
+					"x": 0.633984375,
+					"y": 0.255,
+					"width": 0.052734375,
+					"height": 0.013125
+				}
+			},
+			"startMs": 41549,
+			"endMs": 42129,
+			"pressMs": 42057
+		},
+		{
+			"id": "script-19",
+			"action": "click",
+			"label": "Export Video",
+			"count": 1,
+			"button": "left",
+			"at": {
+				"cx": 0.765234375,
+				"cy": 0.590625
+			},
+			"box": {
+				"x": 0.72890625,
+				"y": 0.581875,
+				"width": 0.07265625,
+				"height": 0.0175
+			},
+			"startMs": 43719,
+			"endMs": 44264,
+			"pressMs": 44189
+		},
+		{
+			"id": "script-20",
+			"action": "wait",
+			"startMs": 44972,
+			"endMs": 89985
+		},
+		{
+			"id": "script-21",
+			"action": "click",
+			"label": "Save",
+			"count": 1,
+			"button": "left",
+			"at": {
+				"cx": 0.899609375,
+				"cy": 0.96375
+			},
+			"box": {
+				"x": 0.88828125,
+				"y": 0.9575,
+				"width": 0.02265625,
+				"height": 0.0125
+			},
+			"near": {
+				"text": "Cancel",
+				"box": {
+					"x": 0.81328125,
+					"y": 0.9575,
+					"width": 0.033203125,
+					"height": 0.0125
+				}
+			},
+			"startMs": 98311,
+			"endMs": 98907,
+			"pressMs": 98825
+		},
+		{
+			"id": "script-22",
+			"action": "wait",
+			"note": "Ready to share.",
+			"startMs": 99578,
+			"endMs": 102592
+		}
+	],
+	"labelsRead": true,
+	"still": [
+		{
+			"startMs": 0,
+			"endMs": 2017
+		},
+		{
+			"startMs": 2550,
+			"endMs": 2800
+		},
+		{
+			"startMs": 3100,
+			"endMs": 4300
+		},
+		{
+			"startMs": 4850,
+			"endMs": 5550
+		},
+		{
+			"startMs": 6050,
+			"endMs": 9000
+		},
+		{
+			"startMs": 9350,
+			"endMs": 12654
+		},
+		{
+			"startMs": 13350,
+			"endMs": 14000
+		},
+		{
+			"startMs": 14050,
+			"endMs": 14300
+		},
+		{
+			"startMs": 14350,
+			"endMs": 15550
+		},
+		{
+			"startMs": 16150,
+			"endMs": 18285
+		},
+		{
+			"startMs": 22900,
+			"endMs": 25289
+		},
+		{
+			"startMs": 26100,
+			"endMs": 26990
+		},
+		{
+			"startMs": 37600,
+			"endMs": 39091
+		},
+		{
+			"startMs": 39600,
+			"endMs": 39900
+		},
+		{
+			"startMs": 40150,
+			"endMs": 41583
+		},
+		{
+			"startMs": 42350,
+			"endMs": 43748
+		},
+		{
+			"startMs": 44600,
+			"endMs": 45700
+		},
+		{
+			"startMs": 45750,
+			"endMs": 47650
+		},
+		{
+			"startMs": 47700,
+			"endMs": 49350
+		},
+		{
+			"startMs": 49400,
+			"endMs": 52750
+		},
+		{
+			"startMs": 52800,
+			"endMs": 55300
+		},
+		{
+			"startMs": 55450,
+			"endMs": 56200
+		},
+		{
+			"startMs": 56250,
+			"endMs": 56500
+		},
+		{
+			"startMs": 56550,
+			"endMs": 62400
+		},
+		{
+			"startMs": 62450,
+			"endMs": 63050
+		},
+		{
+			"startMs": 63100,
+			"endMs": 64650
+		},
+		{
+			"startMs": 65350,
+			"endMs": 66950
+		},
+		{
+			"startMs": 67000,
+			"endMs": 69650
+		},
+		{
+			"startMs": 69700,
+			"endMs": 70000
+		},
+		{
+			"startMs": 70050,
+			"endMs": 71850
+		},
+		{
+			"startMs": 71900,
+			"endMs": 72250
+		},
+		{
+			"startMs": 72300,
+			"endMs": 72650
+		},
+		{
+			"startMs": 72700,
+			"endMs": 74300
+		},
+		{
+			"startMs": 74350,
+			"endMs": 74750
+		},
+		{
+			"startMs": 75000,
+			"endMs": 75350
+		},
+		{
+			"startMs": 75650,
+			"endMs": 79150
+		},
+		{
+			"startMs": 79200,
+			"endMs": 79450
+		},
+		{
+			"startMs": 79500,
+			"endMs": 79750
+		},
+		{
+			"startMs": 79800,
+			"endMs": 81400
+		},
+		{
+			"startMs": 81450,
+			"endMs": 84000
+		},
+		{
+			"startMs": 84700,
+			"endMs": 84950
+		},
+		{
+			"startMs": 85100,
+			"endMs": 85950
+		},
+		{
+			"startMs": 86000,
+			"endMs": 86450
+		},
+		{
+			"startMs": 87150,
+			"endMs": 88650
+		},
+		{
+			"startMs": 88700,
+			"endMs": 88950
+		},
+		{
+			"startMs": 89450,
+			"endMs": 90950
+		},
+		{
+			"startMs": 91000,
+			"endMs": 91450
+		},
+		{
+			"startMs": 91900,
+			"endMs": 93350
+		},
+		{
+			"startMs": 93400,
+			"endMs": 93800
+		},
+		{
+			"startMs": 94500,
+			"endMs": 95350
+		},
+		{
+			"startMs": 95600,
+			"endMs": 97250
+		},
+		{
+			"startMs": 97550,
+			"endMs": 98330
+		},
+		{
+			"startMs": 99050,
+			"endMs": 104100
+		}
+	]
+}

@@ -10,8 +10,8 @@
 Showrun records polished demo videos of your desktop, and can perform them again. When your app changes, press **Shoot again**: Showrun plays the same steps in the new version and gives you the same video with the same zooms, cuts and notes.
 
 <p align="center">
-  <a href="./demos/showrun.mp4"><img src="./demos/showrun.gif" alt="A demo of an app is out of date. One click on Shoot again plays its steps in the new version of the app. A button has a new name, so Showrun asks. The new video has the same zooms and text." /></a><br>
-  <sub>Showrun recorded this itself, from <a href="./demos/showrun.yaml">a short script</a>. <a href="./demos/README.md">How it was made</a></sub>
+  <a href="./demos/tour.mp4"><img src="./demos/tour.gif" alt="Someone picks a window, presses Record, creates a project in the app and presses Stop. Showrun's editor opens with two zooms already in place. They choose another background, play the video, which zooms in where they clicked, and export it." /></a><br>
+  <sub>Showrun recorded this itself, from <a href="./demos/tour.yaml">a short script</a>. <a href="./demos/README.md">How it was made</a></sub>
 </p>
 
 You can record a demo yourself, or let an AI agent run the show: the agent sees the screen, glides the cursor, clicks and types, and Showrun records it all with automatic zooms, cursor effects, backgrounds and annotations.
@@ -32,6 +32,16 @@ Showrun is free to use, also at work.
 - **Webcam overlays, backgrounds and frames.**
 - **Annotations, captions and trimming** in the built-in editor.
 - **Exports** to MP4 and GIF.
+
+## Shoot a demo again
+
+Your app has changed, and the demo is out of date. One click on **Shoot again** plays the same steps in the new version:
+
+<p align="center">
+  <a href="./demos/showrun.mp4"><img src="./demos/showrun.gif" alt="A demo of an app is out of date. One click on Shoot again plays its steps in the new version of the app. A button has a new name, so Showrun asks. The new video has the same zooms and text." /></a>
+</p>
+
+Or keep the steps in a file beside your code and run `showrun shoot demo.yaml`. [Demo scripts](./docs/demo-scripts.md) says how.
 
 ## Let an agent record a demo
 

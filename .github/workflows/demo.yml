@@ -1,6 +1,6 @@
-name: Showrun's own demo
+name: Showrun's own demos
 
-# Shoots demos/showrun.yaml with the Showrun of this commit, so the video in the README
+# Shoots the scripts in demos/ with the Showrun of this commit, so the videos in the README
 # can always be made again. demos/README.md says how to do it on your own computer.
 on:
   release:
@@ -14,6 +14,10 @@ jobs:
   demo:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        demo: [tour, showrun]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,16 +38,16 @@ jobs:
       - name: Shoot the demo
         uses: ./.github/actions/shoot
         with:
-          script: demos/showrun.yaml
-          start: demos/stage.sh
+          script: demos/${{ matrix.demo }}.yaml
+          start: demos/stage.sh ${{ matrix.demo }}
           screen: 1280x800
           showrun: demos/this-showrun.sh
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: showrun-demo
+          name: showrun-demo-${{ matrix.demo }}
           path: |
-            demos/showrun*.mp4
-            demos/showrun*.gif
-            demos/showrun-problem.png
+            demos/${{ matrix.demo }}*.mp4
+            demos/${{ matrix.demo }}*.gif
+            demos/${{ matrix.demo }}-problem.png
           if-no-files-found: ignore

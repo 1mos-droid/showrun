@@ -1,0 +1,62 @@
+# What Showrun does, from a click on Record to the finished video. Showrun records
+# this itself. README.md in this folder says how to make it.
+
+record: screen
+
+look: tour.showrun
+
+steps:
+  - chapter: Record
+  - click: Pick source
+    note: Pick the window you want to show.
+  - click: Taskbook
+    near: Windows
+  # The red button.
+  - click:
+    at: 35.3% 92.6%
+    note: Press Record and use your app.
+  # Showrun counts to three.
+  - wait: 4.5s
+  - click: New project
+  - type: Website
+  - click: Create
+    near: Cancel
+  - wait: 1.2s
+  # The red square.
+  - click:
+    at: 43.2% 92.6%
+    note: Press Stop.
+
+  - chapter: Edit
+  - wait: 5s
+    note: Showrun has already added the zooms.
+  # An orange background.
+  - click:
+    at: 90.9% 36.1%
+    note: Choose how it looks.
+  # Play.
+  - click:
+    at: 50.1% 72.9%
+    note: The picture follows your clicks.
+  - wait: 7s
+
+  - chapter: Export
+  - click: Export
+    near: Shoot again
+    note: Make a video, a GIF or a written guide.
+  - click: HD
+    near: Resolution
+  - click: Export Video
+  - wait: 45s
+  # The system's own window for saving a file.
+  - click: Save
+    near: Cancel
+  - wait: 3s
+    note: Ready to share.
+
+outputs:
+  - file: tour.mp4
+    size: 720p
+  # GitHub shows pictures up to 10 MB.
+  - file: tour.gif
+    size: small
