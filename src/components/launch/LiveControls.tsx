@@ -33,22 +33,29 @@ function OnAirTime({ sinceMs }: { sinceMs: number }) {
 	);
 }
 
-function LiveSettings({ options }: { options: LiveOptions }) {
+const SETTINGS = { savesTake: "savesTake", isForObs: "forObs", isQuiet: "quiet" } as const;
+
+function LiveSettings({ options, notifications }: LiveStatus) {
 	const t = useScopedT("live");
 	const { isOpen, requestOpen, requestClose } = useLaunchPopoverCoordinator();
 	return (
 		<HudMenu
 			open={isOpen("live")}
 			onOpenChange={(isWanted) => (isWanted ? requestOpen("live") : requestClose("live"))}
-			items={(["savesTake", "isForObs"] as const).map((id) => ({
-				kind: "check",
-				id,
-				label: t(id === "savesTake" ? "savesTake" : "forObs"),
-				checked: options[id],
-			}))}
+			items={(Object.keys(SETTINGS) as (keyof LiveOptions)[])
+				.filter((id) => id !== "isQuiet" || notifications !== "unknown")
+				.map((id) => ({
+					kind: "check",
+					id,
+					label: t(SETTINGS[id]),
+					checked: options[id],
+				}))}
 			onSelect={(id) => {
-				if (id === "savesTake" || id === "isForObs")
-					order({ do: "setOptions", options: { [id]: !options[id] } });
+				if (id in SETTINGS)
+					order({
+						do: "setOptions",
+						options: { [id]: !options[id as keyof LiveOptions] },
+					});
 			}}
 			label={t("settings")}
 			tooltip={t("settings")}
@@ -72,7 +79,7 @@ export function LiveControls({
 	onChoose: () => void;
 }) {
 	const t = useScopedT("live");
-	const { phase, sourceName, isSourceGone, isHeld, onAirSinceMs, options, keys } = status;
+	const { phase, sourceName, isSourceGone, isHeld, onAirSinceMs, keys } = status;
 	const { isBlurring } = status;
 	const stop = () => order({ do: "stop" });
 
@@ -149,7 +156,7 @@ export function LiveControls({
 						<EyeSlash className="size-5" />
 					</Button>
 				</HudTooltip>
-				<LiveSettings options={options} />
+				<LiveSettings {...status} />
 				<span aria-hidden="true" className={styles.sourceDivider} />
 				<HudTooltip label={t("stopAbout")}>
 					<Button

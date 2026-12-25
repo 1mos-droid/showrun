@@ -13,15 +13,18 @@
 	"hold": "Beeld stilzetten",
 	"keyHold": "{{key}} zet het beeld stil.",
 	"keyZoom": "{{key}} zoomt in en uit.",
+	"notificationsOn": "Meldingen kunnen in beeld komen. Zet eerst Niet storen aan.",
 	"obsSound": "Het beeld komt 0,7 seconde later. Geef je geluid in OBS een synchronisatieverschil van 700 ms.",
 	"onAir": "In de uitzending",
 	"onHold": "In de wacht",
 	"opening": "Live-venster openen…",
+	"quiet": "Geen meldingen",
 	"ready": "Klaar",
 	"savesTake": "Opname bewaren",
 	"settings": "Live-instellingen",
 	"sourceGone": "Wat je liet zien is gesloten. Alleen de achtergrond is te zien.",
 	"stop": "Stoppen",
 	"stopAbout": "Live-modus stoppen",
+	"wholeScreen": "Je deelt een heel scherm. Staat dit venster daarop, verplaats het dan naar een ander scherm of werkblad.",
 	"windowHint": "Deel in je gesprek of in OBS het venster ‘Showrun Live’. Druk daarna op In de uitzending gaan in de opnamebalk."
 }

@@ -30,6 +30,7 @@ import { keepDrawn } from "./hyprlandLive";
 import { listenToLiveKeys } from "./liveKeys";
 import { followLivePointer } from "./livePointerSource";
 import { createLiveWindow, LIVE_TITLE } from "./liveWindow";
+import { followQuiet } from "./quiet";
 
 // Live mode, seen from the main process: how far it is, the Live window, and
 // what that window can't know by itself, such as where the pointer is.
@@ -48,11 +49,10 @@ export type LiveParts = {
 
 function savedOptions(): LiveOptions {
 	const saved = readAppSetting(OPTIONS_SETTING) as Partial<LiveOptions> | undefined;
-	const { savesTake, isForObs } = LIVE_OFF.options;
-	return {
-		savesTake: typeof saved?.savesTake === "boolean" ? saved.savesTake : savesTake,
-		isForObs: typeof saved?.isForObs === "boolean" ? saved.isForObs : isForObs,
-	};
+	const options = { ...LIVE_OFF.options };
+	for (const name of Object.keys(options) as (keyof LiveOptions)[])
+		if (typeof saved?.[name] === "boolean") options[name] = saved[name];
+	return options;
 }
 
 const usesHyprland = () =>
@@ -64,6 +64,7 @@ export function createLive(parts: LiveParts) {
 	let isCheck = false;
 	let pointer: ReturnType<typeof followLivePointer> | undefined;
 	let stopKeys: (() => void) | undefined;
+	const wantQuiet = followQuiet((notifications) => change({ notifications }));
 
 	function change(changes: Partial<LiveStatus>) {
 		status = { ...status, ...changes };
@@ -95,6 +96,7 @@ export function createLive(parts: LiveParts) {
 				findPortalDisplayForFrame(frame, getScreen().getAllDisplays()),
 			);
 		}
+		change({ isWholeScreen: isMonitor || Boolean(selectedSource?.id?.startsWith("screen:")) });
 		// Not every version of Hyprland's portal says that a window was closed.
 		listenToClosedShare(loseSource);
 		followPointerForLive(true);
@@ -139,6 +141,7 @@ export function createLive(parts: LiveParts) {
 		window = null;
 		stopKeys?.();
 		stopKeys = undefined;
+		wantQuiet(null);
 		forgetPointer();
 		clearPortalPicker();
 		change({ ...LIVE_OFF, options: status.options });
@@ -180,6 +183,8 @@ export function createLive(parts: LiveParts) {
 			case "setOptions": {
 				const options = { ...status.options, ...order.options };
 				writeAppSetting(OPTIONS_SETTING, options);
+				if (status.phase === "ready" || status.phase === "onAir")
+					wantQuiet(options.isQuiet);
 				return change({ options });
 			}
 			case "stop":
@@ -200,7 +205,10 @@ export function createLive(parts: LiveParts) {
 				return followPointer(owner, report.share);
 			case "shown":
 				if (status.phase === "opening") change({ phase: "ready" });
-				if (!isCheck) stopKeys ??= listenToLiveKeys(press, (keys) => change({ keys }));
+				if (!isCheck) {
+					stopKeys ??= listenToLiveKeys(press, (keys) => change({ keys }));
+					wantQuiet(status.options.isQuiet);
+				}
 				if (owner.isVisible()) return;
 				owner.show();
 				// Out of sight, Hyprland would stop drawing it. The check tries that too.

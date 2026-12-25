@@ -13,15 +13,18 @@
 	"hold": "Figer l’image",
 	"keyHold": "{{key}} fige l’image.",
 	"keyZoom": "{{key}} zoome et dézoome.",
+	"notificationsOn": "Des notifications peuvent apparaître dans l’image. Activez d’abord Ne pas déranger.",
 	"obsSound": "L’image a 0,7 seconde de retard. Dans OBS, donnez à votre son un décalage de synchronisation de 700 ms.",
 	"onAir": "À l’antenne",
 	"onHold": "En attente",
 	"opening": "Ouverture de la fenêtre en direct…",
+	"quiet": "Aucune notification",
 	"ready": "Prêt",
 	"savesTake": "Enregistrer la prise",
 	"settings": "Réglages du direct",
 	"sourceGone": "Ce que vous montriez est fermé. On ne voit que l’arrière-plan.",
 	"stop": "Arrêter",
 	"stopAbout": "Arrêter le direct",
+	"wholeScreen": "Vous partagez un écran entier. Si cette fenêtre s’y trouve, déplacez-la vers un autre écran ou espace de travail.",
 	"windowHint": "Dans votre appel ou dans OBS, partagez la fenêtre « Showrun Live ». Cliquez ensuite sur Passer à l’antenne dans la barre d’enregistrement."
 }

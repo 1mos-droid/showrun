@@ -49,6 +49,8 @@ export type LiveOptions = {
 	savesTake: boolean;
 	/** The picture is a little late, so the camera can set off before a click. */
 	isForObs: boolean;
+	/** No notifications while live, where Showrun knows how to do that. */
+	isQuiet: boolean;
 };
 
 /** What the keyboard can do from anywhere while live mode is on. */
@@ -77,6 +79,10 @@ export type LiveStatus = {
 	/** On the computer's clock, in milliseconds. */
 	onAirSinceMs: number | null;
 	options: LiveOptions;
+	/** Notifications of other apps. Unknown where Showrun can't turn them off. */
+	notifications: "on" | "off" | "unknown";
+	/** A whole screen is shared. The Live window may be on it as well, and notifications. */
+	isWholeScreen: boolean;
 	/** The keys that work now, as people know them. */
 	keys: Partial<Record<LiveKey, string>>;
 };
@@ -89,7 +95,9 @@ export const LIVE_OFF: LiveStatus = {
 	isHeld: false,
 	isBlurring: false,
 	onAirSinceMs: null,
-	options: { savesTake: true, isForObs: false },
+	options: { savesTake: true, isForObs: false, isQuiet: true },
+	notifications: "unknown",
+	isWholeScreen: false,
 	keys: {},
 };
 

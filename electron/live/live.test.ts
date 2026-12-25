@@ -12,6 +12,7 @@ const desk = vi.hoisted(() => ({
 	messages: [] as string[],
 	broughtForward: [] as string[],
 	onClosed: null as (() => void) | null,
+	quiet: [] as (boolean | null)[],
 	press: null as ((key: "zoom" | "hold") => void) | null,
 }));
 
@@ -61,6 +62,9 @@ vi.mock("./livePointerSource", () => ({
 		stop: () => undefined,
 		zoomPoint: () => ({ atMs: 7, cx: 0.2, cy: 0.3, interactionType: "manual-zoom" }),
 	}),
+}));
+vi.mock("./quiet", () => ({
+	followQuiet: () => (isWanted: boolean | null) => desk.quiet.push(isWanted),
 }));
 vi.mock("./liveKeys", () => ({
 	listenToLiveKeys(onKey: (key: LiveKey) => void, onReady: (labels: object) => void) {
@@ -128,7 +132,13 @@ describe("live mode", () => {
 		opened.length = 0;
 		desk.settings.clear();
 		desk.source = { id: "window:7:0", name: "Taskbook" };
-		Object.assign(desk, { followsPointer: [], messages: [], broughtForward: [], press: null });
+		Object.assign(desk, {
+			followsPointer: [],
+			messages: [],
+			broughtForward: [],
+			quiet: [],
+			press: null,
+		});
 		parts.obstacle.mockReturnValue(null);
 		live = createLive(parts);
 	});
@@ -224,6 +234,30 @@ describe("live mode", () => {
 		expect(await order({ do: "hold", isHeld: true })).toMatchObject({ isHeld: false });
 		await order({ do: "goOnAir" });
 		expect(await order({ do: "hold", isHeld: true })).toMatchObject({ isHeld: true });
+	});
+
+	it("has no notifications as long as it is on, unless someone wants them", async () => {
+		await becomeReady();
+		await order({ do: "goOnAir" });
+		expect(desk.quiet).toEqual([true]);
+		await order({ do: "setOptions", options: { isQuiet: false } });
+		await order({ do: "stop" });
+		await order({ do: "setOptions", options: { isForObs: true } });
+		expect(desk.quiet).toEqual([true, false, null]);
+	});
+
+	it("tells whether a whole screen is shared", async () => {
+		const follow = (isMonitor: boolean) =>
+			report({ do: "followPointer", share: { isMonitor, frame: { width: 9, height: 9 } } });
+		await order({ do: "start" });
+		await order({ do: "share" });
+		await follow(false);
+		expect(await order({ do: "status" })).toMatchObject({ isWholeScreen: false });
+		await follow(true);
+		expect(await order({ do: "status" })).toMatchObject({ isWholeScreen: true });
+		desk.source = { id: "screen:1:0", name: "Screen 1" };
+		await follow(false);
+		expect(await order({ do: "stop" })).toMatchObject({ isWholeScreen: false });
 	});
 
 	it("only lets someone draw boxes before anybody looks", async () => {

@@ -13,15 +13,18 @@
 	"hold": "定格畫面",
 	"keyHold": "按 {{key}} 定格畫面。",
 	"keyZoom": "按 {{key}} 放大或縮小。",
+	"notificationsOn": "畫面中可能會出現通知。請先開啟勿擾模式。",
 	"obsSound": "畫面延遲 0.7 秒。請在 OBS 中將聲音的同步偏移設為 700 毫秒。",
 	"onAir": "直播中",
 	"onHold": "已定格",
 	"opening": "正在開啟直播視窗…",
+	"quiet": "不顯示通知",
 	"ready": "準備就緒",
 	"savesTake": "儲存錄影",
 	"settings": "直播設定",
 	"sourceGone": "你展示的視窗已關閉，觀眾只看得到背景。",
 	"stop": "停止",
 	"stopAbout": "停止直播模式",
+	"wholeScreen": "你正在分享整個螢幕。如果此視窗在該螢幕上，請把它移到其他螢幕或工作區。",
 	"windowHint": "在通話或 OBS 中分享「Showrun Live」視窗，然後在錄製列按下「開播」。"
 }

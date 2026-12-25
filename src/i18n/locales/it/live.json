@@ -13,15 +13,18 @@
 	"hold": "Blocca l’immagine",
 	"keyHold": "{{key}} blocca l’immagine.",
 	"keyZoom": "{{key}} ingrandisce e riduce.",
+	"notificationsOn": "Nell’immagine possono comparire notifiche. Attiva prima Non disturbare.",
 	"obsSound": "L’immagine è in ritardo di 0,7 secondi. In OBS assegna all’audio un offset di sincronizzazione di 700 ms.",
 	"onAir": "In onda",
 	"onHold": "In attesa",
 	"opening": "Apertura della finestra Live…",
+	"quiet": "Nessuna notifica",
 	"ready": "Pronto",
 	"savesTake": "Salva la ripresa",
 	"settings": "Impostazioni della diretta",
 	"sourceGone": "Ciò che mostravi è stato chiuso. Si vede solo lo sfondo.",
 	"stop": "Ferma",
 	"stopAbout": "Ferma la diretta",
+	"wholeScreen": "Condividi uno schermo intero. Se questa finestra si trova lì, spostala su un altro schermo o spazio di lavoro.",
 	"windowHint": "Nella chiamata o in OBS condividi la finestra “Showrun Live”. Poi premi Vai in onda nella barra di registrazione."
 }

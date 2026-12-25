@@ -73,6 +73,10 @@ export function LiveWindow() {
 					{status.keys.hold && (
 						<p>{t("keyHold", undefined, { key: status.keys.hold })}</p>
 					)}
+					{status.isWholeScreen && <p>{t("wholeScreen")}</p>}
+					{status.isWholeScreen && status.notifications !== "off" && (
+						<p>{t("notificationsOn")}</p>
+					)}
 				</div>
 			)}
 		</main>

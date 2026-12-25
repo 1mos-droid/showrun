@@ -23,8 +23,9 @@
 /* Charcoal in every theme, like the recording bar that it points to. */
 .hint {
 	grid-area: 1 / 1;
-	align-self: end;
-	margin-bottom: 24px;
+	/* The recording bar can lie over the lower part of this window. */
+	align-self: start;
+	margin-top: 24px;
 	padding: 10px 16px;
 	border: 1px solid oklch(100% 0 0 / 0.11);
 	border-radius: 8px;
@@ -38,7 +39,7 @@
 /* Everything under the pointer has to stay in sight while someone draws. */
 p.hint {
 	z-index: 1;
-	margin-bottom: 8px;
+	margin-top: 8px;
 	pointer-events: none;
 }
 

@@ -13,15 +13,18 @@
 	"hold": "Congelar a imagem",
 	"keyHold": "{{key}} congela a imagem.",
 	"keyZoom": "{{key}} aproxima e afasta.",
+	"notificationsOn": "Notificações podem aparecer na imagem. Ative antes o Não Perturbe.",
 	"obsSound": "A imagem está 0,7 segundo atrasada. No OBS, dê ao seu áudio um deslocamento de sincronização de 700 ms.",
 	"onAir": "No ar",
 	"onHold": "Em espera",
 	"opening": "Abrindo a janela ao vivo…",
+	"quiet": "Sem notificações",
 	"ready": "Pronto",
 	"savesTake": "Salvar a gravação",
 	"settings": "Ajustes do ao vivo",
 	"sourceGone": "O que você mostrava foi fechado. Só o fundo aparece.",
 	"stop": "Parar",
 	"stopAbout": "Parar o modo ao vivo",
+	"wholeScreen": "Você está compartilhando uma tela inteira. Se esta janela estiver nela, mova-a para outra tela ou área de trabalho.",
 	"windowHint": "Na chamada ou no OBS, compartilhe a janela “Showrun Live”. Depois clique em Entrar no ar na barra de gravação."
 }

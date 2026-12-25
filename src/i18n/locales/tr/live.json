@@ -13,15 +13,18 @@
 	"hold": "Görüntüyü dondur",
 	"keyHold": "{{key}} görüntüyü dondurur.",
 	"keyZoom": "{{key}} yakınlaştırır ve uzaklaştırır.",
+	"notificationsOn": "Görüntüde bildirimler çıkabilir. Önce Rahatsız Etme’yi aç.",
 	"obsSound": "Görüntü 0,7 saniye gecikmeli. OBS’de sesinize 700 ms eşitleme farkı verin.",
 	"onAir": "Yayında",
 	"onHold": "Beklemede",
 	"opening": "Canlı pencere açılıyor…",
+	"quiet": "Bildirim yok",
 	"ready": "Hazır",
 	"savesTake": "Çekimi kaydet",
 	"settings": "Canlı ayarları",
 	"sourceGone": "Gösterdiğiniz pencere kapandı. Yalnızca arka plan görünüyor.",
 	"stop": "Durdur",
 	"stopAbout": "Canlı modu durdur",
+	"wholeScreen": "Ekranın tamamını paylaşıyorsun. Bu pencere o ekrandaysa başka bir ekrana veya çalışma alanına taşı.",
 	"windowHint": "Aramanızda veya OBS’de “Showrun Live” penceresini paylaşın. Ardından kayıt çubuğunda Yayına gir’e basın."
 }

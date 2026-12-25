@@ -13,15 +13,18 @@
 	"hold": "Bild anhalten",
 	"keyHold": "{{key}} hält das Bild an.",
 	"keyZoom": "{{key}} zoomt heran und wieder weg.",
+	"notificationsOn": "Benachrichtigungen können im Bild auftauchen. Schalte vorher „Nicht stören“ ein.",
 	"obsSound": "Das Bild kommt 0,7 Sekunden später. Gib deinem Ton in OBS einen Sync-Versatz von 700 ms.",
 	"onAir": "Auf Sendung",
 	"onHold": "Angehalten",
 	"opening": "Live-Fenster wird geöffnet…",
+	"quiet": "Keine Benachrichtigungen",
 	"ready": "Bereit",
 	"savesTake": "Aufnahme speichern",
 	"settings": "Live-Einstellungen",
 	"sourceGone": "Was du gezeigt hast, ist geschlossen. Zu sehen ist nur der Hintergrund.",
 	"stop": "Beenden",
 	"stopAbout": "Live-Modus beenden",
+	"wholeScreen": "Du teilst einen ganzen Bildschirm. Liegt dieses Fenster darauf, verschiebe es auf einen anderen Bildschirm oder Arbeitsbereich.",
 	"windowHint": "Teile im Anruf oder in OBS das Fenster „Showrun Live“. Drücke dann in der Aufnahmeleiste auf „Auf Sendung gehen“."
 }

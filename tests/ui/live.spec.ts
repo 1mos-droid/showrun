@@ -23,7 +23,9 @@ async function open(page: Page, windowType: string, first: Partial<LiveStatus> =
 				isHeld: false,
 				isBlurring: false,
 				onAirSinceMs: null,
-				options: { savesTake: true, isForObs: false },
+				options: { savesTake: true, isForObs: false, isQuiet: true },
+				notifications: "off",
+				isWholeScreen: false,
 				keys: {},
 				...changes,
 			};
@@ -137,11 +139,14 @@ test("someone draws boxes over what nobody should read", async ({ page }) => {
 	await page.mouse.move(...place(0.7, 0.8));
 	await page.mouse.down();
 	await page.mouse.move(...place(0.3, 0.2), { steps: 4 });
-	await page.mouse.up();
-	await expect(boxes).toHaveCount(1);
-	const box = (await boxes.boundingBox())!;
-	expect((box.x - x) / width).toBeCloseTo(0.3, 1);
-	expect(box.width / width).toBeCloseTo(0.4, 1);
+	// It is there while it is drawn, and afterwards.
+	for (const step of [() => undefined, () => page.mouse.up()]) {
+		await step();
+		await expect(boxes).toHaveCount(1);
+		const box = (await boxes.boundingBox())!;
+		expect((box.x - x) / width).toBeCloseTo(0.3, 1);
+		expect(box.width / width).toBeCloseTo(0.4, 1);
+	}
 	await expect.poll(contrast).toBeLessThan(60);
 
 	// On air, only the blur is left.
