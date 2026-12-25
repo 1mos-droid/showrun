@@ -1393,7 +1393,11 @@ export function registerProjectHandlers(onEditorOpen?: (sender: Electron.WebCont
 				}
 			}
 
-			return { success: true, webcamPath: nextSession.webcamPath ?? null };
+			return {
+				success: true,
+				webcamPath: nextSession.webcamPath ?? null,
+				blurredAreas: nextSession.blurredAreas,
+			};
 		},
 	);
 

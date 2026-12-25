@@ -284,12 +284,14 @@ export function useInitialEditorSource({
 					return;
 				}
 				const sourcePath = fromFileUrl(currentVideo.path);
+				// The file still shows what was hidden while it was live.
+				const recorded = await window.electronAPI.getCurrentRecordingSession?.();
 				project.setVideoSourcePath(sourcePath);
 				project.setVideoPath(await resolveVideoUrl(sourcePath));
 				project.setCurrentProjectPath(null);
 				project.setLastSavedSnapshot(null);
 				resetSourceScopedEditorState();
-				applySessionPresentation(null);
+				applySessionPresentation({ blurredAreas: recorded?.session?.blurredAreas });
 				appearance.setWebcam((previous) => ({
 					...previous,
 					visibleRanges: undefined,

@@ -990,7 +990,11 @@ interface Window {
 				/** What was blurred while the take was live. */
 				blurredAreas?: import("../src/shared/blurredAreas").BlurredArea[];
 			},
-		) => Promise<{ success: boolean; webcamPath: string | null }>;
+		) => Promise<{
+			success: boolean;
+			webcamPath: string | null;
+			blurredAreas?: import("../src/shared/blurredAreas").BlurredArea[];
+		}>;
 		setCurrentRecordingSession: (
 			session: {
 				videoPath: string;
