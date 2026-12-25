@@ -111,6 +111,7 @@ test(
 			results.push(result);
 			console.log(`${result.ok ? "ok  " : "FAIL"} ${name}: ${result.detail}`);
 			await writeFile(path.join(out, "report.json"), JSON.stringify(results, null, "\t"));
+			if (!result.ok) await photographScreen(`failed-${results.length}`);
 		}
 
 		const taskbook = await startTaskbook(work);
@@ -123,6 +124,20 @@ test(
 		await wait(1500);
 		const order = (wish) => bar.evaluate((it) => window.electronAPI.live.order(it), wish);
 		const status = () => order({ do: "status" });
+
+		/** Everything on the screen, to understand what went wrong. */
+		async function photographScreen(name) {
+			const png = await showrun.app
+				.evaluate(async ({ desktopCapturer }) => {
+					const [screen] = await desktopCapturer.getSources({
+						types: ["screen"],
+						thumbnailSize: { width: 1280, height: 800 },
+					});
+					return screen?.thumbnail.toPNG().toString("base64");
+				})
+				.catch(() => undefined);
+			if (png) await writeFile(path.join(out, `${name}.png`), Buffer.from(png, "base64"));
+		}
 
 		/** What people see now, as a file, and in grey to compare it. */
 		async function look(name) {
@@ -138,27 +153,6 @@ test(
 			return readPicture(file);
 		}
 
-		let live;
-		await check("goes live with a window", async () => {
-			await order({ do: "start" });
-			const picker = await showrun.window("windowType=source-selector").catch(async () => {
-				await bar.evaluate(() => window.electronAPI.openSourceSelector());
-				return showrun.window("windowType=source-selector");
-			});
-			await picker
-				.getByText(/Taskbook/)
-				.first()
-				.click({ timeout: 40_000 });
-			live = await showrun.window("windowType=live");
-			live.on("console", (message) => {
-				if (/error|warning/.test(message.type())) console.log("live:", message.text());
-			});
-			await bar.getByRole("button", { name: "Go on air" }).waitFor({ timeout: 40_000 });
-			await wait(1500);
-			const { notifications, keys } = await status();
-			return JSON.stringify({ notifications, keys });
-		});
-
 		// The empty part below the list at the left. Nothing there answers the pointer.
 		const { bounds } = readFileSync(taskbook.log, "utf8")
 			.trim()
@@ -167,6 +161,47 @@ test(
 			.findLast(({ type }) => type === "layout");
 		const low = { x: bounds.x + 90, y: bounds.y + bounds.height - 40 };
 		const high = { x: bounds.x + 90, y: bounds.y + bounds.height - 220 };
+		async function focusTaskbook() {
+			const its = (await hand.windows()).find(({ title }) => title.includes("Taskbook"));
+			assert.ok(its, "Taskbook is in the list of windows");
+			await hand.focusWindow(its.address);
+			await wait(800);
+		}
+
+		let live;
+		let drawsPointer;
+		await check("goes live with a window", async () => {
+			await focusTaskbook();
+			await order({ do: "start" });
+			if (process.platform === "linux") {
+				const picker = await showrun.window("windowType=source-selector");
+				await picker
+					.getByText(/Taskbook/)
+					.first()
+					.click({ timeout: 40_000 });
+			} else {
+				// There one points at the window itself, through a glass pane over the screen.
+				const pane = await showrun.window("windowType=capture-picker");
+				await until("The pane", async () => {
+					await hand.moveTo(high);
+					await wait(100);
+					await hand.moveTo(low);
+					return pane.getByText(/Taskbook/).count();
+				});
+				await photographScreen("0-picker");
+				await hand.click();
+			}
+			live = await showrun.window("windowType=live");
+			live.on("console", (message) => {
+				if (/error|warning/.test(message.type())) console.log("live:", message.text());
+			});
+			await bar.getByRole("button", { name: "Go on air" }).waitFor({ timeout: 40_000 });
+			await wait(1500);
+			({ drawsPointer } = await live.evaluate(() => window.electronAPI.live.setup()));
+			const { notifications, keys } = await status();
+			return JSON.stringify({ notifications, keys, drawsPointer });
+		});
+
 		let onAirAtMs = 0;
 		const sinceOnAir = () => (Date.now() - onAirAtMs) / 1000;
 		const moments = {};
@@ -176,10 +211,7 @@ test(
 			await bar.getByRole("button", { name: "Go on air" }).click();
 			onAirAtMs = Date.now();
 			assert.equal((await status()).phase, "onAir");
-			const its = (await hand.windows()).find(({ title }) => title.includes("Taskbook"));
-			assert.ok(its, "Taskbook is in the list of windows");
-			await hand.focusWindow(its.address);
-			await wait(800);
+			await focusTaskbook();
 		});
 		await check("follows the pointer", async () => {
 			await hand.moveTo(low);
@@ -193,13 +225,15 @@ test(
 			moments.high = sinceOnAir();
 			await wait(300);
 			const { count, where } = difference(seen.low, seen.high);
-			assert.ok(count > 15, `Nothing moved (${count} pixels)`);
+			assert.ok(count > 5, `Nothing moved (${count} pixels)`);
 			assert.ok(count < 3000, `More than the pointer moved: ${count} pixels at ${where}`);
 			return `${count} pixels at ${where}`;
 		});
 		await check("zooms in on a click, and out again", async () => {
 			await hand.click();
-			await wait(1400);
+			await wait(150);
+			await look("3-clicked");
+			await wait(1200);
 			const near = await look("3-zoomed-in");
 			const { count } = difference(seen.high, near);
 			assert.ok(count > 3000, `Only ${count} pixels changed`);
@@ -276,7 +310,8 @@ test(
 			);
 			take = files.find((file) => /recording-\d+\.(webm|mp4)$/.test(file));
 			assert.ok(take, `There is a take among ${files.filter((f) => /recording/.test(f))}`);
-			await cp(take, path.join(out, path.basename(take)));
+			for (const file of files.filter((name) => name.startsWith(take)))
+				await cp(file, path.join(out, path.basename(file)));
 			const { samples = [] } = JSON.parse(
 				await readFile(`${take}.cursor.json`, "utf8").catch(() => "{}"),
 			);
@@ -291,13 +326,16 @@ test(
 			assert.ok(seconds > lasted - 4, `${seconds} of ${lasted} seconds were saved`);
 			return `${seconds} of ${lasted.toFixed(1)} s, ${samples.length} places, ${presses.length} clicks, ${zooms} zooms`;
 		});
-		await check("leaves the computer's own pointer out of the take", async () => {
+		await check("shows only one pointer", async () => {
 			assert.ok(take, "There is a take");
 			const { count, where } = difference(
 				readPicture(take, moments.low),
 				readPicture(take, moments.high),
 			);
-			assert.ok(count < 5, `${count} pixels moved at ${where}`);
+			// Either the system's own is in the picture, or Showrun draws one.
+			const isTaken = count > 5;
+			assert.equal(isTaken, !drawsPointer, `${count} pixels moved at ${where}`);
+			return isTaken ? "the system's own" : "Showrun's";
 		});
 		await writeFile(path.join(out, "showrun.log"), showrun.log());
 

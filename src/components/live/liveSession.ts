@@ -47,7 +47,9 @@ export class LiveSession {
 		const setup = await live.setup();
 		const token = await reserve();
 		try {
-			const feed = await LiveFeed.open(await loadLiveLook("window"));
+			// Clicks are still marked when the pointer is the system's own.
+			const look = { ...(await loadLiveLook("window")), showCursor: setup.drawsPointer };
+			const feed = await LiveFeed.open(look);
 			return new LiveSession(feed, setup, token);
 		} catch (error) {
 			releaseRecordingStartup(token);

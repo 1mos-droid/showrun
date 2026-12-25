@@ -66,6 +66,16 @@ function savedOptions(): LiveOptions {
 const usesHyprland = () =>
 	process.platform === "linux" && Boolean(process.env.HYPRLAND_INSTANCE_SIGNATURE);
 
+/**
+ * Chromium puts the system's pointer into every picture that it takes itself,
+ * whatever it is asked for. A second one would only chase it. The portal of a
+ * Wayland desktop does leave it out.
+ */
+const drawsPointer = () =>
+	process.platform === "linux" &&
+	isLikelyLinuxWaylandSession(process.env) &&
+	isLinuxWaylandPointerCaptureAvailable();
+
 export function createLive(parts: LiveParts) {
 	const offersCamera = process.platform === "linux";
 	let status: LiveStatus = { ...LIVE_OFF, options: savedOptions(), offersCamera };
@@ -282,13 +292,8 @@ export function createLive(parts: LiveParts) {
 			case "zoomedIn":
 				captureRecordingZoomMarker();
 				return;
-			case "setup": {
-				const drawsPointer =
-					process.platform !== "linux" ||
-					!isLikelyLinuxWaylandSession(process.env) ||
-					isLinuxWaylandPointerCaptureAvailable();
-				return { drawsPointer, isCheck } satisfies LiveSetup;
-			}
+			case "setup":
+				return { drawsPointer: drawsPointer(), isCheck } satisfies LiveSetup;
 			case "followPointer":
 				return followPointer(owner, report.share);
 			case "shown":

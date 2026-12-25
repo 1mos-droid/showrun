@@ -1,6 +1,6 @@
 # Live mode
 
-Live mode shows a window of yours in a call or a stream, with Showrun's look, while you use it: your background, rounded corners, a smooth pointer, click rings and zooms. People see it as it happens. Nothing has to be edited afterwards.
+Live mode shows a window of yours in a call or a stream, with Showrun's look, while you use it: your background, rounded corners, zooms, a smooth pointer where the desktop allows it, and click effects if you have chosen one in the editor. People see it as it happens. Nothing has to be edited afterwards.
 
 ## Go live
 
@@ -54,6 +54,7 @@ If you close the window that you show, people see only the background. Press **C
 
 After **Stop**, the take opens in the editor, with zooms already suggested. Turn this off with **Save the take** in the live settings, for example when it slows your computer down.
 
+- If you used the zoom key, the editor adds only those zooms. **Suggest Zooms from Cursor** adds the ones for your clicks.
 - The take has **no sound**. Record the call itself for that.
 - It is the plain window, 30 pictures a second and at most 2560×1440.
 - **The saved video isn't blurred.** In the editor, each blur box is a mask over the whole length, and exports are blurred. Don't pass on the file in your recordings folder itself.

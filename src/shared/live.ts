@@ -30,7 +30,7 @@ export type LivePoint = {
 
 /** What the Live window needs to know to begin. */
 export type LiveSetup = {
-	/** Showrun can draw the pointer itself, so the system's one stays out of the picture. */
+	/** The system's pointer stays out of the picture, and Showrun draws a smooth one instead. */
 	drawsPointer: boolean;
 	/** Opened by the check of how fast this computer is. */
 	isCheck: boolean;

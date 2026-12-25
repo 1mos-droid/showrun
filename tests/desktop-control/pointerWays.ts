@@ -46,6 +46,10 @@ void app.whenReady().then(async () => {
 	await eye.loadFile(page);
 	const found = (await desktop.windows()).find(({ title }) => title.includes("Taskbook"));
 	if (found) await desktop.focusWindow(found.address);
+	// A click brings it to the front for sure.
+	await desktop.moveTo({ x: 130, y: 440 });
+	await desktop.click("left", 1);
+	await wait(500);
 	const sources = await desktopCapturer.getSources({ types: ["window", "screen"] });
 	const shared = [
 		sources.find(({ name }) => name.includes("Taskbook")),
@@ -81,5 +85,10 @@ void app.whenReady().then(async () => {
 			);
 			await run("end()");
 		}
+	const [screen] = await desktopCapturer.getSources({
+		types: ["screen"],
+		thumbnailSize: { width: 1024, height: 768 },
+	});
+	writeFileSync(path.join(root, "desktop-control-results", "ways.png"), screen.thumbnail.toPNG());
 	app.quit();
 });
