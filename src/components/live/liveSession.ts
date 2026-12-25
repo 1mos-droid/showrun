@@ -1,3 +1,4 @@
+import { SET_OFF_MS } from "@/components/video-editor/videoPlayback/comingClick";
 import { isCapturePermissionDismissed } from "@/hooks/browserScreenCapture";
 import type { LiveSetup, LiveStatus } from "@/shared/live";
 import { captureForLive, limitSize } from "./liveCapture";
@@ -35,7 +36,8 @@ export class LiveSession {
 	}
 
 	/** Does what the status asks for. */
-	async follow({ shares, isHeld, isSourceGone }: LiveStatus) {
+	async follow({ shares, isHeld, isSourceGone, options }: LiveStatus) {
+		this.feed.delay(options.isForObs ? SET_OFF_MS : 0);
 		this.feed.hold(isHeld);
 		if (isSourceGone && shares === this.sharesSeen) this.letGo();
 		if (shares === this.sharesSeen) return;

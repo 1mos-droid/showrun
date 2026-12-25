@@ -12,6 +12,10 @@ import { LIVE_SIZE } from "@/shared/live";
 export type LiveLook = Omit<FrameRenderConfig, "videoWidth" | "videoHeight"> & {
 	/** The pointer stays an arrow, whatever it is over. */
 	alwaysUsePointerCursor: boolean;
+	zoomInDurationMs: number;
+	zoomOutDurationMs: number;
+	/** A click brings the camera closer, and not only the shortcut. */
+	zoomsOnClick: boolean;
 };
 
 /** The look that a new recording would get in the editor. */
@@ -43,6 +47,8 @@ export async function loadLiveLook(kind: CaptureSourceKind | null): Promise<Live
 		// early in it. Here it can only fade once it has rested that long.
 		cursorIdleHide: { ...idleHide, fadeDelayMs: idleHide.idleThresholdMs },
 		zoomRegions: [],
+		// Who doesn't want zooms in a new recording doesn't want them here either.
+		zoomsOnClick: preferences.autoApplyFreshRecordingAutoZooms,
 		annotationRegions: [],
 		// Without a graphics card, this saves most of the work.
 		reuseUnchangedFrames: true,

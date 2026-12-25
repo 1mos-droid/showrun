@@ -1,0 +1,57 @@
+import { expect, type Page, test } from "@playwright/test";
+import { installDesktopBridge } from "./bridge";
+
+async function open(page: Page) {
+	await installDesktopBridge(page);
+	await page.goto("/tests/ui/live-feed.html");
+	await page.waitForFunction(() => "liveFeedTests" in window);
+}
+
+test("a live picture is shown at once", async ({ page }) => {
+	await open(page);
+	const { errors, newAfterMs } = await page.evaluate(() => window.liveFeedTests.delay(0));
+	expect(errors).toEqual([]);
+	expect(newAfterMs).toBeLessThan(300);
+});
+
+test("for OBS, a live picture is 0.7 seconds late", async ({ page }) => {
+	await open(page);
+	const { errors, newAfterMs, oldUntilMs } = await page.evaluate(() =>
+		window.liveFeedTests.delay(700),
+	);
+	expect(errors).toEqual([]);
+	expect(oldUntilMs).toBeGreaterThan(550);
+	expect(newAfterMs).toBeGreaterThan(650);
+	expect(newAfterMs).toBeLessThan(1000);
+});
+
+for (const [name, delayMs] of [
+	["at once", 0],
+	["late", 700],
+] as const) {
+	test(`nothing that happens on hold is ever shown (${name})`, async ({ page }) => {
+		await open(page);
+		const { errors, whileHeld, drawnAfter, mostRed, widths } = await page.evaluate(
+			(ms) => window.liveFeedTests.hold(ms),
+			delayMs,
+		);
+		expect(errors).toEqual([]);
+		expect(whileHeld).toBe(0);
+		expect(drawnAfter).toBeGreaterThan(2);
+		expect(mostRed).toBeLessThan(30);
+		// A click in the meantime doesn't move the camera either.
+		expect(Math.max(...widths) / Math.min(...widths)).toBeLessThan(1.01);
+	});
+
+	test(`the camera goes to a click and comes back (${name})`, async ({ page }) => {
+		await open(page);
+		const zoom = await page.evaluate((ms) => window.liveFeedTests.zoom(ms), delayMs);
+		expect(zoom.errors).toEqual([]);
+		// A late picture shows the click after the delay. The camera set off before that.
+		expect(zoom.firstAfterMs).toBeLessThan(250);
+		expect(zoom.closest).toBeGreaterThan(1.75);
+		expect(zoom.backAfterMs).toBeGreaterThan(2000 + delayMs);
+		expect(zoom.last).toBeCloseTo(1, 3);
+		expect(zoom.isStillDrawing).toBe(false);
+	});
+}

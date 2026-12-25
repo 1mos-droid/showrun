@@ -2,8 +2,10 @@ import { applyDefaultCursorShape } from "@/components/video-editor/videoPlayback
 import type { FrameRenderer } from "@/lib/exporter/modernFrameRenderer";
 import type { FrameRenderConfig } from "@/lib/exporter/modernFrameTypes";
 import { LIVE_FPS, type LivePoint } from "@/shared/live";
+import { LateFrames } from "./lateFrames";
 import type { LiveLook } from "./liveLook";
 import { LivePointer } from "./livePointer";
+import { LiveZoom } from "./liveZoom";
 
 const DRAW_EVERY_MS = 1000 / LIVE_FPS;
 /** How long the pointer and the camera take to come to rest after something happened. */
@@ -18,7 +20,10 @@ const SETTLE_MS = 1500;
  */
 export class LiveFeed {
 	private readonly pointer: LivePointer;
-	/** The newest picture of what is shared. Its memory has to be given back. */
+	private readonly zoom: LiveZoom;
+	/** How long the camera takes to come close in the editor. */
+	private readonly editorZoomInMs: number;
+	/** The picture of what is shared that is shown now. Its memory has to be given back. */
 	private frame: VideoFrame | null = null;
 	private frames: ReadableStreamDefaultReader<VideoFrame> | undefined;
 	private timer: ReturnType<typeof setTimeout> | undefined;
@@ -30,6 +35,13 @@ export class LiveFeed {
 	private lastDrawMs = Number.NEGATIVE_INFINITY;
 	/** Pictures that a newer one replaces, to give back once nothing draws them. */
 	private readonly old: VideoFrame[] = [];
+	private delayMs = 0;
+	/** What waits until its moment comes, if everything is shown a little late. */
+	private readonly late = new LateFrames();
+	/** The moment that was drawn last. */
+	private shownMs = 0;
+	/** Nothing from before this moment may be shown any more. */
+	private shownFromMs = 0;
 
 	/** Told the size of the first picture of what is shared. */
 	onFirstFrame: ((size: { width: number; height: number }) => void) | undefined;
@@ -46,6 +58,13 @@ export class LiveFeed {
 		private readonly startedAtMs: number,
 	) {
 		this.pointer = new LivePointer(startedAtMs);
+		this.editorZoomInMs = config.zoomInDurationMs;
+		this.zoom = new LiveZoom({
+			zoomInDurationMs: this.zoomInMs,
+			zoomOutDurationMs: config.zoomOutDurationMs,
+			leadMs: 0,
+			zoomsOnClick: config.zoomsOnClick,
+		});
 	}
 
 	static async open(look: LiveLook): Promise<LiveFeed> {
@@ -70,9 +89,14 @@ export class LiveFeed {
 		return feed;
 	}
 
-	/** Milliseconds since the feed began: the time that zooms and blur boxes go by. */
-	get timeMs() {
+	/** Milliseconds since the feed began. */
+	private get nowMs() {
 		return Date.now() - this.startedAtMs;
+	}
+
+	/** The camera can't set off before a click that nobody knows of yet, so it is quicker instead. */
+	private get zoomInMs() {
+		return this.delayMs ? this.editorZoomInMs : this.editorZoomInMs / 2;
 	}
 
 	get canvas(): HTMLCanvasElement {
@@ -84,12 +108,18 @@ export class LiveFeed {
 		void this.frames?.cancel().catch(() => undefined);
 		this.frames = undefined;
 		this.pointer.clear();
+		this.zoom.clear();
+		this.late.clear();
 		this.takeFrame(null);
 		if (track) void this.follow(track);
 	}
 
 	addPoints(points: readonly LivePoint[]) {
 		this.pointer.add(points);
+		// What someone does while the picture stands still is nobody's business.
+		if (!this.isHeld)
+			for (const { atMs, ...point } of points)
+				this.zoom.add({ ...point, timeMs: atMs - this.startedAtMs });
 		const { cursorIdleHide } = this.config;
 		// The pointer fades away once it has rested for a while.
 		const fadesMs = cursorIdleHide?.enabled
@@ -100,18 +130,13 @@ export class LiveFeed {
 
 	/** Something moves by itself for that long, such as the camera. */
 	keepDrawing(forMs: number) {
-		this.busyUntilMs = Math.max(this.busyUntilMs, Date.now() + forMs);
+		this.busyUntilMs = Math.max(this.busyUntilMs, Date.now() + this.delayMs + forMs);
 		this.draw();
 	}
 
 	/** Changes how it looks. */
 	change(
-		look: Partial<
-			Pick<
-				FrameRenderConfig,
-				"zoomRegions" | "annotationRegions" | "padding" | "borderRadius"
-			>
-		>,
+		look: Partial<Pick<FrameRenderConfig, "annotationRegions" | "padding" | "borderRadius">>,
 	) {
 		Object.assign(this.config, look);
 		if ("padding" in look || "borderRadius" in look) this.renderer.geometry.layoutCache = null;
@@ -120,8 +145,21 @@ export class LiveFeed {
 
 	/** Leaves the picture as it is until it is let go again. */
 	hold(isHeld: boolean) {
+		if (isHeld === this.isHeld) return;
 		this.isHeld = isHeld;
-		if (!isHeld) this.keepDrawing(SETTLE_MS);
+		if (isHeld) return;
+		this.shownFromMs = this.nowMs;
+		this.zoom.goOn(this.shownFromMs);
+		this.keepDrawing(SETTLE_MS);
+	}
+
+	/** Shows everything that much later. The camera then knows of a click before it is seen. */
+	delay(delayMs: number) {
+		if (delayMs === this.delayMs) return;
+		this.delayMs = delayMs;
+		this.zoom.change({ zoomInDurationMs: this.zoomInMs, leadMs: delayMs });
+		if (!delayMs) this.showLate(Number.POSITIVE_INFINITY);
+		this.keepDrawing(SETTLE_MS);
 	}
 
 	/** Where a place in what is shared is in the picture, in its pixels. Both go from the top left. */
@@ -137,6 +175,7 @@ export class LiveFeed {
 		this.isClosed = true;
 		clearTimeout(this.timer);
 		void this.frames?.cancel().catch(() => undefined);
+		this.late.clear();
 		this.takeFrame(null);
 		if (!this.isDrawing) this.dispose();
 	}
@@ -159,9 +198,11 @@ export class LiveFeed {
 				}
 				if (done) break;
 				if (!value) continue;
-				this.takeFrame(value);
-				if (isFirst)
-					this.onFirstFrame?.({ width: value.displayWidth, height: value.displayHeight });
+				const size = { width: value.displayWidth, height: value.displayHeight };
+				if (this.delayMs) await this.keepForLater(value);
+				else this.takeFrame(value);
+				if (this.frames !== frames || this.isClosed) return;
+				if (isFirst) this.onFirstFrame?.(size);
 				isFirst = false;
 			}
 		} catch (error) {
@@ -169,15 +210,32 @@ export class LiveFeed {
 			this.onError?.(error);
 		}
 		this.frames = undefined;
+		this.late.clear();
 		this.takeFrame(null);
 		this.onEnd?.();
 	}
 
+	private async keepForLater(frame: VideoFrame) {
+		await this.late.add(frame, this.nowMs);
+		// The delay can have ended in the meantime.
+		if (!this.delayMs) this.showLate(Number.POSITIVE_INFINITY);
+		this.keepDrawing(DRAW_EVERY_MS * 2);
+	}
+
+	private showLate(untilMs: number) {
+		const frame = this.late.take(untilMs);
+		if (frame) this.setFrame(frame);
+	}
+
 	private takeFrame(frame: VideoFrame | null) {
+		this.setFrame(frame);
+		this.draw();
+	}
+
+	private setFrame(frame: VideoFrame | null) {
 		if (this.frame) this.old.push(this.frame);
 		this.frame = frame;
 		if (!this.isDrawing) this.giveBack();
-		this.draw();
 	}
 
 	private giveBack() {
@@ -188,20 +246,30 @@ export class LiveFeed {
 	private draw() {
 		this.isWanted = true;
 		if (this.isDrawing || this.isHeld || this.isClosed || this.timer !== undefined) return;
-		const waitMs = this.lastDrawMs + DRAW_EVERY_MS - performance.now();
-		this.timer = setTimeout(() => void this.drawNow(), Math.max(0, waitMs));
+		const waitMs = Math.max(
+			0,
+			this.lastDrawMs + DRAW_EVERY_MS - performance.now(),
+			// With a new delay, the picture stands still until its time comes.
+			Math.max(this.shownFromMs, this.shownMs) + this.delayMs - this.nowMs,
+		);
+		this.timer = setTimeout(() => void this.drawNow(), waitMs);
 	}
 
 	private async drawNow() {
 		this.timer = undefined;
 		if (this.isClosed || this.isHeld) return;
+		const momentMs = this.nowMs - this.delayMs;
+		if (momentMs < this.shownFromMs) return this.draw();
+		this.shownMs = Math.max(this.shownMs, momentMs);
+		this.showLate(this.shownMs);
 		this.isWanted = false;
 		this.isDrawing = true;
 		this.lastDrawMs = performance.now();
-		const { frame, config, renderer } = this;
+		const { frame, config, renderer, shownMs: timeMs } = this;
 		try {
 			if (frame) this.fit(frame);
-			const { timeMs } = this;
+			config.zoomInDurationMs = this.zoomInMs;
+			config.zoomRegions = this.zoom.at(timeMs);
 			config.cursorTelemetry = applyDefaultCursorShape(
 				this.pointer.at(timeMs),
 				config.alwaysUsePointerCursor,
@@ -220,7 +288,8 @@ export class LiveFeed {
 		this.isDrawing = false;
 		this.giveBack();
 		if (this.isClosed) return this.dispose();
-		if (this.isWanted || Date.now() < this.busyUntilMs) this.draw();
+		// The camera goes back on its own, without anything new from outside.
+		if (this.isWanted || this.zoom.isOn || Date.now() < this.busyUntilMs) this.draw();
 	}
 
 	/** A shared window can change its size at any time. */
