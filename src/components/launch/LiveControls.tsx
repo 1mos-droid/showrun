@@ -72,7 +72,7 @@ export function LiveControls({
 	onChoose: () => void;
 }) {
 	const t = useScopedT("live");
-	const { phase, sourceName, isSourceGone, isHeld, onAirSinceMs, options } = status;
+	const { phase, sourceName, isSourceGone, isHeld, onAirSinceMs, options, keys } = status;
 	const stop = () => order({ do: "stop" });
 
 	if (phase === "choosing" || phase === "opening") {
@@ -176,7 +176,7 @@ export function LiveControls({
 			</div>
 			<span aria-hidden="true" className={styles.sourceDivider} />
 			{chooseAgain}
-			<HudTooltip label={holdLabel}>
+			<HudTooltip label={keys.hold ? `${holdLabel} (${keys.hold})` : holdLabel}>
 				<Button
 					variant="ghost"
 					size="icon"

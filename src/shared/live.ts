@@ -51,6 +51,9 @@ export type LiveOptions = {
 	isForObs: boolean;
 };
 
+/** What the keyboard can do from anywhere while live mode is on. */
+export type LiveKey = "zoom" | "hold";
+
 export type LiveStatus = {
 	phase:
 		| "off"
@@ -72,6 +75,8 @@ export type LiveStatus = {
 	/** On the computer's clock, in milliseconds. */
 	onAirSinceMs: number | null;
 	options: LiveOptions;
+	/** The keys that work now, as people know them. */
+	keys: Partial<Record<LiveKey, string>>;
 };
 
 export const LIVE_OFF: LiveStatus = {
@@ -82,6 +87,7 @@ export const LIVE_OFF: LiveStatus = {
 	isHeld: false,
 	onAirSinceMs: null,
 	options: { savesTake: true, isForObs: false },
+	keys: {},
 };
 
 /** What Home and the recording bar can ask for. */

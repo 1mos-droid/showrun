@@ -10,8 +10,14 @@ const KEEP_DRAWING = [
 	(address: string) => `dispatch setprop address:${address} renderunfocused 1`,
 	(address: string) => `setprop address:${address} renderunfocused 1`,
 	(address: string) => `dispatch setprop address:${address} render_unfocused 1`,
+	// With settings in Lua.
+	(address: string) =>
+		`dispatch hl.dsp.window.set_prop({ prop = "render_unfocused", value = "1", window = "address:${address}" })`,
 ];
-const HOW_OFTEN = `keyword misc:render_unfocused_fps ${LIVE_FPS}`;
+const HOW_OFTEN = [
+	`keyword misc:render_unfocused_fps ${LIVE_FPS}`,
+	`eval hl.config({ misc = { render_unfocused_fps = ${LIVE_FPS} } })`,
+];
 
 /** Finds one of Showrun's own windows. */
 export async function findOwnWindow(title: string): Promise<string | null> {
@@ -33,7 +39,8 @@ export async function keepDrawn(title: string): Promise<{ command: string } | { 
 	for (const command of KEEP_DRAWING.map((write) => write(address))) {
 		const answer = (await queryHyprland(socket, command))?.trim();
 		if (answer === "ok") {
-			await queryHyprland(socket, HOW_OFTEN);
+			for (const wish of HOW_OFTEN)
+				if ((await queryHyprland(socket, wish))?.trim() === "ok") break;
 			return { command };
 		}
 		refusal = `${command}: ${answer ?? "no answer"}`;

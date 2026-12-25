@@ -23,6 +23,7 @@ async function open(page: Page, windowType: string, first: Partial<LiveStatus> =
 				isHeld: false,
 				onAirSinceMs: null,
 				options: { savesTake: true, isForObs: false },
+				keys: {},
 				...changes,
 			};
 			window.live = {

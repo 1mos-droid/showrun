@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { LiveOrder, LiveReport, LiveStatus } from "../../src/shared/live";
+import type { LiveKey, LiveOrder, LiveReport, LiveStatus } from "../../src/shared/live";
 import type { PlainResult } from "../ipc/plainResult";
 
 type Handler = (event: unknown, command: unknown) => Promise<PlainResult<unknown>>;
@@ -12,6 +12,7 @@ const desk = vi.hoisted(() => ({
 	messages: [] as string[],
 	broughtForward: [] as string[],
 	onClosed: null as (() => void) | null,
+	press: null as ((key: "zoom" | "hold") => void) | null,
 }));
 
 vi.mock("electron", () => ({
@@ -55,7 +56,21 @@ vi.mock("../ipc/utils", () => ({ getScreen: () => ({ getAllDisplays: () => [] })
 vi.mock("../nativeI18n", () => ({ nativeT: (key: string) => key }));
 vi.mock("../trustedRenderer", () => ({ isTrustedRenderer: () => true }));
 vi.mock("./hyprlandLive", () => ({ keepDrawn: vi.fn() }));
-vi.mock("./livePointerSource", () => ({ followLivePointer: () => () => undefined }));
+vi.mock("./livePointerSource", () => ({
+	followLivePointer: () => ({
+		stop: () => undefined,
+		zoomPoint: () => ({ atMs: 7, cx: 0.2, cy: 0.3, interactionType: "manual-zoom" }),
+	}),
+}));
+vi.mock("./liveKeys", () => ({
+	listenToLiveKeys(onKey: (key: LiveKey) => void, onReady: (labels: object) => void) {
+		desk.press = onKey;
+		onReady({ zoom: "Ctrl+Alt+Z", hold: "Ctrl+Alt+P" });
+		return () => {
+			desk.press = null;
+		};
+	},
+}));
 
 /** A Live window as far as the main process needs one. */
 class StandIn {
@@ -113,7 +128,7 @@ describe("live mode", () => {
 		opened.length = 0;
 		desk.settings.clear();
 		desk.source = { id: "window:7:0", name: "Taskbook" };
-		Object.assign(desk, { followsPointer: [], messages: [], broughtForward: [] });
+		Object.assign(desk, { followsPointer: [], messages: [], broughtForward: [], press: null });
 		parts.obstacle.mockReturnValue(null);
 		live = createLive(parts);
 	});
@@ -209,6 +224,29 @@ describe("live mode", () => {
 		expect(await order({ do: "hold", isHeld: true })).toMatchObject({ isHeld: false });
 		await order({ do: "goOnAir" });
 		expect(await order({ do: "hold", isHeld: true })).toMatchObject({ isHeld: true });
+	});
+
+	it("holds and zooms with keys that work everywhere, for as long as it is on", async () => {
+		await order({ do: "start" });
+		await order({ do: "share" });
+		expect(desk.press).toBeNull();
+		await report({
+			do: "followPointer",
+			share: { isMonitor: false, frame: { width: 9, height: 9 } },
+		});
+		await report({ do: "shown" });
+		expect(await order({ do: "status" })).toMatchObject({ keys: { zoom: "Ctrl+Alt+Z" } });
+		desk.press?.("zoom");
+		expect(opened[0].webContents.send).toHaveBeenLastCalledWith("live-points", [
+			expect.objectContaining({ interactionType: "manual-zoom", cx: 0.2 }),
+		]);
+		await order({ do: "goOnAir" });
+		desk.press?.("hold");
+		expect(await order({ do: "status" })).toMatchObject({ isHeld: true });
+		desk.press?.("hold");
+		expect(await order({ do: "status" })).toMatchObject({ isHeld: false });
+		expect(await order({ do: "stop" })).toMatchObject({ keys: {} });
+		expect(desk.press).toBeNull();
 	});
 
 	it("ends when the person closes the window", async () => {

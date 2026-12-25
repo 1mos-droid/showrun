@@ -137,7 +137,8 @@ export function applyRecordingState(
 		clearActiveCursorTelemetry();
 	}
 
-	setRecordingZoomShortcutActive(recording);
+	// Live mode has the key for itself.
+	setRecordingZoomShortcutActive(recording && !isFollowedForLive);
 	if (!recording) recordingFocus.stop();
 	const source = selectedSource || { name: "Screen" };
 	const recordingArea = recording ? getSourceArea(selectedSource) : null;

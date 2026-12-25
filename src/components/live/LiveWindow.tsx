@@ -52,7 +52,18 @@ export function LiveWindow() {
 	return (
 		<main className={styles.window}>
 			<div ref={place} className={styles.picture} />
-			{status.phase === "ready" && <p className={styles.hint}>{t("windowHint")}</p>}
+			{status.phase === "ready" && (
+				<div className={styles.hint}>
+					<p>{t("windowHint")}</p>
+					{status.options.isForObs && <p>{t("obsSound")}</p>}
+					{status.keys.zoom && (
+						<p>{t("keyZoom", undefined, { key: status.keys.zoom })}</p>
+					)}
+					{status.keys.hold && (
+						<p>{t("keyHold", undefined, { key: status.keys.hold })}</p>
+					)}
+				</div>
+			)}
 		</main>
 	);
 }

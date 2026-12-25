@@ -1,6 +1,7 @@
 import { BrowserWindow, dialog, ipcMain } from "electron";
 import {
 	LIVE_OFF,
+	type LiveKey,
 	type LiveOptions,
 	type LiveOrder,
 	type LiveReport,
@@ -26,6 +27,7 @@ import { getScreen } from "../ipc/utils";
 import { nativeT } from "../nativeI18n";
 import { isTrustedRenderer } from "../trustedRenderer";
 import { keepDrawn } from "./hyprlandLive";
+import { listenToLiveKeys } from "./liveKeys";
 import { followLivePointer } from "./livePointerSource";
 import { createLiveWindow, LIVE_TITLE } from "./liveWindow";
 
@@ -60,7 +62,8 @@ export function createLive(parts: LiveParts) {
 	let status: LiveStatus = { ...LIVE_OFF, options: savedOptions() };
 	let window: BrowserWindow | null = null;
 	let isCheck = false;
-	let stopPointer: (() => void) | undefined;
+	let pointer: ReturnType<typeof followLivePointer> | undefined;
+	let stopKeys: (() => void) | undefined;
 
 	function change(changes: Partial<LiveStatus>) {
 		status = { ...status, ...changes };
@@ -71,8 +74,8 @@ export function createLive(parts: LiveParts) {
 	}
 
 	function forgetPointer() {
-		stopPointer?.();
-		stopPointer = undefined;
+		pointer?.stop();
+		pointer = undefined;
 		listenToClosedShare(null);
 		followPointerForLive(false);
 	}
@@ -96,11 +99,17 @@ export function createLive(parts: LiveParts) {
 		listenToClosedShare(loseSource);
 		followPointerForLive(true);
 		if (usesHyprland()) adoptWindowShareFromFrame(frame, () => void startInteractionCapture());
-		stopPointer = followLivePointer((points) => {
+		pointer = followLivePointer((points) => {
 			if (!owner.isDestroyed() && isPointerKnown())
 				owner.webContents.send("live-points", points);
 		});
 		return isPointerKnown();
+	}
+
+	function press(key: LiveKey) {
+		if (key === "hold") carryOut({ do: "hold", isHeld: !status.isHeld });
+		// Without a known pointer, this is the middle.
+		else if (pointer) window?.webContents.send("live-points", [pointer.zoomPoint()]);
 	}
 
 	/** Opens the Live window for what is chosen, or has it show that instead. */
@@ -128,6 +137,8 @@ export function createLive(parts: LiveParts) {
 		if (status.phase === "off") return status;
 		const closing = window;
 		window = null;
+		stopKeys?.();
+		stopKeys = undefined;
 		forgetPointer();
 		clearPortalPicker();
 		change({ ...LIVE_OFF, options: status.options });
@@ -184,6 +195,7 @@ export function createLive(parts: LiveParts) {
 				return followPointer(owner, report.share);
 			case "shown":
 				if (status.phase === "opening") change({ phase: "ready" });
+				if (!isCheck) stopKeys ??= listenToLiveKeys(press, (keys) => change({ keys }));
 				if (owner.isVisible()) return;
 				owner.show();
 				// Out of sight, Hyprland would stop drawing it. The check tries that too.

@@ -14,7 +14,7 @@ const LOOK_EVERY_MS = 16;
  * it moves, and every click at once. Nothing is told while it rests. The rest
  * of the desktop isn't in the picture, so outside of it only that it left is told.
  */
-export function followLivePointer(send: (points: LivePoint[]) => void): () => void {
+export function followLivePointer(send: (points: LivePoint[]) => void) {
 	let last: LivePoint | null = null;
 	let isInside: boolean | undefined;
 	let lookedAtMs = 0;
@@ -67,8 +67,17 @@ export function followLivePointer(send: (points: LivePoint[]) => void): () => vo
 	});
 	look();
 	const timer = setInterval(look, LOOK_EVERY_MS);
-	return () => {
-		clearInterval(timer);
-		listenToCursorSamples(null);
+	return {
+		/** Where the pointer is, or was before it left, for the zoom key. */
+		zoomPoint: (): LivePoint => ({
+			atMs: Date.now(),
+			cx: last?.cx ?? 0.5,
+			cy: last?.cy ?? 0.5,
+			interactionType: "manual-zoom",
+		}),
+		stop() {
+			clearInterval(timer);
+			listenToCursorSamples(null);
+		},
 	};
 }

@@ -21,16 +21,16 @@ vi.mock("../ipc/cursor/telemetry", () => ({
 import { followLivePointer } from "./livePointerSource";
 
 let told: LivePoint[][];
-let stop: () => void;
+let source: ReturnType<typeof followLivePointer>;
 beforeEach(() => {
 	vi.useFakeTimers({ now: 1000 });
 	Object.assign(desk, { place: { cx: 0.5, cy: 0.5 }, isInside: true, listener: null });
 	type.currentCursorVisualType = "arrow";
 	told = [];
-	stop = followLivePointer((points) => told.push(points));
+	source = followLivePointer((points) => told.push(points));
 });
 afterEach(() => {
-	stop();
+	source.stop();
 	vi.useRealTimers();
 });
 
@@ -101,8 +101,26 @@ describe("where the pointer is for live mode", () => {
 		expect(told).toHaveLength(before + 1);
 	});
 
+	it("says for the zoom key where the pointer is, or was before it left", () => {
+		desk.place = { cx: 0.6, cy: 0.4 };
+		vi.advanceTimersByTime(160);
+		const point = { atMs: 1160, cx: 0.6, cy: 0.4, interactionType: "manual-zoom" };
+		expect(source.zoomPoint()).toEqual(point);
+		desk.isInside = false;
+		desk.place = { cx: 1, cy: 0.9 };
+		vi.advanceTimersByTime(160);
+		expect(source.zoomPoint()).toEqual({ ...point, atMs: 1320 });
+	});
+
+	it("means the middle when nobody knows the pointer", () => {
+		source.stop();
+		desk.place = null;
+		source = followLivePointer(() => undefined);
+		expect(source.zoomPoint()).toMatchObject({ cx: 0.5, cy: 0.5 });
+	});
+
 	it("stops", () => {
-		stop();
+		source.stop();
 		desk.place = { cx: 0, cy: 0 };
 		vi.advanceTimersByTime(100);
 		expect(told).toHaveLength(1);

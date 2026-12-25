@@ -122,6 +122,7 @@ export async function installDesktopBridge(
 							isHeld: false,
 							onAirSinceMs: null,
 							options: { savesTake: true, isForObs: false },
+							keys: {},
 						}),
 						onStatus: () => () => undefined,
 					},
