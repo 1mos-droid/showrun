@@ -1,0 +1,21 @@
+{
+	"cancel": "取消",
+	"choose": "選擇要展示的內容…",
+	"chooseAgain": "重新選擇",
+	"forObs": "延遲 0.7 秒，適用於 OBS",
+	"goLive": "開始直播",
+	"goLiveAbout": "在使用視窗的同時，以 Showrun 的外觀在通話或直播中展示它",
+	"goOn": "繼續",
+	"goOnAir": "開播",
+	"hold": "定格畫面",
+	"onAir": "直播中",
+	"onHold": "已定格",
+	"opening": "正在開啟直播視窗…",
+	"ready": "準備就緒",
+	"savesTake": "儲存錄影",
+	"settings": "直播設定",
+	"sourceGone": "你展示的視窗已關閉，觀眾只看得到背景。",
+	"stop": "停止",
+	"stopAbout": "停止直播模式",
+	"windowHint": "在通話或 OBS 中分享「Showrun Live」視窗，然後在錄製列按下「開播」。"
+}

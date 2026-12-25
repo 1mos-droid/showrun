@@ -74,6 +74,50 @@
 	-webkit-app-region: no-drag;
 }
 
+.liveControls {
+	padding: 0 4px;
+}
+
+.recordingControls > .wideButton {
+	width: auto;
+	gap: 9px;
+	padding: 0 14px 0 12px;
+	border-radius: 9px;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.recordingControls > .onAirButton {
+	background: var(--showrun-tally);
+}
+.recordingControls > .onAirButton:hover {
+	background: color-mix(in oklab, var(--showrun-tally) 88%, white);
+}
+
+.onAir {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	color: var(--showrun-tally);
+}
+
+.onAirLabel {
+	padding: 2px 7px;
+	border-radius: 5px;
+	background: var(--showrun-tally);
+	color: #fff;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+/* On hold, people see a still picture, so it doesn't look like it is going on. */
+.onAir[data-held] {
+	color: inherit;
+}
+.onAir[data-held] .onAirLabel {
+	background: oklch(100% 0 0 / 0.16);
+}
+
 /* Record is a rounded square with a ring, like a camera's record key. */
 .recordingControls .recordControl,
 .recordControl {

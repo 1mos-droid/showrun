@@ -104,5 +104,9 @@
 	"replacementRecording": "Opname",
 	"relinkRecordingInvalid": "Kies een leesbare video-opname.",
 	"relinkRecordingTooShort": "Deze opname is te kort voor de opgeslagen bewerkingen.",
-	"relinkProjectChanged": "Het project is gewijzigd tijdens het zoeken naar de opname. Probeer het opnieuw."
+	"relinkProjectChanged": "Het project is gewijzigd tijdens het zoeken naar de opname. Probeer het opnieuw.",
+	"liveEnded": "Het Live-venster is onverwacht gesloten. Ga opnieuw live om verder te gaan.",
+	"liveWhileRecording": "Rond eerst de opname af.",
+	"stopLive": "Live-modus stoppen",
+	"live": "Live"
 }

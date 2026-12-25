@@ -1,48 +1,58 @@
 import { useEffect, useRef, useState } from "react";
+import { useScopedT } from "@/contexts/I18nContext";
 import styles from "./LiveWindow.module.css";
 import { LiveSession } from "./liveSession";
+import { useLive } from "./useLive";
 
 /**
- * What a call or a stream shares. Everyone sees this window, so nothing but the
- * picture is ever in it once it is on air.
+ * What a call or a stream shares. Everyone sees this window, so once it is on
+ * air, nothing but the picture is ever in it.
  */
 export function LiveWindow() {
+	const t = useScopedT("live");
+	const status = useLive();
 	const place = useRef<HTMLDivElement>(null);
-	const [error, setError] = useState("");
+	const [session, setSession] = useState<LiveSession>();
 
 	useEffect(() => {
-		const closing = new AbortController();
-		let session: LiveSession | undefined;
-		void LiveSession.start(closing.signal)
+		let isClosed = false;
+		let opened: LiveSession | undefined;
+		void LiveSession.open()
 			.then(async (started) => {
-				session = started;
-				if (closing.signal.aborted) return started.close();
+				if (isClosed) return started.close();
+				opened = started;
 				started.feed.onDraw = (canvas) => {
 					// With blur boxes, the finished picture is on another canvas.
-					if (canvas.parentNode !== place.current) place.current?.replaceChildren(canvas);
+					if (canvas.parentNode === place.current) return;
+					// It has the size of the window, not the one the renderer gives it.
+					canvas.removeAttribute("style");
+					place.current?.replaceChildren(canvas);
 				};
 				started.feed.keepDrawing(0);
 				if (started.setup.isCheck) (await import("./liveCheck")).offerCheck(started);
+				setSession(started);
 			})
-			.catch((reason) => {
-				if (closing.signal.aborted) return;
-				console.error("Live mode could not start:", reason);
-				setError(reason instanceof Error ? reason.message : String(reason));
+			.catch((error) => {
+				console.error("Live mode could not start:", error);
+				void window.electronAPI.live.report({
+					do: "notShown",
+					problem: String(error?.message ?? error),
+				});
 			});
 		return () => {
-			closing.abort();
-			session?.close();
+			isClosed = true;
+			opened?.close();
 		};
 	}, []);
+
+	useEffect(() => {
+		void session?.follow(status);
+	}, [session, status]);
 
 	return (
 		<main className={styles.window}>
 			<div ref={place} className={styles.picture} />
-			{error && (
-				<p role="alert" className={styles.error}>
-					{error}
-				</p>
-			)}
+			{status.phase === "ready" && <p className={styles.hint}>{t("windowHint")}</p>}
 		</main>
 	);
 }

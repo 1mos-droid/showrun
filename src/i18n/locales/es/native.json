@@ -104,5 +104,9 @@
 	"replacementRecording": "Grabación",
 	"relinkRecordingInvalid": "Elige una grabación de vídeo que se pueda leer.",
 	"relinkRecordingTooShort": "Esta grabación es demasiado corta para las ediciones guardadas.",
-	"relinkProjectChanged": "El proyecto cambió mientras localizabas su grabación. Inténtalo de nuevo."
+	"relinkProjectChanged": "El proyecto cambió mientras localizabas su grabación. Inténtalo de nuevo.",
+	"liveEnded": "La ventana en directo se cerró de forma inesperada. Vuelve a salir en directo para continuar.",
+	"liveWhileRecording": "Termina primero la grabación.",
+	"stopLive": "Detener el modo en directo",
+	"live": "En directo"
 }

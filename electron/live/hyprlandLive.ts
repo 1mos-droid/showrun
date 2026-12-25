@@ -22,7 +22,12 @@ export async function findOwnWindow(title: string): Promise<string | null> {
 /** Keeps a window drawn while it is out of sight. Gives what Hyprland took, or why it didn't. */
 export async function keepDrawn(title: string): Promise<{ command: string } | { refusal: string }> {
 	const socket = getHyprlandSocketPath();
-	const address = await findOwnWindow(title);
+	// It takes a moment until Hyprland knows a window that was just shown.
+	let address = await findOwnWindow(title);
+	for (let tries = 0; !address && tries < 20; tries++) {
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		address = await findOwnWindow(title);
+	}
 	if (!socket || !address) return { refusal: "The window wasn't found." };
 	let refusal = "";
 	for (const command of KEEP_DRAWING.map((write) => write(address))) {

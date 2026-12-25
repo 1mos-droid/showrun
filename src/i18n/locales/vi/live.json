@@ -1,0 +1,21 @@
+{
+	"cancel": "Hủy",
+	"choose": "Chọn nội dung để chiếu…",
+	"chooseAgain": "Chọn lại",
+	"forObs": "Trễ 0,7 giây, dành cho OBS",
+	"goLive": "Phát trực tiếp",
+	"goLiveAbout": "Chiếu một cửa sổ trong cuộc gọi hoặc buổi phát trực tiếp với phong cách của Showrun trong khi bạn dùng nó",
+	"goOn": "Tiếp tục",
+	"goOnAir": "Lên sóng",
+	"hold": "Giữ nguyên hình",
+	"onAir": "Đang lên sóng",
+	"onHold": "Đang giữ hình",
+	"opening": "Đang mở cửa sổ trực tiếp…",
+	"ready": "Sẵn sàng",
+	"savesTake": "Lưu bản quay",
+	"settings": "Cài đặt trực tiếp",
+	"sourceGone": "Cửa sổ bạn đang chiếu đã đóng. Mọi người chỉ thấy phông nền.",
+	"stop": "Dừng",
+	"stopAbout": "Dừng chế độ trực tiếp",
+	"windowHint": "Trong cuộc gọi hoặc OBS, hãy chia sẻ cửa sổ “Showrun Live”. Sau đó nhấn Lên sóng trên thanh ghi hình."
+}

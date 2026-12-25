@@ -1,0 +1,21 @@
+{
+	"cancel": "Annuler",
+	"choose": "Choisissez quoi montrer…",
+	"chooseAgain": "Choisir à nouveau",
+	"forObs": "0,7 seconde de retard, pour OBS",
+	"goLive": "Passer en direct",
+	"goLiveAbout": "Montrez une fenêtre dans un appel ou un stream, avec le style de Showrun, pendant que vous l’utilisez",
+	"goOn": "Reprendre",
+	"goOnAir": "Passer à l’antenne",
+	"hold": "Figer l’image",
+	"onAir": "À l’antenne",
+	"onHold": "En attente",
+	"opening": "Ouverture de la fenêtre en direct…",
+	"ready": "Prêt",
+	"savesTake": "Enregistrer la prise",
+	"settings": "Réglages du direct",
+	"sourceGone": "Ce que vous montriez est fermé. On ne voit que l’arrière-plan.",
+	"stop": "Arrêter",
+	"stopAbout": "Arrêter le direct",
+	"windowHint": "Dans votre appel ou dans OBS, partagez la fenêtre « Showrun Live ». Cliquez ensuite sur Passer à l’antenne dans la barre d’enregistrement."
+}

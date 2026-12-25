@@ -299,6 +299,16 @@ body {
 	background: #fff;
 }
 
+.showrun-live-key.button {
+	border: 1px solid oklch(100% 0 0 / 0.11);
+	background: oklch(100% 0 0 / 0.05);
+	color: oklch(90% 0 0);
+}
+.showrun-live-key.button:hover {
+	background: oklch(100% 0 0 / 0.12);
+	color: #fff;
+}
+
 /* == Home: stage, brand and empty state == */
 .showrun-stage {
 	border: 1px solid var(--showrun-hairline);

@@ -1,5 +1,14 @@
-import { type BrowserWindow, ipcMain } from "electron";
-import type { LiveCommand, LiveSetup, LiveShare } from "../../src/shared/live";
+import { BrowserWindow, dialog, ipcMain } from "electron";
+import {
+	LIVE_OFF,
+	type LiveOptions,
+	type LiveOrder,
+	type LiveReport,
+	type LiveSetup,
+	type LiveShare,
+	type LiveStatus,
+} from "../../src/shared/live";
+import { readAppSetting, writeAppSetting } from "../appSettingsStore";
 import { startInteractionCapture } from "../ipc/cursor/interaction";
 import { isLinuxWaylandPointerCaptureAvailable } from "../ipc/cursor/linuxWaylandPointer";
 import { adoptWindowShareFromFrame } from "../ipc/cursor/portalShareTracking";
@@ -9,20 +18,57 @@ import { followPointerForLive } from "../ipc/recording/handlers/recordingState";
 import {
 	findPortalDisplayForFrame,
 	isLikelyLinuxWaylandSession,
+	LINUX_PORTAL_SCREEN_SOURCE_ID,
 } from "../ipc/register/sourceMapping";
-import { clearPortalPicker, consumePortalPicker } from "../ipc/state";
+import { bringSelectedWindowForward } from "../ipc/register/sources";
+import { clearPortalPicker, consumePortalPicker, selectedSource } from "../ipc/state";
 import { getScreen } from "../ipc/utils";
+import { nativeT } from "../nativeI18n";
 import { isTrustedRenderer } from "../trustedRenderer";
+import { keepDrawn } from "./hyprlandLive";
 import { followLivePointer } from "./livePointerSource";
-import { createLiveWindow } from "./liveWindow";
+import { createLiveWindow, LIVE_TITLE } from "./liveWindow";
 
-// Live mode, seen from the main process: the Live window, and what it can't know
-// by itself, such as where the pointer is.
+// Live mode, seen from the main process: how far it is, the Live window, and
+// what that window can't know by itself, such as where the pointer is.
 
-export function createLive() {
+const OPTIONS_SETTING = "showrun.live";
+
+export type LiveParts = {
+	/** What stands in the way of going live now, in words for the person. */
+	obstacle(): string | null;
+	/** Brings up the recording bar, which live mode is controlled with. */
+	showBar(): void;
+	/** Back to where the person was before. */
+	leaveBar(): void;
+	onStatus(status: LiveStatus): void;
+};
+
+function savedOptions(): LiveOptions {
+	const saved = readAppSetting(OPTIONS_SETTING) as Partial<LiveOptions> | undefined;
+	const { savesTake, isForObs } = LIVE_OFF.options;
+	return {
+		savesTake: typeof saved?.savesTake === "boolean" ? saved.savesTake : savesTake,
+		isForObs: typeof saved?.isForObs === "boolean" ? saved.isForObs : isForObs,
+	};
+}
+
+const usesHyprland = () =>
+	process.platform === "linux" && Boolean(process.env.HYPRLAND_INSTANCE_SIGNATURE);
+
+export function createLive(parts: LiveParts) {
+	let status: LiveStatus = { ...LIVE_OFF, options: savedOptions() };
 	let window: BrowserWindow | null = null;
 	let isCheck = false;
 	let stopPointer: (() => void) | undefined;
+
+	function change(changes: Partial<LiveStatus>) {
+		status = { ...status, ...changes };
+		for (const each of BrowserWindow.getAllWindows())
+			if (!each.isDestroyed()) each.webContents.send("live-status", status);
+		parts.onStatus(status);
+		return status;
+	}
 
 	function forgetPointer() {
 		stopPointer?.();
@@ -40,8 +86,7 @@ export function createLive() {
 			);
 		}
 		followPointerForLive(true);
-		if (process.platform === "linux" && process.env.HYPRLAND_INSTANCE_SIGNATURE)
-			adoptWindowShareFromFrame(frame, () => void startInteractionCapture());
+		if (usesHyprland()) adoptWindowShareFromFrame(frame, () => void startInteractionCapture());
 		stopPointer = followLivePointer((points) => {
 			if (!owner.isDestroyed() && isPointerKnown())
 				owner.webContents.send("live-points", points);
@@ -49,9 +94,75 @@ export function createLive() {
 		return isPointerKnown();
 	}
 
-	function answer(command: LiveCommand) {
-		if (!window) throw new Error("Live mode isn't on.");
-		switch (command.do) {
+	/** Opens the Live window for what is chosen, or has it show that instead. */
+	function share(options: { isCheck?: boolean } = {}) {
+		const isPortal = selectedSource?.id === LINUX_PORTAL_SCREEN_SOURCE_ID;
+		change({
+			phase: status.phase === "onAir" || status.phase === "ready" ? status.phase : "opening",
+			sourceName: isPortal ? "" : (selectedSource?.name ?? ""),
+			shares: status.shares + 1,
+		});
+		if (window) return window;
+		isCheck = options.isCheck ?? false;
+		const opened = createLiveWindow();
+		window = opened;
+		// Closed by the person, it ends the same way as with the bar.
+		opened.on("closed", () => {
+			if (window === opened) stop();
+		});
+		opened.webContents.on("render-process-gone", () => stop(nativeT("liveEnded")));
+		return opened;
+	}
+
+	function stop(problem?: string) {
+		if (status.phase === "off") return status;
+		const closing = window;
+		window = null;
+		forgetPointer();
+		clearPortalPicker();
+		change({ ...LIVE_OFF, options: status.options });
+		if (!closing?.isDestroyed()) closing?.destroy();
+		if (!isCheck) parts.leaveBar();
+		if (problem) {
+			if (isCheck) console.error(problem);
+			else void dialog.showMessageBox({ type: "error", title: "Showrun", message: problem });
+		}
+		return status;
+	}
+
+	function carryOut(order: LiveOrder): LiveStatus {
+		switch (order.do) {
+			case "status":
+				return status;
+			case "start": {
+				const obstacle = parts.obstacle();
+				if (obstacle) throw new Error(obstacle);
+				if (status.phase === "off") change({ phase: "choosing" });
+				parts.showBar();
+				return status;
+			}
+			case "share":
+				if (status.phase !== "off") share();
+				return status;
+			case "goOnAir":
+				if (status.phase !== "ready") return status;
+				// The Live window covered it so far.
+				if (selectedSource) void bringSelectedWindowForward(selectedSource);
+				return change({ phase: "onAir", onAirSinceMs: Date.now() });
+			case "hold":
+				return status.phase === "onAir" ? change({ isHeld: order.isHeld }) : status;
+			case "setOptions": {
+				const options = { ...status.options, ...order.options };
+				writeAppSetting(OPTIONS_SETTING, options);
+				return change({ options });
+			}
+			case "stop":
+				return stop();
+		}
+	}
+
+	function hear(owner: BrowserWindow, report: LiveReport) {
+		switch (report.do) {
 			case "setup": {
 				const drawsPointer =
 					process.platform !== "linux" ||
@@ -60,36 +171,51 @@ export function createLive() {
 				return { drawsPointer, isCheck } satisfies LiveSetup;
 			}
 			case "followPointer":
-				return followPointer(window, command.share);
+				return followPointer(owner, report.share);
+			case "shown":
+				change({
+					isSourceGone: false,
+					...(status.phase === "opening" ? { phase: "ready" } : {}),
+				});
+				if (owner.isVisible()) return;
+				owner.show();
+				// Out of sight, Hyprland would stop drawing it. The check tries that too.
+				if (usesHyprland() && !isCheck) void keepDrawn(LIVE_TITLE);
+				return;
+			case "sourceGone":
+			case "notShown":
+				// The Live window stays, so nobody has to share it in the call again.
+				if (status.phase === "opening")
+					stop(report.do === "notShown" ? report.problem : undefined);
+				else {
+					forgetPointer();
+					change({ isSourceGone: true });
+				}
+				return;
 		}
 	}
 
-	ipcMain.handle("live", (event, command: LiveCommand) =>
+	ipcMain.handle("live-order", (event, order: LiveOrder) =>
 		plainResult(() => {
-			if (!isTrustedRenderer(event) || event.sender !== window?.webContents)
+			if (!isTrustedRenderer(event)) throw new Error("Only Showrun can ask this.");
+			return carryOut(order);
+		}),
+	);
+	ipcMain.handle("live-report", (event, report: LiveReport) =>
+		plainResult(() => {
+			if (!isTrustedRenderer(event) || !window || event.sender !== window.webContents)
 				throw new Error("Only the Live window can ask this.");
-			return answer(command);
+			return hear(window, report);
 		}),
 	);
 
 	return {
-		/** Opens the Live window for what is chosen as the source. */
-		open(options: { isCheck?: boolean } = {}) {
-			if (window) return window;
-			isCheck = options.isCheck ?? false;
-			const opened = createLiveWindow();
-			window = opened;
-			opened.on("closed", () => {
-				window = null;
-				forgetPointer();
-				clearPortalPicker();
-			});
-			return opened;
-		},
+		/** Opens the Live window for the check, without the recording bar. */
+		openForCheck: () => share({ isCheck: true }),
 		isLiveWindow: (contents: Electron.WebContents) => window?.webContents === contents,
-		close() {
-			window?.destroy();
-		},
+		isOn: () => status.phase !== "off",
+		isOnAir: () => status.phase === "onAir",
+		stop: () => void stop(),
 	};
 }
 

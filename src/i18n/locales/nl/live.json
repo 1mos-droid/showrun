@@ -1,0 +1,21 @@
+{
+	"cancel": "Annuleren",
+	"choose": "Kies wat je wilt laten zien…",
+	"chooseAgain": "Opnieuw kiezen",
+	"forObs": "0,7 seconde later, voor OBS",
+	"goLive": "Live gaan",
+	"goLiveAbout": "Laat een venster zien in een gesprek of stream, in de stijl van Showrun, terwijl je het gebruikt",
+	"goOn": "Verdergaan",
+	"goOnAir": "In de uitzending gaan",
+	"hold": "Beeld stilzetten",
+	"onAir": "In de uitzending",
+	"onHold": "In de wacht",
+	"opening": "Live-venster openen…",
+	"ready": "Klaar",
+	"savesTake": "Opname bewaren",
+	"settings": "Live-instellingen",
+	"sourceGone": "Wat je liet zien is gesloten. Alleen de achtergrond is te zien.",
+	"stop": "Stoppen",
+	"stopAbout": "Live-modus stoppen",
+	"windowHint": "Deel in je gesprek of in OBS het venster ‘Showrun Live’. Druk daarna op In de uitzending gaan in de opnamebalk."
+}

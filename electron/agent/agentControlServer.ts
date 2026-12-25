@@ -11,6 +11,7 @@ import type { AgentStepAction } from "../../src/shared/agentSteps";
 import type { HiddenScreen } from "../hiddenScreen/hiddenScreen";
 import { belongsThere, failedCall, LOST, registerHiddenScreenTools } from "../hiddenScreen/tools";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
+import { refuseWhileLive, untouchedWhileLive } from "../live/agentsWhileLive";
 import type { LivePhone } from "../phone/livePhone";
 import {
 	CLOSE_PHONE,
@@ -698,15 +699,19 @@ export async function startAgentControlServer(options: {
 	hidden?: HiddenScreen;
 	/** A built-in phone for agents. */
 	phone?: LivePhone;
+	/** Whether other people see the person's screen right now. */
+	isLive?: () => boolean;
 }): Promise<(() => Promise<void>) | null> {
 	const env = options.env ?? process.env;
 	// RECORDLY_AGENT_CONTROL still works for setups made before the rename.
 	const port =
 		options.port ?? agentControlPort(env.SHOWRUN_AGENT_CONTROL ?? env.RECORDLY_AGENT_CONTROL);
 	if (port === null) return null;
-	const desktop: AgentDesktop | null = options.createDesktop
+	const { isLive = () => false } = options;
+	const found: AgentDesktop | null = options.createDesktop
 		? options.createDesktop()
 		: HyprlandDesktop.detect(env);
+	const desktop = found && untouchedWhileLive(found, isLive);
 	if (!desktop) {
 		console.warn("[agent-control] This desktop is not supported yet; not starting.");
 		return null;
@@ -760,7 +765,9 @@ export async function startAgentControlServer(options: {
 			response.end(answer);
 			return;
 		}
-		const refusal = phone && refuseWithoutPhone(body, phone);
+		const refusal =
+			(phone && refuseWithoutPhone(body, phone)) ||
+			(isLive() && refuseWhileLive(body, Boolean(phone?.desktop())));
 		if (refusal) {
 			response.writeHead(200, { "Content-Type": "application/json" });
 			response.end(refusal);

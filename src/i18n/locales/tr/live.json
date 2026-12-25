@@ -1,0 +1,21 @@
+{
+	"cancel": "İptal",
+	"choose": "Ne göstereceğinizi seçin…",
+	"chooseAgain": "Yeniden seç",
+	"forObs": "0,7 saniye gecikmeli, OBS için",
+	"goLive": "Canlıya geç",
+	"goLiveAbout": "Bir pencereyi kullanırken, Showrun görünümüyle bir aramada veya yayında gösterin",
+	"goOn": "Devam et",
+	"goOnAir": "Yayına gir",
+	"hold": "Görüntüyü dondur",
+	"onAir": "Yayında",
+	"onHold": "Beklemede",
+	"opening": "Canlı pencere açılıyor…",
+	"ready": "Hazır",
+	"savesTake": "Çekimi kaydet",
+	"settings": "Canlı ayarları",
+	"sourceGone": "Gösterdiğiniz pencere kapandı. Yalnızca arka plan görünüyor.",
+	"stop": "Durdur",
+	"stopAbout": "Canlı modu durdur",
+	"windowHint": "Aramanızda veya OBS’de “Showrun Live” penceresini paylaşın. Ardından kayıt çubuğunda Yayına gir’e basın."
+}

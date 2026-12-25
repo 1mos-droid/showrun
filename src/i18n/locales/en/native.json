@@ -104,5 +104,9 @@
 	"replacementRecording": "Recording",
 	"relinkRecordingInvalid": "Choose a readable video recording.",
 	"relinkRecordingTooShort": "This recording is too short for the saved edits.",
-	"relinkProjectChanged": "The project changed while locating its recording. Try again."
+	"relinkProjectChanged": "The project changed while locating its recording. Try again.",
+	"liveEnded": "The Live window ended unexpectedly. Go live again to go on.",
+	"liveWhileRecording": "Finish the recording first.",
+	"stopLive": "Stop live mode",
+	"live": "Live"
 }

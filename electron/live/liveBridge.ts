@@ -1,17 +1,24 @@
 import { ipcRenderer } from "electron";
-import type { LiveApi, LiveCommand, LivePoint } from "../../src/shared/live";
+import type { LiveApi, LiveOrder, LivePoint, LiveReport, LiveStatus } from "../../src/shared/live";
 import { unwrapResult } from "../ipc/plainResult";
 
-const invoke = <T>(command: LiveCommand) => unwrapResult<T>(ipcRenderer.invoke("live", command));
+const order = (command: LiveOrder) =>
+	unwrapResult<LiveStatus>(ipcRenderer.invoke("live-order", command));
+const report = <T>(command: LiveReport) =>
+	unwrapResult<T>(ipcRenderer.invoke("live-report", command));
 
-/** Live mode, for the Live window and the recording bar. */
+function on<T>(channel: string, callback: (value: T) => void) {
+	const listener = (_event: Electron.IpcRendererEvent, value: T) => callback(value);
+	ipcRenderer.on(channel, listener);
+	return () => ipcRenderer.removeListener(channel, listener);
+}
+
+/** Live mode, for the Live window, the recording bar and Home. */
 export const liveBridge: LiveApi = {
-	setup: () => invoke({ do: "setup" }),
-	followPointer: (share) => invoke({ do: "followPointer", share }),
-	onPoints(callback) {
-		const listener = (_event: Electron.IpcRendererEvent, points: LivePoint[]) =>
-			callback(points);
-		ipcRenderer.on("live-points", listener);
-		return () => ipcRenderer.removeListener("live-points", listener);
-	},
+	order,
+	onStatus: (callback) => on<LiveStatus>("live-status", callback),
+	setup: () => report({ do: "setup" }),
+	followPointer: (share) => report({ do: "followPointer", share }),
+	onPoints: (callback) => on<LivePoint[]>("live-points", callback),
+	report,
 };

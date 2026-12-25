@@ -104,5 +104,9 @@
 	"replacementRecording": "Gravação",
 	"relinkRecordingInvalid": "Escolha uma gravação de vídeo que possa ser lida.",
 	"relinkRecordingTooShort": "Esta gravação é curta demais para as edições salvas.",
-	"relinkProjectChanged": "O projeto foi alterado durante a busca pela gravação. Tente novamente."
+	"relinkProjectChanged": "O projeto foi alterado durante a busca pela gravação. Tente novamente.",
+	"liveEnded": "A janela ao vivo foi encerrada inesperadamente. Entre ao vivo de novo para continuar.",
+	"liveWhileRecording": "Termine a gravação primeiro.",
+	"stopLive": "Parar o modo ao vivo",
+	"live": "Ao vivo"
 }

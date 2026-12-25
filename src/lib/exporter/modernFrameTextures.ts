@@ -287,12 +287,11 @@ export class FrameTextures {
 	}
 
 	createTextureFromSource(source: CanvasImageSource | VideoFrame): Texture {
-		if (typeof VideoFrame !== "undefined" && source instanceof VideoFrame) {
-			return Texture.from(source as unknown as ImageBitmap);
-		}
-
-		return Texture.from(
+		const texture = Texture.from(
 			source as HTMLCanvasElement | HTMLVideoElement | HTMLImageElement | ImageBitmap,
 		);
+		// Sprites only notice another size, as of a window that is shown live, if told to.
+		texture.dynamic = true;
+		return texture;
 	}
 }

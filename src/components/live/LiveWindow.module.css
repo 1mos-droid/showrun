@@ -20,7 +20,15 @@
 	height: min(100vh, 100vw * 9 / 16);
 }
 
-.error {
+/* Charcoal in every theme, like the recording bar that it points to. */
+.hint {
 	grid-area: 1 / 1;
-	color: #fff;
+	align-self: end;
+	margin-bottom: 24px;
+	padding: 10px 16px;
+	border: 1px solid oklch(100% 0 0 / 0.11);
+	border-radius: 8px;
+	background: oklch(24% 0 0 / 0.94);
+	color: oklch(95% 0 0);
+	font-size: 14px;
 }

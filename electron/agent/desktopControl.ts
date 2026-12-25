@@ -75,6 +75,8 @@ export function createDesktopControl(options: {
 	hidden?: HiddenScreen;
 	/** A built-in phone for agents. */
 	phone?: LivePhone;
+	/** Whether other people see the person's screen right now. */
+	isLive?: () => boolean;
 }) {
 	const env = options.env ?? process.env;
 	const platform = options.platform ?? process.platform;
@@ -109,6 +111,7 @@ export function createDesktopControl(options: {
 				...(options.shoot ? { shoot: options.shoot } : {}),
 				...(options.hidden ? { hidden: options.hidden } : {}),
 				...(options.phone ? { phone: options.phone } : {}),
+				...(options.isLive ? { isLive: options.isLive } : {}),
 			});
 			if (!stop) error = unsupportedReason(kind()) ?? "Desktop control could not start here.";
 		} catch (failure) {

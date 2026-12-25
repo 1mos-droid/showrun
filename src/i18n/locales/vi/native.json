@@ -104,5 +104,9 @@
 	"replacementRecording": "Bản ghi",
 	"relinkRecordingInvalid": "Chọn một tệp ghi hình có thể đọc được.",
 	"relinkRecordingTooShort": "Bản ghi này quá ngắn so với các chỉnh sửa đã lưu.",
-	"relinkProjectChanged": "Dự án đã thay đổi trong lúc tìm bản ghi. Hãy thử lại."
+	"relinkProjectChanged": "Dự án đã thay đổi trong lúc tìm bản ghi. Hãy thử lại.",
+	"liveEnded": "Cửa sổ trực tiếp đã đóng ngoài ý muốn. Hãy phát trực tiếp lại để tiếp tục.",
+	"liveWhileRecording": "Hãy kết thúc bản ghi trước.",
+	"stopLive": "Dừng chế độ trực tiếp",
+	"live": "Trực tiếp"
 }

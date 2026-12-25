@@ -104,9 +104,17 @@ export class LiveFeed {
 		this.draw();
 	}
 
-	/** Changes how it looks: zooms, blur boxes and the like. */
-	change(look: Partial<Pick<FrameRenderConfig, "zoomRegions" | "annotationRegions">>) {
+	/** Changes how it looks. */
+	change(
+		look: Partial<
+			Pick<
+				FrameRenderConfig,
+				"zoomRegions" | "annotationRegions" | "padding" | "borderRadius"
+			>
+		>,
+	) {
 		Object.assign(this.config, look);
+		if ("padding" in look || "borderRadius" in look) this.renderer.geometry.layoutCache = null;
 		this.keepDrawing(SETTLE_MS);
 	}
 

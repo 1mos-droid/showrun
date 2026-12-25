@@ -1,0 +1,21 @@
+{
+	"cancel": "Abbrechen",
+	"choose": "Wähle, was du zeigen willst…",
+	"chooseAgain": "Neu wählen",
+	"forObs": "0,7 Sekunden später, für OBS",
+	"goLive": "Live gehen",
+	"goLiveAbout": "Zeige ein Fenster in einem Anruf oder Stream mit dem Look von Showrun, während du es benutzt",
+	"goOn": "Weiter",
+	"goOnAir": "Auf Sendung gehen",
+	"hold": "Bild anhalten",
+	"onAir": "Auf Sendung",
+	"onHold": "Angehalten",
+	"opening": "Live-Fenster wird geöffnet…",
+	"ready": "Bereit",
+	"savesTake": "Aufnahme speichern",
+	"settings": "Live-Einstellungen",
+	"sourceGone": "Was du gezeigt hast, ist geschlossen. Zu sehen ist nur der Hintergrund.",
+	"stop": "Beenden",
+	"stopAbout": "Live-Modus beenden",
+	"windowHint": "Teile im Anruf oder in OBS das Fenster „Showrun Live“. Drücke dann in der Aufnahmeleiste auf „Auf Sendung gehen“."
+}

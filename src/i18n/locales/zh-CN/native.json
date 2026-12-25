@@ -104,5 +104,9 @@
 	"replacementRecording": "录制文件",
 	"relinkRecordingInvalid": "请选择可读取的视频录制文件。",
 	"relinkRecordingTooShort": "此录制文件太短，无法应用已保存的编辑。",
-	"relinkProjectChanged": "查找录制文件期间项目已更改。请重试。"
+	"relinkProjectChanged": "查找录制文件期间项目已更改。请重试。",
+	"liveEnded": "直播窗口意外关闭。请重新开始直播以继续。",
+	"liveWhileRecording": "请先完成录制。",
+	"stopLive": "停止直播模式",
+	"live": "直播"
 }

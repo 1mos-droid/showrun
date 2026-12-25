@@ -1,0 +1,21 @@
+{
+	"cancel": "Cancelar",
+	"choose": "Elige qué mostrar…",
+	"chooseAgain": "Elegir de nuevo",
+	"forObs": "0,7 segundos de retraso, para OBS",
+	"goLive": "En directo",
+	"goLiveAbout": "Muestra una ventana en una llamada o emisión con el estilo de Showrun mientras la usas",
+	"goOn": "Continuar",
+	"goOnAir": "Salir al aire",
+	"hold": "Congelar la imagen",
+	"onAir": "En el aire",
+	"onHold": "En pausa",
+	"opening": "Abriendo la ventana en directo…",
+	"ready": "Listo",
+	"savesTake": "Guardar la toma",
+	"settings": "Ajustes del directo",
+	"sourceGone": "Lo que mostrabas se ha cerrado. Solo se ve el fondo.",
+	"stop": "Detener",
+	"stopAbout": "Detener el modo en directo",
+	"windowHint": "En la llamada o en OBS, comparte la ventana «Showrun Live». Después pulsa Salir al aire en la barra de grabación."
+}

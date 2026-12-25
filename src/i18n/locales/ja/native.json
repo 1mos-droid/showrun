@@ -104,5 +104,9 @@
 	"replacementRecording": "録画",
 	"relinkRecordingInvalid": "読み取り可能な録画ファイルを選択してください。",
 	"relinkRecordingTooShort": "この録画は保存された編集内容に対して短すぎます。",
-	"relinkProjectChanged": "録画を探している間にプロジェクトが変更されました。もう一度お試しください。"
+	"relinkProjectChanged": "録画を探している間にプロジェクトが変更されました。もう一度お試しください。",
+	"liveEnded": "ライブウィンドウが予期せず終了しました。続けるには、もう一度ライブを開始してください。",
+	"liveWhileRecording": "先に録画を終了してください。",
+	"stopLive": "ライブモードを停止",
+	"live": "ライブ"
 }

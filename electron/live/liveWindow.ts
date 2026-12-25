@@ -8,22 +8,24 @@ export const LIVE_TITLE = "Showrun Live";
 const MARGIN = 80;
 
 /**
- * The window that a call or a stream shares. It is as large as the picture when
+ * The window that a call or a stream shares. It has the size of the picture when
  * the screen has room for that, because people see it at the size it has.
  */
 export function createLiveWindow() {
-	const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+	const { workArea, scaleFactor } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
 	const fits = Math.min(
-		1,
+		1 / scaleFactor,
 		(workArea.width - MARGIN) / LIVE_SIZE.width,
 		(workArea.height - MARGIN) / LIVE_SIZE.height,
 	);
 	const window = new BrowserWindow({
 		width: Math.round(LIVE_SIZE.width * fits),
 		height: Math.round(LIVE_SIZE.height * fits),
-		minWidth: 480,
-		minHeight: 270,
 		center: true,
+		// Tiling desktops leave a window alone that has only one size.
+		resizable: false,
+		maximizable: false,
+		fullscreenable: false,
 		// A title bar, or round corners, would be in what the others see.
 		frame: false,
 		roundedCorners: false,
@@ -37,7 +39,6 @@ export function createLiveWindow() {
 			backgroundThrottling: false,
 		},
 	});
-	window.setAspectRatio(LIVE_SIZE.width / LIVE_SIZE.height);
 	// The page's own title would replace the one that people look for.
 	window.on("page-title-updated", (event) => event.preventDefault());
 	void openPage(window, "live");

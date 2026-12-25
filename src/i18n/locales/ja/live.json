@@ -1,0 +1,21 @@
+{
+	"cancel": "キャンセル",
+	"choose": "映すものを選んでください…",
+	"chooseAgain": "選び直す",
+	"forObs": "OBS用に0.7秒遅らせる",
+	"goLive": "ライブを開始",
+	"goLiveAbout": "ウィンドウを使いながら、Showrunの見た目で通話や配信に映します",
+	"goOn": "再開",
+	"goOnAir": "オンエアにする",
+	"hold": "映像を止める",
+	"onAir": "オンエア中",
+	"onHold": "一時停止中",
+	"opening": "ライブウィンドウを開いています…",
+	"ready": "準備完了",
+	"savesTake": "収録を保存",
+	"settings": "ライブの設定",
+	"sourceGone": "映していたものが閉じられました。背景だけが見えています。",
+	"stop": "停止",
+	"stopAbout": "ライブモードを停止",
+	"windowHint": "通話またはOBSで「Showrun Live」ウィンドウを共有し、録画バーの「オンエアにする」を押してください。"
+}

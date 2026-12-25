@@ -1,0 +1,21 @@
+{
+	"cancel": "Cancel",
+	"choose": "Choose what to show…",
+	"chooseAgain": "Choose again",
+	"forObs": "0.7 seconds late, for OBS",
+	"goLive": "Go live",
+	"goLiveAbout": "Show a window in a call or a stream, with Showrun's look, while you use it",
+	"goOn": "Go on",
+	"goOnAir": "Go on air",
+	"hold": "Hold the picture",
+	"onAir": "On air",
+	"onHold": "On hold",
+	"opening": "Opening the Live window…",
+	"ready": "Ready",
+	"savesTake": "Save the take",
+	"settings": "Live settings",
+	"sourceGone": "What you showed is closed. People see only the background.",
+	"stop": "Stop",
+	"stopAbout": "Stop live mode",
+	"windowHint": "In your call or in OBS, share the window “Showrun Live”. Then press Go on air in the recording bar."
+}

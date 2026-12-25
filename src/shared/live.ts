@@ -44,14 +44,76 @@ export type LiveShare = {
 	frame: { width: number; height: number };
 };
 
-/** For the preload script and the main process. */
-export type LiveCommand = { do: "setup" } | { do: "followPointer"; share: LiveShare };
+export type LiveOptions = {
+	/** The plain recording is kept, and opens in the editor afterwards. */
+	savesTake: boolean;
+	/** The picture is a little late, so the camera can set off before a click. */
+	isForObs: boolean;
+};
+
+export type LiveStatus = {
+	phase:
+		| "off"
+		/** Someone chooses what to show. */
+		| "choosing"
+		/** The Live window is on its way. */
+		| "opening"
+		/** The Live window shows the picture, but nobody is told to look yet. */
+		| "ready"
+		| "onAir";
+	/** What is shared, if the system says so. */
+	sourceName: string;
+	/** Counts what was shared, one after the other. */
+	shares: number;
+	/** What was shared is gone, so there is only the background. */
+	isSourceGone: boolean;
+	/** The picture stands still, whatever happens in the app. */
+	isHeld: boolean;
+	/** On the computer's clock, in milliseconds. */
+	onAirSinceMs: number | null;
+	options: LiveOptions;
+};
+
+export const LIVE_OFF: LiveStatus = {
+	phase: "off",
+	sourceName: "",
+	shares: 0,
+	isSourceGone: false,
+	isHeld: false,
+	onAirSinceMs: null,
+	options: { savesTake: true, isForObs: false },
+};
+
+/** What Home and the recording bar can ask for. */
+export type LiveOrder =
+	| { do: "status" }
+	/** Shows the bar, which has something chosen. */
+	| { do: "start" }
+	/** Shows what is chosen now, in the Live window. */
+	| { do: "share" }
+	| { do: "goOnAir" }
+	| { do: "hold"; isHeld: boolean }
+	| { do: "setOptions"; options: Partial<LiveOptions> }
+	| { do: "stop" };
+
+/** What the Live window tells or asks. */
+export type LiveReport =
+	| { do: "setup" }
+	| { do: "followPointer"; share: LiveShare }
+	/** The picture is there. */
+	| { do: "shown" }
+	| { do: "sourceGone" }
+	/** Nobody wants to share anything after all, or it can't be done. */
+	| { do: "notShown"; problem?: string };
 
 export type LiveApi = {
+	order(order: LiveOrder): Promise<LiveStatus>;
+	onStatus(callback: (status: LiveStatus) => void): () => void;
 	setup(): Promise<LiveSetup>;
 	/** From now on `onPoints` tells about the pointer. False when this computer doesn't say. */
 	followPointer(share: LiveShare): Promise<boolean>;
 	onPoints(callback: (points: LivePoint[]) => void): () => void;
+	report(report: Exclude<LiveReport, { do: "setup" | "followPointer" }>): Promise<void>;
 };
 
 export type LiveMeasure = {

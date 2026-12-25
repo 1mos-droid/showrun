@@ -99,8 +99,7 @@ export async function checkLive({ live, hasSharePicker }: LiveCheckParts, termin
 		const { share: idle } = await workDuring(() => wait(WORK_MS / 2), others);
 
 		setSelectedSource(await choose(timeCode, TIME_CODE_TITLE));
-		const window = live.open({ isCheck: true });
-		window.show();
+		const window = live.openForCheck();
 		const ask = <T>(code: string) =>
 			window.webContents.executeJavaScript(`showrunLiveCheck.${code}`) as Promise<T>;
 		await untilReady(window);
@@ -154,7 +153,7 @@ export async function checkLive({ live, hasSharePicker }: LiveCheckParts, termin
 		);
 	} finally {
 		if (usesHyprland && hasSharePicker) clearPendingSelection();
-		live.close();
+		live.stop();
 		if (!timeCode.isDestroyed()) timeCode.destroy();
 	}
 }

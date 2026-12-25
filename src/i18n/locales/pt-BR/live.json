@@ -1,0 +1,21 @@
+{
+	"cancel": "Cancelar",
+	"choose": "Escolha o que mostrar…",
+	"chooseAgain": "Escolher de novo",
+	"forObs": "0,7 segundo de atraso, para o OBS",
+	"goLive": "Entrar ao vivo",
+	"goLiveAbout": "Mostre uma janela em uma chamada ou transmissão, com o visual do Showrun, enquanto você a usa",
+	"goOn": "Continuar",
+	"goOnAir": "Entrar no ar",
+	"hold": "Congelar a imagem",
+	"onAir": "No ar",
+	"onHold": "Em espera",
+	"opening": "Abrindo a janela ao vivo…",
+	"ready": "Pronto",
+	"savesTake": "Salvar a gravação",
+	"settings": "Ajustes do ao vivo",
+	"sourceGone": "O que você mostrava foi fechado. Só o fundo aparece.",
+	"stop": "Parar",
+	"stopAbout": "Parar o modo ao vivo",
+	"windowHint": "Na chamada ou no OBS, compartilhe a janela “Showrun Live”. Depois clique em Entrar no ar na barra de gravação."
+}

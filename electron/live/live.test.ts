@@ -1,0 +1,213 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { LiveOrder, LiveReport, LiveStatus } from "../../src/shared/live";
+import type { PlainResult } from "../ipc/plainResult";
+
+type Handler = (event: unknown, command: unknown) => Promise<PlainResult<unknown>>;
+
+const desk = vi.hoisted(() => ({
+	handlers: new Map<string, unknown>(),
+	settings: new Map<string, unknown>(),
+	source: null as { id: string; name: string } | null,
+	followsPointer: [] as boolean[],
+	messages: [] as string[],
+	broughtForward: [] as string[],
+}));
+
+vi.mock("electron", () => ({
+	BrowserWindow: { getAllWindows: () => [] },
+	dialog: {
+		showMessageBox: async ({ message }: { message: string }) =>
+			void desk.messages.push(message),
+	},
+	ipcMain: { handle: (channel: string, handler: unknown) => desk.handlers.set(channel, handler) },
+}));
+vi.mock("../appSettingsStore", () => ({
+	readAppSetting: (key: string) => desk.settings.get(key),
+	writeAppSetting: (key: string, value: unknown) => desk.settings.set(key, value),
+}));
+vi.mock("../ipc/cursor/interaction", () => ({ startInteractionCapture: vi.fn() }));
+vi.mock("../ipc/cursor/linuxWaylandPointer", () => ({
+	isLinuxWaylandPointerCaptureAvailable: () => true,
+}));
+vi.mock("../ipc/cursor/portalShareTracking", () => ({ adoptWindowShareFromFrame: vi.fn() }));
+vi.mock("../ipc/cursor/telemetry", () => ({ isPointerKnown: () => true }));
+vi.mock("../ipc/recording/handlers/recordingState", () => ({
+	followPointerForLive: (isOn: boolean) => desk.followsPointer.push(isOn),
+}));
+vi.mock("../ipc/register/sources", () => ({
+	bringSelectedWindowForward: async ({ name }: { name: string }) =>
+		void desk.broughtForward.push(name),
+}));
+vi.mock("../ipc/state", () => ({
+	clearPortalPicker: vi.fn(),
+	consumePortalPicker: vi.fn(),
+	get selectedSource() {
+		return desk.source;
+	},
+}));
+vi.mock("../ipc/utils", () => ({ getScreen: () => ({ getAllDisplays: () => [] }) }));
+vi.mock("../nativeI18n", () => ({ nativeT: (key: string) => key }));
+vi.mock("../trustedRenderer", () => ({ isTrustedRenderer: () => true }));
+vi.mock("./hyprlandLive", () => ({ keepDrawn: vi.fn() }));
+vi.mock("./livePointerSource", () => ({ followLivePointer: () => () => undefined }));
+
+/** A Live window as far as the main process needs one. */
+class StandIn {
+	private readonly listeners = new Map<string, () => void>();
+	isShown = false;
+	isGone = false;
+	webContents = { id: 5, on: vi.fn(), send: vi.fn() };
+	on = (event: string, listener: () => void) => this.listeners.set(event, listener);
+	show() {
+		this.isShown = true;
+	}
+	isVisible = () => this.isShown;
+	isDestroyed = () => this.isGone;
+	destroy() {
+		this.isGone = true;
+		this.listeners.get("closed")?.();
+	}
+}
+const opened: StandIn[] = [];
+vi.mock("./liveWindow", () => ({
+	LIVE_TITLE: "Showrun Live",
+	createLiveWindow() {
+		opened.push(new StandIn());
+		return opened[opened.length - 1];
+	},
+}));
+
+const { createLive } = await import("./live");
+
+describe("live mode", () => {
+	const parts = {
+		obstacle: vi.fn((): string | null => null),
+		showBar: vi.fn(),
+		leaveBar: vi.fn(),
+		onStatus: vi.fn(),
+	};
+	let live: ReturnType<typeof createLive>;
+
+	const ask = async (channel: string, sender: unknown, command: unknown) => {
+		const handler = desk.handlers.get(channel) as Handler;
+		const { value, error } = await handler({ sender }, command);
+		if (error !== undefined) throw new Error(error);
+		return value;
+	};
+	const order = (command: LiveOrder) => ask("live-order", {}, command) as Promise<LiveStatus>;
+	const report = (command: LiveReport) => ask("live-report", opened.at(-1)?.webContents, command);
+	async function becomeReady() {
+		await order({ do: "start" });
+		await order({ do: "share" });
+		await report({ do: "shown" });
+	}
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		opened.length = 0;
+		desk.settings.clear();
+		desk.source = { id: "window:7:0", name: "Taskbook" };
+		Object.assign(desk, { followsPointer: [], messages: [], broughtForward: [] });
+		parts.obstacle.mockReturnValue(null);
+		live = createLive(parts);
+	});
+
+	it("goes from a choice to on air, and back to where the person was", async () => {
+		expect(await order({ do: "start" })).toMatchObject({ phase: "choosing" });
+		expect(parts.showBar).toHaveBeenCalledTimes(1);
+		expect(opened).toHaveLength(0);
+		expect(await order({ do: "share" })).toMatchObject({
+			phase: "opening",
+			sourceName: "Taskbook",
+			shares: 1,
+		});
+		// Nobody sees the window before there is a picture in it.
+		expect(opened[0].isShown).toBe(false);
+		await report({ do: "shown" });
+		expect(opened[0].isShown).toBe(true);
+		expect(await order({ do: "status" })).toMatchObject({ phase: "ready" });
+		expect(await order({ do: "goOnAir" })).toMatchObject({
+			phase: "onAir",
+			onAirSinceMs: expect.any(Number),
+		});
+		expect(desk.broughtForward).toEqual(["Taskbook"]);
+		expect(await order({ do: "stop" })).toMatchObject({ phase: "off", onAirSinceMs: null });
+		expect(opened[0].isGone).toBe(true);
+		expect(parts.leaveBar).toHaveBeenCalledTimes(1);
+		expect(live.isOn()).toBe(false);
+	});
+
+	it("doesn't begin while something is recorded", async () => {
+		parts.obstacle.mockReturnValue("Finish the recording first.");
+		await expect(order({ do: "start" })).rejects.toThrow("Finish the recording first.");
+		expect(live.isOn()).toBe(false);
+	});
+
+	it("doesn't go on air before there is a picture", async () => {
+		await order({ do: "start" });
+		await order({ do: "share" });
+		expect(await order({ do: "goOnAir" })).toMatchObject({ phase: "opening" });
+	});
+
+	it("ends when nobody chose anything, and says why when it couldn't be shown", async () => {
+		await order({ do: "start" });
+		await order({ do: "share" });
+		await report({ do: "notShown" });
+		expect(live.isOn()).toBe(false);
+		expect(desk.messages).toEqual([]);
+		await order({ do: "start" });
+		await order({ do: "share" });
+		await report({ do: "notShown", problem: "There is no picture." });
+		expect(desk.messages).toEqual(["There is no picture."]);
+	});
+
+	it("keeps the window when what it shows is gone, and shows something else in it", async () => {
+		await becomeReady();
+		await order({ do: "goOnAir" });
+		await report({
+			do: "followPointer",
+			share: { isMonitor: false, frame: { width: 9, height: 9 } },
+		});
+		expect(desk.followsPointer.at(-1)).toBe(true);
+		await report({ do: "sourceGone" });
+		// Otherwise nothing else could be chosen: following it counts as a recording.
+		expect(desk.followsPointer.at(-1)).toBe(false);
+		expect(await order({ do: "status" })).toMatchObject({ phase: "onAir", isSourceGone: true });
+		expect(await order({ do: "share" })).toMatchObject({ phase: "onAir", shares: 2 });
+		await report({ do: "shown" });
+		expect(await order({ do: "status" })).toMatchObject({ isSourceGone: false });
+		expect(opened).toHaveLength(1);
+	});
+
+	it("only holds a picture that is on air", async () => {
+		await becomeReady();
+		expect(await order({ do: "hold", isHeld: true })).toMatchObject({ isHeld: false });
+		await order({ do: "goOnAir" });
+		expect(await order({ do: "hold", isHeld: true })).toMatchObject({ isHeld: true });
+	});
+
+	it("ends when the person closes the window", async () => {
+		await becomeReady();
+		opened[0].destroy();
+		expect(live.isOn()).toBe(false);
+		expect(parts.leaveBar).toHaveBeenCalledTimes(1);
+	});
+
+	it("remembers the settings", async () => {
+		await order({ do: "setOptions", options: { isForObs: true } });
+		expect(await order({ do: "status" })).toMatchObject({
+			options: { savesTake: true, isForObs: true },
+		});
+		createLive(parts);
+		expect(await order({ do: "status" })).toMatchObject({ options: { isForObs: true } });
+	});
+
+	it("listens to nobody but the Live window", async () => {
+		await order({ do: "start" });
+		await expect(report({ do: "shown" })).rejects.toThrow("Only the Live window");
+		await order({ do: "share" });
+		await expect(ask("live-report", {}, { do: "shown" })).rejects.toThrow(
+			"Only the Live window",
+		);
+	});
+});

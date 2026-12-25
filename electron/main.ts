@@ -18,6 +18,7 @@ import {
 } from "electron";
 import type { EditedSteps } from "../src/shared/editedSteps";
 import { hasCompletedOnboarding, ONBOARDING_COMPLETED_KEY } from "../src/shared/onboarding";
+import { isOver } from "../src/shared/shootAgain";
 import { createDesktopControl } from "./agent/desktopControl";
 import { createHudStartRequests } from "./agent/hudStartRequests";
 import { createAgentDesktop, selectAgentRecordingSource } from "./agent/platformDesktop";
@@ -337,7 +338,17 @@ function isCaptureWebContents(webContents: Electron.WebContents | null): boolean
 	return Boolean(hudWindow && hudWindow.webContents === webContents);
 }
 
-const live = createLive();
+const live = createLive({
+	obstacle: () => (canGoLive() ? null : nativeT("liveWhileRecording")),
+	showBar: () => recordingBar?.show(getExistingEditorWindow()),
+	leaveBar() {
+		if (!isAppQuitting) recordingBar?.leave();
+	},
+	onStatus: (status) => {
+		if (status.phase !== "off") selectedSourceName = status.sourceName || nativeT("live");
+		applyRecordingState();
+	},
+});
 
 // Window references
 let mainWindow: BrowserWindow | null = null;
@@ -1139,9 +1150,23 @@ ipcMain.handle("check-for-app-updates", async () => {
 	return { success: true, logPath: getUpdaterLogPath() };
 });
 
+/** The recorder has a take going on. */
+let recorderActive = false;
+/** Something is recorded or live, so the rest of Showrun keeps out of the way. */
 let desktopRecordingActive = false;
+let recordingBar: { show(origin: BrowserWindow | null): void; leave(): void } | null = null;
+let isShootingAgain = () => false;
+
+const canGoLive = () => !recorderActive && !isShootingAgain() && !getOnboardingWindow();
+
+function applyRecordingState() {
+	setHudOverlayRecordingActive(recorderActive || live.isOnAir());
+	desktopRecordingActive = recorderActive || live.isOn();
+	setDesktopPresenceRecording(desktopRecordingActive);
+}
 
 function requestStopRecording() {
+	if (live.isOn()) return live.stop();
 	// Capture belongs to the HUD, which can outlive the current main/editor window.
 	for (const win of BrowserWindow.getAllWindows()) {
 		if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
@@ -1178,7 +1203,7 @@ function updateTrayMenu(recording: boolean = false) {
 					},
 				},
 				{
-					label: nativeT("stopRecording"),
+					label: nativeT(live.isOn() ? "stopLive" : "stopRecording"),
 					click: requestStopRecording,
 				},
 			]
@@ -1600,9 +1625,8 @@ app.whenReady().then(async () => {
 		refreshEntryPoints: refreshTrayPresence,
 		stopRecording: requestStopRecording,
 		onRecordingOwnerLost: () => {
-			desktopRecordingActive = false;
-			setHudOverlayRecordingActive(false);
-			setDesktopPresenceRecording(false);
+			recorderActive = false;
+			applyRecordingState();
 		},
 		stopIcon: getAppImage("rec-button.png").resize({ width: 16, height: 16 }),
 	});
@@ -1656,10 +1680,9 @@ app.whenReady().then(async () => {
 		},
 		() => sourceSelectorWindow,
 		(recording: boolean, sourceName: string) => {
-			selectedSourceName = sourceName;
-			setHudOverlayRecordingActive(recording);
-			desktopRecordingActive = recording;
-			setDesktopPresenceRecording(recording);
+			if (!live.isOn()) selectedSourceName = sourceName;
+			recorderActive = recording;
+			applyRecordingState();
 			if (recording) {
 				reassertHudOverlayMouseState();
 				shoot.session.recordingBegan();
@@ -1679,6 +1702,14 @@ app.whenReady().then(async () => {
 		showRecordingHud,
 		leaveRecordingHud,
 	});
+	recordingBar = {
+		show: (origin) => showRecordingHud(origin, { hideEditor: true }),
+		leave: leaveRecordingHud,
+	};
+	isShootingAgain = () => {
+		const status = shoot.session.status();
+		return Boolean(status && !isOver(status));
+	};
 	startupWindowsReady = true;
 	refreshHyprlandSharePicker();
 	const agentHudStarts = createHudStartRequests({
@@ -1694,7 +1725,7 @@ app.whenReady().then(async () => {
 	const recordingControl: AgentRecordingControl = {
 		selectSource: (target) => selectAgentRecordingSource(target),
 		steps: agentSteps,
-		isRecording: () => desktopRecordingActive,
+		isRecording: () => recorderActive,
 		requestStart: (options) => {
 			// On Hyprland the system picker chooses the screen; without a source
 			// the recorder would block on an alert. Elsewhere the agent chose one.
@@ -1706,7 +1737,10 @@ app.whenReady().then(async () => {
 			agentHudStarts.cancel();
 			cancelCountdown();
 		},
-		requestStop: requestStopRecording,
+		requestStop: () => {
+			// What someone shows live isn't an agent's to end.
+			if (!live.isOn()) requestStopRecording();
+		},
 		editedSteps: async () => {
 			const editor = getExistingEditorWindow();
 			return editor && !editor.isDestroyed()
@@ -1757,6 +1791,7 @@ app.whenReady().then(async () => {
 		shoot,
 		...(hiddenScreen ? { hidden: hiddenScreen } : {}),
 		...(livePhone ? { phone: livePhone } : {}),
+		isLive: live.isOn,
 	});
 	// Close the control server and any input helper with the app, so the port
 	// and the portal session are free for the next start.
