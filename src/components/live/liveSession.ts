@@ -35,8 +35,9 @@ export class LiveSession {
 	}
 
 	/** Does what the status asks for. */
-	async follow({ shares, isHeld }: LiveStatus) {
+	async follow({ shares, isHeld, isSourceGone }: LiveStatus) {
 		this.feed.hold(isHeld);
+		if (isSourceGone && shares === this.sharesSeen) this.letGo();
 		if (shares === this.sharesSeen) return;
 		this.sharesSeen = shares;
 		await this.share();
@@ -50,6 +51,15 @@ export class LiveSession {
 		this.feed.close();
 		this.track?.stop();
 		window.electronAPI.releaseRecordingStartup(this.startupToken);
+	}
+
+	/** Its last picture would stay, if only the desktop noticed that it is gone. */
+	private letGo() {
+		if (!this.track) return;
+		this.feed.onEnd = undefined;
+		this.feed.show(null);
+		this.track.stop();
+		this.track = undefined;
 	}
 
 	/** Shows what is chosen now, and the pointer in it. */

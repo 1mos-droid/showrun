@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	findWindowForFrame,
 	isPointInRect,
@@ -12,9 +12,17 @@ import {
 	parseShareSelection,
 	parseShareWorkspaces,
 	readShareRecord,
-	shareRect,
 	shareRecordPath,
+	shareRect,
+	trackHyprlandShare,
 } from "./hyprlandShare";
+
+const hyprland = vi.hoisted(() => ({ answers: {} as Record<string, string | null> }));
+vi.mock("./linuxWaylandPointer", async (original) => ({
+	...(await original<typeof import("./linuxWaylandPointer")>()),
+	getHyprlandSocketPath: () => "/run/hypr/socket",
+	queryHyprland: async (_socket: string, question: string) => hyprland.answers[question] ?? null,
+}));
 
 // Two monitors side by side: a 1.5× laptop panel and a 1080p screen.
 const monitorsJson = JSON.stringify([
@@ -236,5 +244,52 @@ describe("placing the share on the desktop", () => {
 		expect(isPointInRect({ x: 3140, y: 440 }, rect)).toBe(false);
 		expect(normalizePointInRect({ x: 2540, y: 440 }, rect)).toEqual({ cx: 0.5, cy: 0.5 });
 		expect(normalizePointInRect({ x: 0, y: 0 }, rect)).toEqual({ cx: 0, cy: 0 });
+	});
+});
+
+describe("a shared window that is closed", () => {
+	const shared = "0x55d1c0e4a2b0";
+	const rest = JSON.stringify(
+		(JSON.parse(clientsJson) as { address: string }[]).filter(
+			({ address }) => address !== shared,
+		),
+	);
+	const onClosed = vi.fn();
+	const onRect = vi.fn();
+	let stop: () => void = () => undefined;
+	const lookAgain = () => vi.advanceTimersByTimeAsync(300);
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.clearAllMocks();
+		hyprland.answers = { "j/monitors": monitorsJson, "j/clients": clientsJson };
+	});
+	afterEach(() => {
+		stop();
+		vi.useRealTimers();
+	});
+
+	it("is told of once", async () => {
+		stop = trackHyprlandShare({ kind: "window", address: shared }, onRect, onClosed);
+		await lookAgain();
+		expect(onClosed).not.toHaveBeenCalled();
+		hyprland.answers["j/clients"] = rest;
+		await lookAgain();
+		await lookAgain();
+		expect(onClosed).toHaveBeenCalledTimes(1);
+		expect(onRect).toHaveBeenLastCalledWith(null);
+	});
+
+	it("isn't mixed up with one that is out of sight, or with no answer", async () => {
+		stop = trackHyprlandShare({ kind: "window", address: shared }, onRect, onClosed);
+		await lookAgain();
+		hyprland.answers["j/clients"] = clientsJson.replace('"id":3', '"id":8');
+		await lookAgain();
+		expect(onRect).toHaveBeenLastCalledWith(null);
+		hyprland.answers["j/clients"] = null;
+		await lookAgain();
+		hyprland.answers = {};
+		await lookAgain();
+		expect(onClosed).not.toHaveBeenCalled();
 	});
 });

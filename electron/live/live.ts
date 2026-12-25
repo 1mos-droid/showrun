@@ -11,7 +11,7 @@ import {
 import { readAppSetting, writeAppSetting } from "../appSettingsStore";
 import { startInteractionCapture } from "../ipc/cursor/interaction";
 import { isLinuxWaylandPointerCaptureAvailable } from "../ipc/cursor/linuxWaylandPointer";
-import { adoptWindowShareFromFrame } from "../ipc/cursor/portalShareTracking";
+import { adoptWindowShareFromFrame, listenToClosedShare } from "../ipc/cursor/portalShareTracking";
 import { isPointerKnown } from "../ipc/cursor/telemetry";
 import { plainResult } from "../ipc/plainResult";
 import { followPointerForLive } from "../ipc/recording/handlers/recordingState";
@@ -73,7 +73,14 @@ export function createLive(parts: LiveParts) {
 	function forgetPointer() {
 		stopPointer?.();
 		stopPointer = undefined;
+		listenToClosedShare(null);
 		followPointerForLive(false);
+	}
+
+	/** The Live window stays, so nobody has to share it in the call again. */
+	function loseSource() {
+		forgetPointer();
+		change({ isSourceGone: true });
 	}
 
 	function followPointer(owner: BrowserWindow, { isMonitor, frame }: LiveShare) {
@@ -85,6 +92,8 @@ export function createLive(parts: LiveParts) {
 				findPortalDisplayForFrame(frame, getScreen().getAllDisplays()),
 			);
 		}
+		// Not every version of Hyprland's portal says that a window was closed.
+		listenToClosedShare(loseSource);
 		followPointerForLive(true);
 		if (usesHyprland()) adoptWindowShareFromFrame(frame, () => void startInteractionCapture());
 		stopPointer = followLivePointer((points) => {
@@ -101,6 +110,7 @@ export function createLive(parts: LiveParts) {
 			phase: status.phase === "onAir" || status.phase === "ready" ? status.phase : "opening",
 			sourceName: isPortal ? "" : (selectedSource?.name ?? ""),
 			shares: status.shares + 1,
+			isSourceGone: false,
 		});
 		if (window) return window;
 		isCheck = options.isCheck ?? false;
@@ -173,10 +183,7 @@ export function createLive(parts: LiveParts) {
 			case "followPointer":
 				return followPointer(owner, report.share);
 			case "shown":
-				change({
-					isSourceGone: false,
-					...(status.phase === "opening" ? { phase: "ready" } : {}),
-				});
+				if (status.phase === "opening") change({ phase: "ready" });
 				if (owner.isVisible()) return;
 				owner.show();
 				// Out of sight, Hyprland would stop drawing it. The check tries that too.
@@ -184,13 +191,9 @@ export function createLive(parts: LiveParts) {
 				return;
 			case "sourceGone":
 			case "notShown":
-				// The Live window stays, so nobody has to share it in the call again.
 				if (status.phase === "opening")
 					stop(report.do === "notShown" ? report.problem : undefined);
-				else {
-					forgetPointer();
-					change({ isSourceGone: true });
-				}
+				else loseSource();
 				return;
 		}
 	}

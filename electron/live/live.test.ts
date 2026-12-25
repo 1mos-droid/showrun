@@ -11,6 +11,7 @@ const desk = vi.hoisted(() => ({
 	followsPointer: [] as boolean[],
 	messages: [] as string[],
 	broughtForward: [] as string[],
+	onClosed: null as (() => void) | null,
 }));
 
 vi.mock("electron", () => ({
@@ -29,7 +30,12 @@ vi.mock("../ipc/cursor/interaction", () => ({ startInteractionCapture: vi.fn() }
 vi.mock("../ipc/cursor/linuxWaylandPointer", () => ({
 	isLinuxWaylandPointerCaptureAvailable: () => true,
 }));
-vi.mock("../ipc/cursor/portalShareTracking", () => ({ adoptWindowShareFromFrame: vi.fn() }));
+vi.mock("../ipc/cursor/portalShareTracking", () => ({
+	adoptWindowShareFromFrame: vi.fn(),
+	listenToClosedShare(listener: (() => void) | null) {
+		desk.onClosed = listener;
+	},
+}));
 vi.mock("../ipc/cursor/telemetry", () => ({ isPointerKnown: () => true }));
 vi.mock("../ipc/recording/handlers/recordingState", () => ({
 	followPointerForLive: (isOn: boolean) => desk.followsPointer.push(isOn),
@@ -173,10 +179,29 @@ describe("live mode", () => {
 		// Otherwise nothing else could be chosen: following it counts as a recording.
 		expect(desk.followsPointer.at(-1)).toBe(false);
 		expect(await order({ do: "status" })).toMatchObject({ phase: "onAir", isSourceGone: true });
-		expect(await order({ do: "share" })).toMatchObject({ phase: "onAir", shares: 2 });
+		expect(await order({ do: "share" })).toMatchObject({
+			phase: "onAir",
+			shares: 2,
+			isSourceGone: false,
+		});
+		await report({ do: "notShown" });
+		expect(await order({ do: "status" })).toMatchObject({ phase: "onAir", isSourceGone: true });
+		await order({ do: "share" });
 		await report({ do: "shown" });
-		expect(await order({ do: "status" })).toMatchObject({ isSourceGone: false });
+		expect(await order({ do: "status" })).toMatchObject({ shares: 3, isSourceGone: false });
 		expect(opened).toHaveLength(1);
+	});
+
+	it("hears from the desktop too that the shared window was closed", async () => {
+		await becomeReady();
+		expect(desk.onClosed).toBeNull();
+		await report({
+			do: "followPointer",
+			share: { isMonitor: false, frame: { width: 9, height: 9 } },
+		});
+		desk.onClosed?.();
+		expect(await order({ do: "status" })).toMatchObject({ phase: "ready", isSourceGone: true });
+		expect(desk.onClosed).toBeNull();
 	});
 
 	it("only holds a picture that is on air", async () => {

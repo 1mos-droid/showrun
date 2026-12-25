@@ -25,7 +25,7 @@ export function RecordNewButton({
 				<span
 					aria-hidden="true"
 					data-viewfinder="always"
-					className="showrun-viewfinder showrun-record-tile flex aspect-[4/3] w-full shrink-0 flex-col items-center justify-center gap-3 rounded-lg"
+					className="showrun-viewfinder showrun-record-tile flex aspect-[4/3] w-full shrink-0 flex-col items-center justify-center gap-3 rounded-lg pb-7"
 				>
 					<span className="showrun-record-key">
 						<span className="showrun-record-key__dot" />
