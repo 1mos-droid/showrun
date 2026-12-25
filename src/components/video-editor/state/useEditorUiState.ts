@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { OPEN_EDITOR_SECTION_EVENT } from "@/lib/announcementActions";
 import { type AnnouncementEditorSection, isAnnouncementEditorSection } from "@/lib/announcements";
+import type { BlurredArea } from "@/shared/blurredAreas";
 import type { AspectRatio } from "@/utils/aspectRatioUtils";
 import type { loadEditorPreferences } from "../editorPreferences";
 import type { TimelineEditorHandle } from "../timeline/TimelineEditor";
@@ -11,6 +12,7 @@ type SessionPresentation = {
 	hideOverlayCursorByDefault?: boolean;
 	captureSourceKind?: CaptureSourceKind;
 	nativeCaptureUnavailable?: boolean;
+	blurredAreas?: BlurredArea[];
 };
 
 export function useEditorUiState(
@@ -63,6 +65,8 @@ export function useEditorUiState(
 	const clipInitializedRef = useRef(false);
 	const autoFullTrackClipIdRef = useRef<string | null>(null);
 	const autoFullTrackClipEndMsRef = useRef<number | null>(null);
+	/** What was blurred while the take was live, until its length is known. */
+	const blurredAreasRef = useRef<readonly BlurredArea[]>([]);
 	const nextAudioIdRef = useRef(1);
 	const nextAnnotationIdRef = useRef(1);
 	const nextAnnotationZIndexRef = useRef(1);
@@ -87,6 +91,7 @@ export function useEditorUiState(
 
 	const applySessionPresentation = useCallback(
 		(session: SessionPresentation | null | undefined) => {
+			blurredAreasRef.current = session?.blurredAreas ?? [];
 			setSessionShowCursorOverride(session?.hideOverlayCursorByDefault ? false : null);
 			setSessionCaptureSourceKind(session?.captureSourceKind ?? null);
 			setSessionNativeCaptureUnavailable(Boolean(session?.nativeCaptureUnavailable));
@@ -158,6 +163,7 @@ export function useEditorUiState(
 		clipInitializedRef,
 		autoFullTrackClipIdRef,
 		autoFullTrackClipEndMsRef,
+		blurredAreasRef,
 		nextAudioIdRef,
 		nextAnnotationIdRef,
 		nextAnnotationZIndexRef,

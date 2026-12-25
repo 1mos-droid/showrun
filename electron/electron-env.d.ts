@@ -987,6 +987,8 @@ interface Window {
 				preserveProjectPath?: boolean;
 				hideOverlayCursorByDefault?: boolean;
 				captureSourceKind?: "screen" | "window";
+				/** What was blurred while the take was live. */
+				blurredAreas?: import("../src/shared/blurredAreas").BlurredArea[];
 			},
 		) => Promise<{ success: boolean; webcamPath: string | null }>;
 		setCurrentRecordingSession: (
@@ -1009,6 +1011,8 @@ interface Window {
 				captureSourceKind?: "screen" | "window";
 				/** The built-in phone the take was recorded on. */
 				phoneDevice?: string;
+				/** What was blurred while the take was live. */
+				blurredAreas?: import("../src/shared/blurredAreas").BlurredArea[];
 			};
 		}>;
 		getCurrentVideoPath: () => Promise<{ success: boolean; path?: string }>;

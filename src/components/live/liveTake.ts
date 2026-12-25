@@ -7,6 +7,7 @@ import {
 import type { RecordingFileWriter } from "@/hooks/recordingFileWriter";
 import { getRecordingMimeTypes } from "@/hooks/recordingMimeType";
 import { startScreenRecorder } from "@/hooks/screenRecorder";
+import { areaAround, type LiveArea } from "./liveBoxes";
 
 type SavedFile = Awaited<ReturnType<RecordingFileWriter["finish"]>>;
 /** The editor leaves more room around a window than around a screen. */
@@ -20,6 +21,8 @@ export class LiveTake {
 	private heldMs = 0;
 	private heldAtMs: number | null = null;
 	private readonly lastsMs: Promise<number>;
+	/** What nobody could read. The file still shows it, so the editor blurs it. */
+	blurred: readonly LiveArea[] = [];
 	/** The recording is over, so that another one can begin. */
 	readonly ended: Promise<void>;
 
@@ -86,6 +89,14 @@ export class LiveTake {
 		}
 	}
 
+	/** The editor doesn't know when the window had which size, so all of that stays covered. */
+	blur(areas: readonly LiveArea[]) {
+		this.blurred = areas.map((area, index) => {
+			const before = this.blurred[index];
+			return before ? areaAround(before, area) : area;
+		});
+	}
+
 	stop() {
 		if (this.recorder.state !== "inactive") this.recorder.stop();
 		return this.ended;
@@ -105,6 +116,7 @@ export class LiveTakes {
 	/** What is recorded now, or was until its take ended early. */
 	private track: MediaStreamTrack | null = null;
 	private isHeld = false;
+	private blurred: readonly LiveArea[] = [];
 	private turn: Promise<void> = Promise.resolve();
 	/** Why there is no take, or not all of it. */
 	problem: string | undefined;
@@ -121,6 +133,7 @@ export class LiveTakes {
 				this.take = await LiveTake.start(track, kind);
 				this.all.push(this.take);
 				this.take.hold(this.isHeld);
+				this.take.blur(this.blurred);
 			} catch (error) {
 				console.error("Live mode isn't recorded:", error);
 				this.problem = String((error as Error)?.message ?? error);
@@ -132,6 +145,12 @@ export class LiveTakes {
 	hold(isHeld: boolean) {
 		this.isHeld = isHeld;
 		this.take?.hold(isHeld);
+	}
+
+	/** The boxes are drawn before anything is recorded. Later only their size changes. */
+	blur(areas: readonly LiveArea[]) {
+		this.blurred = areas;
+		this.take?.blur(areas);
 	}
 
 	/**
@@ -146,20 +165,21 @@ export class LiveTakes {
 			({ success }) => success,
 			() => false,
 		);
-		let best: { path: string; kind: SourceKind } | undefined;
+		let isSaved = false;
 		for (const take of this.all.splice(0)) {
 			const { success, path, message } = await take.save();
-			if (success && path) best = { path, kind: take.kind };
-			else this.problem = message ?? this.problem;
+			if (success && path) {
+				isSaved = true;
+				// The editor opens the last one. The others need this from Home too.
+				await api.setCurrentVideoPath(path, {
+					hideOverlayCursorByDefault: isPointerInPicture,
+					captureSourceKind: take.kind,
+					blurredAreas: [...take.blurred],
+				});
+			} else this.problem = message ?? this.problem;
 		}
-		if (best) {
-			await api.setCurrentVideoPath(best.path, {
-				hideOverlayCursorByDefault: isPointerInPicture,
-				captureSourceKind: best.kind,
-			});
-			if (!isLoading) await api.switchToEditor();
-		}
-		if (isLoading) await api.finishRecordingEditor(best ? undefined : this.problem);
-		return Boolean(best) || isLoading;
+		if (isLoading) await api.finishRecordingEditor(isSaved ? undefined : this.problem);
+		else if (isSaved) await api.switchToEditor();
+		return isSaved || isLoading;
 	}
 }

@@ -3,6 +3,7 @@ import { constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
+import { type BlurredArea, readBlurredAreas } from "../../../src/shared/blurredAreas";
 import { stripProjectFileExtension } from "../../../src/shared/projectFiles";
 import {
 	checkpointScopePath,
@@ -1328,6 +1329,7 @@ export function registerProjectHandlers(onEditorOpen?: (sender: Electron.WebCont
 				preserveProjectPath?: boolean;
 				hideOverlayCursorByDefault?: boolean;
 				captureSourceKind?: RecordingSessionData["captureSourceKind"];
+				blurredAreas?: BlurredArea[];
 			},
 		) => {
 			const videoPath = normalizeVideoSourcePath(path) ?? path;
@@ -1355,6 +1357,8 @@ export function registerProjectHandlers(onEditorOpen?: (sender: Electron.WebCont
 				captureSourceKind:
 					normalizeCaptureSourceKind(options?.captureSourceKind) ??
 					resolvedSession.captureSourceKind,
+				blurredAreas:
+					readBlurredAreas(options?.blurredAreas) ?? resolvedSession.blurredAreas,
 			};
 
 			if (!blocked) {
@@ -1372,7 +1376,8 @@ export function registerProjectHandlers(onEditorOpen?: (sender: Electron.WebCont
 			}
 			if (
 				nextSession.webcamPath ||
-				nextSession.captureSourceKind !== resolvedSession.captureSourceKind
+				nextSession.captureSourceKind !== resolvedSession.captureSourceKind ||
+				nextSession.blurredAreas !== resolvedSession.blurredAreas
 			) {
 				await persistRecordingSessionManifest(nextSession);
 			}
@@ -1427,6 +1432,7 @@ export function registerProjectHandlers(onEditorOpen?: (sender: Electron.WebCont
 				captureSourceKind:
 					normalizeCaptureSourceKind(session.captureSourceKind) ??
 					recorded?.captureSourceKind,
+				blurredAreas: recorded?.blurredAreas,
 			};
 			if (
 				options?.supplemental

@@ -36,6 +36,7 @@ export class LiveSession {
 	) {
 		const { live } = window.electronAPI;
 		this.stopPoints = live.onPoints((points) => feed.addPoints(points));
+		feed.onBlur = (areas) => this.takes.blur(areas);
 		feed.onZoomIn = () => {
 			if (this.isRecorded) void live.report({ do: "zoomedIn" });
 		};

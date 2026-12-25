@@ -1013,6 +1013,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			preserveProjectPath?: boolean;
 			hideOverlayCursorByDefault?: boolean;
 			captureSourceKind?: "screen" | "window";
+			blurredAreas?: RecordingSessionData["blurredAreas"];
 		},
 	) => {
 		return ipcRenderer.invoke("set-current-video-path", path, options);

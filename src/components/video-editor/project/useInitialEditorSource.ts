@@ -3,6 +3,7 @@ import { type MutableRefObject, useEffect, useRef } from "react";
 import { toast } from "@/components/ui/toast";
 import { translate as t } from "@/i18n/runtime";
 import { beginAppOperation, setDiagnosticView } from "@/lib/feedback/diagnostics";
+import type { BlurredArea } from "@/shared/blurredAreas";
 import type { AspectRatio } from "@/utils/aspectRatioUtils";
 import { getPaddingPreference, loadEditorPreferences } from "../editorPreferences";
 import { fromFileUrl, resolveVideoUrl } from "../projectPersistence";
@@ -21,6 +22,7 @@ type SessionPresentation = {
 	nativeCaptureUnavailable?: boolean;
 	/** The built-in phone the take was recorded on. */
 	phoneDevice?: string;
+	blurredAreas?: BlurredArea[];
 };
 
 export type PreparedProject = { project: unknown; path?: string; recovered?: boolean };

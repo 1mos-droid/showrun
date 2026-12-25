@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { blurAreas } from "@/components/video-editor/annotations/blurredAreas";
 import { activeMasks } from "@/components/video-editor/annotations/scene";
-import { areaBetween, areaIn, blurRegions, type LiveBox } from "./liveBoxes";
+import { areaAround, areaBetween, areaIn, type LiveBox } from "./liveBoxes";
 
 const box = (area: Partial<LiveBox> = {}): LiveBox => ({
 	id: "a",
@@ -66,9 +67,22 @@ describe("areaIn", () => {
 	});
 });
 
-describe("blurRegions", () => {
+describe("areaAround", () => {
+	it("covers both", () => {
+		const { x, y, width, height } = areaAround(
+			{ x: 0.1, y: 0.2, width: 0.2, height: 0.1 },
+			{ x: 0.2, y: 0.1, width: 0.3, height: 0.1 },
+		);
+		expect([x, y]).toEqual([0.1, 0.1]);
+		expect(width).toBeCloseTo(0.4);
+		expect(height).toBeCloseTo(0.2);
+	});
+});
+
+describe("blurAreas", () => {
 	it("blurs for as long as it lasts", () => {
-		const regions = blurRegions([box()], { width: 1000, height: 500 });
+		const area = areaIn(box(), { width: 1000, height: 500 });
+		const regions = blurAreas([area], Number.MAX_SAFE_INTEGER);
 		for (const timeMs of [0, 60_000, 8 * 3_600_000])
 			expect(activeMasks(regions, timeMs)).toHaveLength(1);
 		expect(regions[0].position.x).toBeCloseTo(10);

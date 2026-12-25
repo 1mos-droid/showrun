@@ -1,6 +1,7 @@
 import { constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { readBlurredAreas } from "../../../src/shared/blurredAreas";
 import { phoneDevice } from "../../phone/devices";
 import { RECORDING_SESSION_MANIFEST_SUFFIX } from "../constants";
 import type { RecordingSessionData, RecordingSessionManifest } from "../types";
@@ -50,9 +51,16 @@ async function writeRecordingSessionManifest(session: RecordingSessionData): Pro
 	const captureSourceKind = normalizeCaptureSourceKind(session.captureSourceKind);
 	const hideOverlayCursorByDefault = session.hideOverlayCursorByDefault === true;
 	const phone = normalizePhoneDevice(session.phoneDevice);
+	const blurredAreas = readBlurredAreas(session.blurredAreas);
 	const manifestPath = getRecordingSessionManifestPath(normalizedVideoPath);
 
-	if (!normalizedWebcamPath && !captureSourceKind && !hideOverlayCursorByDefault && !phone) {
+	if (
+		!normalizedWebcamPath &&
+		!captureSourceKind &&
+		!hideOverlayCursorByDefault &&
+		!phone &&
+		!blurredAreas
+	) {
 		await fs.rm(manifestPath, { force: true });
 		return;
 	}
@@ -65,6 +73,7 @@ async function writeRecordingSessionManifest(session: RecordingSessionData): Pro
 		...(captureSourceKind ? { captureSourceKind } : {}),
 		...(hideOverlayCursorByDefault ? { hideOverlayCursorByDefault } : {}),
 		...(phone ? { phoneDevice: phone } : {}),
+		...(blurredAreas ? { blurredAreas } : {}),
 	};
 
 	await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2), "utf-8");
@@ -92,6 +101,7 @@ export async function resolveRecordingSessionManifest(
 				? parsed.webcamFileName.trim()
 				: null;
 		const captureSourceKind = normalizeCaptureSourceKind(parsed.captureSourceKind);
+		const blurredAreas = readBlurredAreas(parsed.blurredAreas);
 		const facts = {
 			...(captureSourceKind ? { captureSourceKind } : {}),
 			...(parsed.hideOverlayCursorByDefault === true
@@ -100,6 +110,7 @@ export async function resolveRecordingSessionManifest(
 			...(normalizePhoneDevice(parsed.phoneDevice)
 				? { phoneDevice: normalizePhoneDevice(parsed.phoneDevice) }
 				: {}),
+			...(blurredAreas ? { blurredAreas } : {}),
 		};
 		if (!webcamFileName) {
 			return {

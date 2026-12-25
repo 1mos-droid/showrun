@@ -1,9 +1,10 @@
+import { blurAreas } from "@/components/video-editor/annotations/blurredAreas";
 import { applyDefaultCursorShape } from "@/components/video-editor/videoPlayback/cursorShapeOverride";
 import type { FrameRenderer } from "@/lib/exporter/modernFrameRenderer";
 import type { FrameRenderConfig } from "@/lib/exporter/modernFrameTypes";
 import { LIVE_FPS, type LivePoint } from "@/shared/live";
 import { LateFrames } from "./lateFrames";
-import { blurRegions, type LiveBox } from "./liveBoxes";
+import { areaIn, type LiveArea, type LiveBox } from "./liveBoxes";
 import type { LiveLook } from "./liveLook";
 import { LivePointer } from "./livePointer";
 import { LiveZoom } from "./liveZoom";
@@ -54,6 +55,8 @@ export class LiveFeed {
 	onDraw: ((canvas: HTMLCanvasElement, tookMs: number, isRepeat: boolean) => void) | undefined;
 	/** Someone zoomed in with the shortcut. */
 	onZoomIn: (() => void) | undefined;
+	/** What is blurred now: it is another part once the shared window changes its size. */
+	onBlur: ((areas: readonly LiveArea[]) => void) | undefined;
 	/** Drawing failed. It is tried again with the next picture. */
 	onError: ((error: unknown) => void) | undefined;
 
@@ -335,7 +338,10 @@ export class LiveFeed {
 	}
 
 	private placeBoxes() {
-		this.config.annotationRegions = blurRegions(this.boxes, this.size);
+		const areas = this.boxes.map((box) => areaIn(box, this.size));
+		// The editor's renderer blurs before it draws anything else, but only what ends.
+		this.config.annotationRegions = blurAreas(areas, Number.MAX_SAFE_INTEGER);
+		this.onBlur?.(areas);
 	}
 
 	private dispose() {

@@ -109,6 +109,7 @@ function VideoEditorContent({
 		clipInitializedRef,
 		autoFullTrackClipIdRef,
 		autoFullTrackClipEndMsRef,
+		blurredAreasRef,
 		nextAudioIdRef,
 		nextAnnotationIdRef,
 		nextAnnotationZIndexRef,
@@ -312,6 +313,7 @@ function VideoEditorContent({
 		clipInitializedRef,
 		autoFullTrackClipIdRef,
 		autoFullTrackClipEndMsRef,
+		blurredAreasRef,
 		handleUndo,
 		handleRedo,
 	});

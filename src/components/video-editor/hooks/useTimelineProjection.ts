@@ -1,5 +1,7 @@
 /* biome-ignore-all lint/correctness/useExhaustiveDependencies: mutable timeline bootstrap refs intentionally do not trigger effects. */
 import { type MutableRefObject, useCallback, useEffect, useMemo } from "react";
+import type { BlurredArea } from "@/shared/blurredAreas";
+import { blurAreas } from "../annotations/blurredAreas";
 import { projectCaptionCues } from "../captionTimeline";
 import { closeClipGaps, rippleRegionAnchors, rippleRegions } from "../clipSequence";
 import { deriveNextId } from "../projectPersistence";
@@ -23,6 +25,7 @@ type Input = {
 	initializedRef: MutableRefObject<boolean>;
 	autoFullTrackIdRef: MutableRefObject<string | null>;
 	autoFullTrackEndRef: MutableRefObject<number | null>;
+	blurredAreasRef: MutableRefObject<readonly BlurredArea[]>;
 };
 
 export function useTimelineProjection({
@@ -33,6 +36,7 @@ export function useTimelineProjection({
 	initializedRef,
 	autoFullTrackIdRef,
 	autoFullTrackEndRef,
+	blurredAreasRef,
 }: Input) {
 	const { clipRegions, trimRegions, speedRegions, zoomRegions, autoCaptions } = timeline;
 
@@ -68,6 +72,9 @@ export function useTimelineProjection({
 					timeline.setAudioRegions((current) =>
 						rippleRegionAnchors(current, nextRegions, sequence),
 					);
+				} else if (blurredAreasRef.current.length > 0) {
+					const blurred = blurAreas(blurredAreasRef.current, totalMs);
+					timeline.setAnnotationRegions((current) => [...blurred, ...current]);
 				}
 			}
 			initializedRef.current = true;
@@ -81,7 +88,17 @@ export function useTimelineProjection({
 			totalMs,
 		);
 		if (!extended) return;
+		const endedMs = autoFullTrackEndRef.current;
 		autoFullTrackEndRef.current = totalMs;
+		// Nothing that was hidden may show up at the end.
+		if (blurredAreasRef.current.length > 0)
+			timeline.setAnnotationRegions((current) =>
+				current.map((region) =>
+					region.type === "blur" && region.endMs === endedMs
+						? { ...region, endMs: totalMs }
+						: region,
+				),
+			);
 		timeline.setClipRegions(extended);
 	}, [duration, clipRegions, trimRegions, nextClipIdRef, timeline.setClipRegions]);
 

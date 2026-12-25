@@ -1,14 +1,10 @@
-import type { AnnotationRegion } from "@/components/video-editor/types";
-import {
-	BLUR_ANNOTATION_STRENGTH,
-	DEFAULT_ANNOTATION_STYLE,
-} from "@/components/video-editor/types";
+import type { BlurredArea } from "@/shared/blurredAreas";
 
 type Size = { width: number; height: number };
 type Place = { x: number; y: number };
 
-/** A part of what is shared, from 0 to 1, from the left and from the top. */
-export type LiveArea = Place & Size;
+/** A part of what is shared. */
+export type LiveArea = BlurredArea;
 
 /** A part that nobody may read. */
 export type LiveBox = LiveArea & {
@@ -51,22 +47,14 @@ export function areaIn({ x, y, width, height, drawnIn }: LiveBox, size: Size): L
 	return { x: left, y: top, width: wide, height: high };
 }
 
-/** The boxes the way the editor's renderer blurs them, before it draws anything else. */
-export function blurRegions(boxes: readonly LiveBox[], size: Size): AnnotationRegion[] {
-	return boxes.map((box, index) => {
-		const { x, y, width, height } = areaIn(box, size);
-		return {
-			id: box.id,
-			type: "blur",
-			startMs: 0,
-			// The renderer draws nothing that has no end.
-			endMs: Number.MAX_SAFE_INTEGER,
-			content: "",
-			position: { x: x * 100, y: y * 100 },
-			size: { width: width * 100, height: height * 100 },
-			style: DEFAULT_ANNOTATION_STYLE,
-			zIndex: index,
-			blurIntensity: BLUR_ANNOTATION_STRENGTH,
-		};
-	});
+/** Covers both, when what a box covers has changed. */
+export function areaAround(one: LiveArea, other: LiveArea): LiveArea {
+	const x = Math.min(one.x, other.x);
+	const y = Math.min(one.y, other.y);
+	return {
+		x,
+		y,
+		width: Math.max(one.x + one.width, other.x + other.width) - x,
+		height: Math.max(one.y + one.height, other.y + other.height) - y,
+	};
 }
