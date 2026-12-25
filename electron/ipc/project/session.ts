@@ -1,6 +1,7 @@
 import { constants as fsConstants } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
+import { phoneDevice } from "../../phone/devices";
 import { RECORDING_SESSION_MANIFEST_SUFFIX } from "../constants";
 import type { RecordingSessionData, RecordingSessionManifest } from "../types";
 import { normalizeVideoSourcePath, parseJsonWithByteOrderMark } from "../utils";
@@ -11,6 +12,11 @@ function normalizeRecordingTimeOffsetMs(value: unknown): number {
 
 function normalizeCaptureSourceKind(value: unknown): RecordingSessionData["captureSourceKind"] {
 	return value === "screen" || value === "window" ? value : undefined;
+}
+
+/** One of Showrun's own phones, and nothing else, so the editor can trust it. */
+function normalizePhoneDevice(value: unknown): string | undefined {
+	return typeof value === "string" && phoneDevice(value) ? value : undefined;
 }
 
 export function getRecordingSessionManifestPath(videoPath: string) {
@@ -43,9 +49,10 @@ async function writeRecordingSessionManifest(session: RecordingSessionData): Pro
 	const normalizedWebcamPath = normalizeVideoSourcePath(session.webcamPath ?? null);
 	const captureSourceKind = normalizeCaptureSourceKind(session.captureSourceKind);
 	const hideOverlayCursorByDefault = session.hideOverlayCursorByDefault === true;
+	const phone = normalizePhoneDevice(session.phoneDevice);
 	const manifestPath = getRecordingSessionManifestPath(normalizedVideoPath);
 
-	if (!normalizedWebcamPath && !captureSourceKind && !hideOverlayCursorByDefault) {
+	if (!normalizedWebcamPath && !captureSourceKind && !hideOverlayCursorByDefault && !phone) {
 		await fs.rm(manifestPath, { force: true });
 		return;
 	}
@@ -57,6 +64,7 @@ async function writeRecordingSessionManifest(session: RecordingSessionData): Pro
 		timeOffsetMs: normalizeRecordingTimeOffsetMs(session.timeOffsetMs),
 		...(captureSourceKind ? { captureSourceKind } : {}),
 		...(hideOverlayCursorByDefault ? { hideOverlayCursorByDefault } : {}),
+		...(phone ? { phoneDevice: phone } : {}),
 	};
 
 	await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2), "utf-8");
@@ -88,6 +96,9 @@ export async function resolveRecordingSessionManifest(
 			...(captureSourceKind ? { captureSourceKind } : {}),
 			...(parsed.hideOverlayCursorByDefault === true
 				? { hideOverlayCursorByDefault: true }
+				: {}),
+			...(normalizePhoneDevice(parsed.phoneDevice)
+				? { phoneDevice: normalizePhoneDevice(parsed.phoneDevice) }
 				: {}),
 		};
 		if (!webcamFileName) {

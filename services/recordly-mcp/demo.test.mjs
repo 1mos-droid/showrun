@@ -49,8 +49,19 @@ test("one isolated demo records actual action times and produces a single editab
 	assert.equal(calls[0].kind, "demo");
 	assert.equal(calls[0].script.steps[1].durationMs, 900);
 	assert.deepEqual(projects, [
-		[join("media", result.file), 5890, "demo", undefined, { timedPointer: true }],
+		[join("media", result.file), 5890, "demo", undefined, { timedPointer: true, phone: false }],
 	]);
+});
+test("a phone demo's project opens dressed for the phone", async () => {
+	const result = { file: "demo-" + randomUUID() + ".mp4", durationMs: 4000, actions: [] };
+	const { run, projects } = setup(result);
+	await run({
+		title: "phone",
+		url: "recordly:demo",
+		device: "rounded-notch",
+		steps: [{ action: "click", target: "#options" }],
+	});
+	assert.deepEqual(projects[0][4], { timedPointer: true, phone: true });
 });
 test("rejects disallowed protocols, embedded credentials and script injection before dispatch", async () => {
 	const { run, calls } = setup({});

@@ -10,6 +10,10 @@ import { startDemoEncoder } from "../agentDemoEncoder";
 import { BLANK_PAGE, demoURL, restrictDemo } from "../agentDemoNetwork";
 import { DemoError, type Sample } from "../agentDemoScript";
 import { getFfmpegBinaryPath } from "../ipc/ffmpeg/binary";
+import {
+	getRecordingSessionManifestPath,
+	persistRecordingSessionManifest,
+} from "../ipc/project/session";
 import { getTelemetryPathForVideo } from "../ipc/utils";
 import { type PhoneDevice, phoneChoices, phoneDevice, videoSize } from "./devices";
 import { NOTCH_PX } from "./gestures";
@@ -212,9 +216,12 @@ export function createLivePhone(options: {
 
 	async function discard(video: string) {
 		await Promise.allSettled(
-			[video, getTelemetryPathForVideo(video), agentStepsPath(video)].map((file) =>
-				unlink(file),
-			),
+			[
+				video,
+				getTelemetryPathForVideo(video),
+				agentStepsPath(video),
+				getRecordingSessionManifestPath(video),
+			].map((file) => unlink(file)),
 		);
 	}
 
@@ -267,6 +274,13 @@ export function createLivePhone(options: {
 				);
 				saving = running.samples;
 				await steps.save(running.video);
+				// The editor opens it dressed for a phone.
+				await persistRecordingSessionManifest({
+					videoPath: running.video,
+					webcamPath: null,
+					timeOffsetMs: 0,
+					phoneDevice: running.phone.id,
+				});
 				saved = true;
 			} catch (error) {
 				console.error("[phone] The take could not be saved:", error);

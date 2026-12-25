@@ -73,3 +73,16 @@ it("removes the manifest when there is neither a webcam nor a capture kind", asy
 
 	await expect(fs.access(getRecordingSessionManifestPath(videoPath))).rejects.toThrow();
 });
+
+it("remembers the built-in phone a take was recorded on, and only Showrun's own", async () => {
+	await persistRecordingSessionManifest({ videoPath, phoneDevice: "rounded-notch" });
+	expect(await resolveRecordingSession(videoPath)).toMatchObject({
+		videoPath,
+		phoneDevice: "rounded-notch",
+	});
+	await fs.writeFile(
+		getRecordingSessionManifestPath(videoPath),
+		JSON.stringify({ version: 2, videoFileName: "recording-1.mp4", phoneDevice: "a-phone" }),
+	);
+	expect(await resolveRecordingSession(videoPath)).not.toHaveProperty("phoneDevice");
+});

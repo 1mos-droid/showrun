@@ -3,6 +3,7 @@ import { type MutableRefObject, useEffect, useRef } from "react";
 import { toast } from "@/components/ui/toast";
 import { translate as t } from "@/i18n/runtime";
 import { beginAppOperation, setDiagnosticView } from "@/lib/feedback/diagnostics";
+import type { AspectRatio } from "@/utils/aspectRatioUtils";
 import { getPaddingPreference, loadEditorPreferences } from "../editorPreferences";
 import { fromFileUrl, resolveVideoUrl } from "../projectPersistence";
 import { isWindowsWindowRecording } from "../projectPersistenceUtils";
@@ -12,11 +13,14 @@ import type { useProjectState } from "../state/useProjectState";
 import type { useTimelineState } from "../state/useTimelineState";
 import { type CaptureSourceKind, DEFAULT_WEBCAM_TIME_OFFSET_MS } from "../types";
 import { shouldLoopWebcamSource } from "../videoPlayback/webcamSync";
+import { phoneTakeLook } from "./phoneTakeLook";
 
 type SessionPresentation = {
 	hideOverlayCursorByDefault?: boolean;
 	captureSourceKind?: CaptureSourceKind;
 	nativeCaptureUnavailable?: boolean;
+	/** The built-in phone the take was recorded on. */
+	phoneDevice?: string;
 };
 
 export type PreparedProject = { project: unknown; path?: string; recovered?: boolean };
@@ -34,6 +38,7 @@ type Input = {
 	resetSourceScopedEditorState: () => void;
 	applySessionPresentation: (session: SessionPresentation | null | undefined) => void;
 	restoringPreferencesRef: MutableRefObject<boolean>;
+	setAspectRatio: (ratio: AspectRatio) => void;
 };
 
 export function useInitialEditorSource({
@@ -49,6 +54,7 @@ export function useInitialEditorSource({
 	resetSourceScopedEditorState,
 	applySessionPresentation,
 	restoringPreferencesRef,
+	setAspectRatio,
 }: Input) {
 	const initialLoadStartedRef = useRef(false);
 
@@ -233,6 +239,15 @@ export function useInitialEditorSource({
 					if (isWindowsWindowRecording(captureSourceKind)) {
 						restoringPreferencesRef.current = true;
 						appearance.setBorderRadius(preferences.windowBorderRadius);
+					}
+					if (sessionResult.session.phoneDevice) {
+						// A phone take opens upright, with a fingertip for its pointer.
+						// The person's defaults for desktop takes stay as they are.
+						restoringPreferencesRef.current = true;
+						const phone = phoneTakeLook();
+						appearance.setCursorStyle(phone.cursorStyle);
+						appearance.setShowCursor(phone.showCursor);
+						setAspectRatio(phone.aspectRatio);
 					}
 					appearance.setWebcam((previous) => ({
 						...previous,
