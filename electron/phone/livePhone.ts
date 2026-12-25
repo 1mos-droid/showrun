@@ -12,7 +12,9 @@ import { DemoError, type Sample } from "../agentDemoScript";
 import { getFfmpegBinaryPath } from "../ipc/ffmpeg/binary";
 import { getTelemetryPathForVideo } from "../ipc/utils";
 import { type PhoneDevice, phoneChoices, phoneDevice, videoSize } from "./devices";
+import { NOTCH_PX } from "./gestures";
 import { type FingerEvent, PhoneDesktop, type PhoneScreen } from "./phoneDesktop";
+import { createPhoneGlass } from "./phoneGlass";
 import { keyEvents } from "./phoneKeys";
 import { becomePhone } from "./phoneWindow";
 
@@ -36,6 +38,7 @@ type Open = {
 	scoped: Session;
 	controller: AbortController;
 	desktop: PhoneDesktop;
+	glass: ReturnType<typeof createPhoneGlass>;
 };
 
 type Take = {
@@ -59,6 +62,8 @@ export function createLivePhone(options: {
 	editedSteps?: AgentRecordingControl["editedSteps"];
 }) {
 	let open: Open | null = null;
+	/** Why it closed by itself, until an agent opens a new one or closes it. */
+	let lost: string | null = null;
 	let take: Take | null = null;
 	let starting = false;
 	let stopping: Promise<void> | null = null;
@@ -82,6 +87,7 @@ export function createLivePhone(options: {
 					}
 				: undefined,
 		cursor: async () => saving,
+		notchPx: NOTCH_PX,
 	});
 
 	function finger({ at, kind }: FingerEvent) {
@@ -99,8 +105,9 @@ export function createLivePhone(options: {
 		clearTimeout(idle);
 		if (!open) return;
 		idle = setTimeout(() => {
-			if (!take && !starting) void close();
-			else rest();
+			if (take || starting) return rest();
+			lost = "The phone closed because nobody used it for half an hour.";
+			void shut();
 		}, IDLE_MS);
 		idle.unref?.();
 	}
@@ -119,7 +126,6 @@ export function createLivePhone(options: {
 			throw new Error(`Showrun has no phone called "${device}". Possible: ${phoneChoices()}`);
 		if (url !== "recordly:demo") demoURL(url);
 		if (take || starting) throw new Error("Stop the recording on the phone first.");
-		await close();
 		const controller = new AbortController();
 		const scoped = session.fromPartition(`showrun-phone-${randomUUID()}`, { cache: false });
 		markDemoSession(scoped);
@@ -146,17 +152,19 @@ export function createLivePhone(options: {
 		});
 		const wc = window.webContents;
 		const send = (method: string, params: object) => wc.debugger.sendCommand(method, params);
+		const glass = createPhoneGlass(wc, (image) => {
+			if (open === opened) take?.encoder.paint(image);
+		});
 		const screen: PhoneScreen = {
-			// Only touches: Input.synthesizeScrollGesture crashes Electron in a hidden window.
-			touch: (input) => send("Input.dispatchTouchEvent", input),
-			capture: () => wc.capturePage(undefined, { stayHidden: true }),
+			touch: glass.touch,
+			capture: glass.picture,
 			insertText: (text) => send("Input.insertText", { text }),
 			async key(chord) {
 				for (const event of keyEvents(chord)) await send("Input.dispatchKeyEvent", event);
 			},
 		};
 		const desktop = new PhoneDesktop(phone, screen, finger);
-		const opened: Open = { phone, url, window, scoped, controller, desktop };
+		const opened: Open = { phone, url, window, scoped, controller, desktop, glass };
 		try {
 			wc.setWindowOpenHandler(() => ({ action: "deny" }));
 			wc.on("will-navigate", (event) => {
@@ -168,9 +176,6 @@ export function createLivePhone(options: {
 			wc.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
 			wc.setAudioMuted(true);
 			wc.setFrameRate(30);
-			wc.on("paint", (_event, _rect, image) => {
-				if (open === opened) take?.encoder.paint(image);
-			});
 			// It must be a phone before the page first loads, which reads its size and name.
 			await wc.loadURL(BLANK_PAGE);
 			wc.debugger.attach();
@@ -179,17 +184,24 @@ export function createLivePhone(options: {
 			try {
 				await wc.loadURL(url === "recordly:demo" ? samplePage(phone) : url);
 			} catch {
-				throw new DemoError("The phone could not open that page. Check the address.");
+				throw new DemoError(
+					`The phone could not open that page. Check the address.${open ? ` It still shows ${open.url}.` : ""}`,
+				);
 			}
 			if (!allowed(wc.getURL())) throw new DemoError("Unsupported browser destination.");
 			// A page that crashed keeps what was recorded of it, and closes.
 			wc.once("render-process-gone", () => {
 				if (open !== opened) return;
+				lost = `The page crashed and the phone closed.${take ? " What was recorded until then opens in the user's Showrun." : ""}`;
 				void stop()
-					.then(close)
+					.then(shut)
 					.catch(() => undefined);
 			});
+			// The last phone stays until this one works, or the agent's next tap would
+			// be on the person's own screen.
+			await shut();
 			open = opened;
+			lost = null;
 			rest();
 			return opened;
 		} catch (error) {
@@ -211,7 +223,7 @@ export function createLivePhone(options: {
 		if (!phone) throw new Error("The phone is closed.");
 		const binary = await getFfmpegBinaryPath();
 		const video = join(await options.recordingsDir(), `phone-${randomUUID()}.mp4`);
-		const first = await phone.window.webContents.capturePage(undefined, { stayHidden: true });
+		const first = await phone.glass.picture();
 		if (first.isEmpty()) throw new Error("The phone's screen is still empty.");
 		const controller = new AbortController();
 		const encoder = startDemoEncoder(binary, video, first, controller, videoSize(phone.phone));
@@ -270,14 +282,19 @@ export function createLivePhone(options: {
 		return stopping;
 	}
 
-	async function close() {
+	async function shut() {
 		clearTimeout(idle);
 		const last = open;
-		if (!last) return false;
-		if (take || starting) throw new Error("Stop the recording on the phone first.");
 		open = null;
-		await release(last);
-		return true;
+		if (last) await release(last);
+		return last !== null;
+	}
+
+	async function close() {
+		if (take || starting) throw new Error("Stop the recording on the phone first.");
+		const wasLost = lost !== null;
+		lost = null;
+		return (await shut()) || wasLost;
 	}
 
 	const recording: AgentRecordingControl = {
@@ -307,6 +324,8 @@ export function createLivePhone(options: {
 		close,
 		/** The open phone as a desktop for the agent's tools. */
 		desktop: () => open?.desktop ?? null,
+		/** Why the phone closed by itself, while the agent may think it is still open. */
+		lost: () => lost,
 		/** What the open phone shows. */
 		about: () => (open ? { phone: open.phone, url: open.url } : null),
 		recording,

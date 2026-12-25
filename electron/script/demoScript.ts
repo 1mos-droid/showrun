@@ -2,6 +2,7 @@ import { FAILSAFE_SCHEMA, load, YAMLException } from "js-yaml";
 import type { AgentStepsTarget, PlannedStep } from "../../src/shared/agentSteps";
 import { parseChord } from "../../src/shared/keyChord";
 import { demoURL } from "../agentDemoNetwork";
+import { FARTHEST_SCROLL as FARTHEST_ON_PAGE } from "../agentDemoScript";
 import { PHONES } from "../phone/devices";
 import { type Output, type OutputWords, readOutput, staysInside } from "./outputs";
 import { readArea, readPlace, readScroll, readSize, readTime, ScriptError } from "./scriptValues";
@@ -29,7 +30,7 @@ export type ScriptStep = PlannedStep & {
 const LARGEST_FILE = 256 * 1024;
 const MOST_STEPS = 500;
 /** The wheel's turns, and on a web page its pixels. */
-const FARTHEST_SCROLL = { desktop: 50, web: 3000 };
+const FARTHEST_SCROLL = { desktop: 50, web: FARTHEST_ON_PAGE };
 
 type Words = Record<string, string | undefined>;
 

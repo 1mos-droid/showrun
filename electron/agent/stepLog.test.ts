@@ -252,4 +252,17 @@ describe("step log", () => {
 		await log.save(file);
 		await expect(fs.access(agentStepsPath(file))).rejects.toThrow();
 	});
+
+	it("keeps a scroll in the page's points where it is told to", async () => {
+		const area = { x: 0, y: 0, width: 390, height: 844 };
+		const log = createStepLog({ elapsedMs: () => 0, area: () => area, notchPx: 100 });
+		log.begin();
+		await log.record("scroll", undefined, async (draft) => {
+			Object.assign(draft, { dx: -1, dy: 8 });
+		});
+		await log.record("click", undefined, async () => undefined);
+		const [scroll, click] = log.current().steps;
+		expect(scroll).toMatchObject({ dx: -100, dy: 800 });
+		expect(click).not.toHaveProperty("dy");
+	});
 });

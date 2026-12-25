@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { BrowserWindow, type Session, session, type WebContents } from "electron";
+import { BrowserWindow, type NativeImage, type Session, session, type WebContents } from "electron";
 import { agentStepsPath, type PlannedStep } from "../src/shared/agentSteps";
 import { writeStepsFile } from "./agent/steps/stepsFile";
 import { startDemoEncoder } from "./agentDemoEncoder";
@@ -22,6 +22,7 @@ import {
 import { stepsOfDemo } from "./agentDemoSteps";
 import { getFfmpegBinaryPath } from "./ipc/ffmpeg/binary";
 import { type PhoneDevice, phoneDevice, videoSize } from "./phone/devices";
+import { createPhoneGlass } from "./phone/phoneGlass";
 import { becomePhone } from "./phone/phoneWindow";
 
 const isolated = new WeakSet<Session>();
@@ -122,10 +123,6 @@ function browserDriver(
 		async dispatch(input) {
 			await wc.debugger.sendCommand("Input.dispatchMouseEvent", input);
 		},
-		async touch(input) {
-			// Only touches: Input.synthesizeScrollGesture crashes Electron in a hidden window.
-			await wc.debugger.sendCommand("Input.dispatchTouchEvent", input);
-		},
 		async select(selector, value) {
 			if (!(await inspect(selector, value)))
 				throw new DemoError("Use a native select and an existing option value.");
@@ -210,6 +207,9 @@ export async function recordDemo(
 		wc.setWebRTCIPHandlingPolicy("disable_non_proxied_udp");
 		wc.setAudioMuted(true);
 		wc.setFrameRate(30);
+		const keep = (image: NativeImage) => encoder?.paint(image);
+		const glass = phone && createPhoneGlass(wc, keep);
+		if (!glass) wc.on("paint", (_event, _rect, image) => keep(image));
 		const page = script.url === "recordly:demo" ? samplePage(phone) : script.url;
 		if (phone) {
 			// A phone must be one before the page first loads, which reads its
@@ -243,10 +243,12 @@ export async function recordDemo(
 			controller,
 			phone ? videoSize(phone) : desktop,
 		);
-		wc.on("paint", (_event, _rect, image) => encoder?.paint(image));
 		const played = await play(
 			script,
-			browserDriver(wc, script, controller.signal, viewport),
+			{
+				...browserDriver(wc, script, controller.signal, viewport),
+				...(glass ? { touch: glass.touch } : {}),
+			},
 			encoder.clock,
 			controller.signal,
 			{ viewport, touch: Boolean(phone) },
