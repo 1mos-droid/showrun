@@ -27,7 +27,8 @@ type Step =
 	/** Without a target, it goes to what was clicked last. */
 	| { action: "type"; target?: Target; text: string }
 	| { action: "select"; target: string; value: string }
-	| { action: "scroll"; deltaY: number }
+	/** In the page's points. Only a finger goes sideways. */
+	| { action: "scroll"; deltaY: number; deltaX?: number }
 	| { action: "wait"; durationMs: number }
 	| { action: "navigate"; path: string };
 /** `device` names a phone from `phone/devices`: the page is shown on it and used by touch. */
@@ -56,6 +57,8 @@ export type BrowserDriver = {
 	navigate: (path: string) => Promise<void>;
 };
 export class DemoError extends Error {}
+/** The farthest one step scrolls a page: the fifty wheel notches an agent may turn at once. */
+export const FARTHEST_SCROLL = 5000;
 function bounded(n: number, min: number, max: number) {
 	return Number.isSafeInteger(n) && n >= min && n <= max;
 }
@@ -114,7 +117,11 @@ export function validate(script: Script) {
 					continue;
 				break;
 			case "scroll":
-				if (bounded(step.deltaY, -3000, 3000)) continue;
+				if (
+					bounded(step.deltaY, -FARTHEST_SCROLL, FARTHEST_SCROLL) &&
+					bounded(step.deltaX ?? 0, -FARTHEST_SCROLL, FARTHEST_SCROLL)
+				)
+					continue;
 				break;
 			case "navigate":
 				if (
@@ -223,8 +230,8 @@ export async function play(
 	 * the screen. The finger rests before it lifts, so the page doesn't fling
 	 * on by itself and stops where the step said.
 	 */
-	async function swipe(deltaY: number) {
-		const strokes = swipeStrokes(0, deltaY, viewport);
+	async function swipe(deltaX: number, deltaY: number) {
+		const strokes = swipeStrokes(deltaX, deltaY, viewport);
 		for (const [index, { from, to, ms }] of strokes.entries()) {
 			if (index > 0) await pause(BETWEEN_STROKES_MS);
 			await glide(from);
@@ -243,7 +250,7 @@ export async function play(
 		try {
 			if (step.action === "wait") await pause(step.durationMs);
 			else if (step.action === "navigate") await driver.navigate(step.path);
-			else if (step.action === "scroll" && touch) await swipe(step.deltaY);
+			else if (step.action === "scroll" && touch) await swipe(step.deltaX ?? 0, step.deltaY);
 			else if (step.action === "scroll") {
 				let total = 0;
 				for (let i = 1; i <= 24; i++) {

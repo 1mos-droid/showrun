@@ -12,7 +12,12 @@ import type { HiddenScreen } from "../hiddenScreen/hiddenScreen";
 import { belongsThere, failedCall, LOST, registerHiddenScreenTools } from "../hiddenScreen/tools";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
 import type { LivePhone } from "../phone/livePhone";
-import { CLOSE_PHONE, OPEN_PHONE, registerPhoneTools } from "../phone/phoneTools";
+import {
+	CLOSE_PHONE,
+	OPEN_PHONE,
+	refuseWithoutPhone,
+	registerPhoneTools,
+} from "../phone/phoneTools";
 import type { AgentDesktop } from "./electronDesktop";
 import { globalToImage, HyprlandDesktop, imageToGlobal, type Monitor } from "./hyprlandDesktop";
 import {
@@ -753,6 +758,12 @@ export async function startAgentControlServer(options: {
 			const { status, body: answer } = await passOn(hidden, request, response, body);
 			response.writeHead(status, { "Content-Type": "application/json" });
 			response.end(answer);
+			return;
+		}
+		const refusal = phone && refuseWithoutPhone(body, phone);
+		if (refusal) {
+			response.writeHead(200, { "Content-Type": "application/json" });
+			response.end(refusal);
 			return;
 		}
 		// Stateless: a fresh server and transport per request.

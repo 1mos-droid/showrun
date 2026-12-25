@@ -67,7 +67,7 @@ export function registerHiddenScreenTools(
 	);
 }
 
-type Call = { id?: unknown; method?: unknown; params?: { name?: unknown } };
+export type Call = { id?: unknown; method?: unknown; params?: { name?: unknown } };
 
 /** Whether this request is for the hidden screen: every tool, apart from those above. */
 export function belongsThere(body: unknown, screen: HiddenScreen): body is Call {

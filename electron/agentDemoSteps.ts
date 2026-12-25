@@ -58,7 +58,13 @@ export function demoFromPlan(url: string, plan: readonly PlannedStep[], device?:
 					return [{ action: "select", target: step.selector, value: step.value ?? "" }];
 				break;
 			case "scroll":
-				return [{ action: "scroll", deltaY: Math.round(step.dy ?? 0) }];
+				return [
+					{
+						action: "scroll",
+						deltaY: Math.round(step.dy ?? 0),
+						...(step.dx ? { deltaX: Math.round(step.dx) } : {}),
+					},
+				];
 			case "wait":
 				return [{ action: "wait", durationMs: Math.round(step.durationMs ?? 0) }];
 			case "navigate":
@@ -124,7 +130,7 @@ export function stepsOfDemo(
 			case "select":
 				return { action: "select", ...times, ...element, value: step.value };
 			case "scroll":
-				return { action: "scroll", ...times, at, dx: 0, dy: step.deltaY };
+				return { action: "scroll", ...times, at, dx: step.deltaX ?? 0, dy: step.deltaY };
 			case "wait":
 				return { action: "wait", ...times };
 			case "navigate":

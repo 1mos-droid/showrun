@@ -19,6 +19,7 @@ function standInPhone() {
 	const events: string[] = [];
 	let desktop: PhoneDesktop | null = null;
 	let recording = false;
+	let lost: string | null = null;
 	const steps = createStepLog({ elapsedMs: () => 0, area: () => null });
 	const phone = {
 		isOpen: () => desktop !== null,
@@ -49,12 +50,14 @@ function standInPhone() {
 		},
 		async close() {
 			if (recording) throw new Error("Stop the recording on the phone first.");
-			const was = desktop !== null;
+			const was = desktop !== null || lost !== null;
 			desktop = null;
+			lost = null;
 			return was;
 		},
 		desktop: () => desktop,
 		about: () => null,
+		lost: () => lost,
 		used: () => events.push("used"),
 		recording: {
 			isRecording: () => recording,
@@ -71,7 +74,11 @@ function standInPhone() {
 			},
 		},
 	};
-	return { phone: phone as unknown as LivePhone, touches, events };
+	const crash = () => {
+		desktop = null;
+		lost = "The page crashed and the phone closed.";
+	};
+	return { phone: phone as unknown as LivePhone, touches, events, crash };
 }
 
 describe("phone tools", () => {
@@ -213,6 +220,30 @@ describe("phone tools", () => {
 		await callTool(token, "click", { x: 10, y: 10 });
 		expect(desktopClicks).toEqual(["left click"]);
 		expect((await callTool(token, "list_monitors")).content[0].text).toContain("Built-in");
+	});
+
+	it("does nothing on the desktop when the phone closed by itself", async () => {
+		const { phone, crash } = standInPhone();
+		const token = await start(phone);
+		await callTool(token, "open_phone", { url: "recordly:demo", device: "rounded-notch" });
+		crash();
+		for (const [name, args] of [
+			["click", { x: 10, y: 10 }],
+			["screenshot", {}],
+			["start_recording", { screen: "Built-in" }],
+		] as const) {
+			const result = await callTool(token, name, args);
+			expect(result.isError).toBe(true);
+			expect(result.content[0].text).toMatch(/crashed.*did nothing.*open_phone.*close_phone/);
+		}
+		expect(desktopClicks).toEqual([]);
+
+		// The agent decides to go back.
+		expect((await callTool(token, "close_phone")).content[0].text).toContain(
+			"own screen again",
+		);
+		await callTool(token, "click", { x: 10, y: 10 });
+		expect(desktopClicks).toEqual(["left click"]);
 	});
 
 	it("says which phones there are when the agent names another", async () => {

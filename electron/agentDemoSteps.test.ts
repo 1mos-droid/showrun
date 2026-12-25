@@ -161,4 +161,21 @@ describe("the steps of a phone demo", () => {
 		expect(next.device).toBe("compact-punch-hole");
 		validate(next);
 	});
+
+	it("swipe as far and to the side as the agent's finger did", () => {
+		const again = (step: object) =>
+			demoFromPlan(
+				"recordly:demo",
+				[{ id: "a", action: "scroll", ...step }],
+				"rounded-notch",
+			);
+		// Fifty wheel notches, the most at once.
+		const far = again({ dx: 0, dy: 5000 });
+		expect(far.steps).toEqual([{ action: "scroll", deltaY: 5000 }]);
+		validate(far);
+		const aside = again({ dx: -300, dy: 0 });
+		expect(aside.steps).toEqual([{ action: "scroll", deltaY: 0, deltaX: -300 }]);
+		validate(aside);
+		expect(() => validate(again({ dx: 0, dy: 5001 }))).toThrow();
+	});
 });

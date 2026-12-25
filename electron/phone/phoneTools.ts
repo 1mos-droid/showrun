@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { type Call, failedCall } from "../hiddenScreen/tools";
 import { PHONE_IDS } from "./devices";
 import type { LivePhone } from "./livePhone";
 import { PHONE_SCREEN } from "./phoneDesktop";
@@ -15,6 +16,7 @@ export function describePhone(about: NonNullable<ReturnType<LivePhone["about"]>>
 	return `The "${phone.name}" phone shows ${url}, ${phone.width}x${phone.height}. The user doesn't see it and can go on working.
 From now on every tool works on the phone, until you call ${CLOSE_PHONE}. Take a screenshot to see it.
 - Your pointer is a finger: click taps, a right click is a long press, drag keeps the finger down, and scroll swipes the page.
+- A drop-down list opens above the page. Tap a choice, or scroll to see the next ones.
 - type_text puts letters in the field you tapped, as the phone's keyboard would.
 - Record it with start_recording and screen "${PHONE_SCREEN}"; there is nothing else to choose. A finished take opens in the user's Showrun.
 - Like record_demo, it opens public HTTPS pages only, sends nothing but page requests, and can't sign in.`;
@@ -58,5 +60,22 @@ export function registerPhoneTools(
 					? "The phone is closed. The tools work on the user's own screen again."
 					: "There is no phone open.",
 			),
+	);
+}
+
+/**
+ * The answer to a call made after the phone closed by itself, or null. The
+ * agent still thinks it is on the phone, so nothing may happen on the
+ * person's own screen instead.
+ */
+export function refuseWithoutPhone(body: unknown, phone: LivePhone): string | null {
+	const lost = phone.lost();
+	const call = (body ?? {}) as Call;
+	const name = call.params?.name;
+	if (!lost || call.method !== "tools/call" || name === OPEN_PHONE || name === CLOSE_PHONE)
+		return null;
+	return failedCall(
+		call,
+		`${lost} This did nothing. Call ${OPEN_PHONE} for a new one, or ${CLOSE_PHONE} to go back to the user's own screen.`,
 	);
 }

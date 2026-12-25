@@ -92,7 +92,10 @@ export function createStepLog(options: {
 	source?: () => AgentStepsTarget | undefined;
 	/** The pointer and its clicks, saved with a finished video. */
 	cursor?: (videoPath: string) => Promise<CursorTelemetryPoint[]>;
+	/** What a wheel notch scrolls, where steps keep a page's points, as web demos do. */
+	notchPx?: number;
 }) {
+	const { notchPx = 1 } = options;
 	let logging = false;
 	let steps: AgentStep[] = [];
 	let target: AgentStepsTarget | undefined;
@@ -138,7 +141,7 @@ export function createStepLog(options: {
 			});
 			// The take can end during an action; the clock has stopped by then.
 			if (!logging || take !== current) return result;
-			const { id = newStepId(), at, to, box, near, text, secret, ...rest } = draft;
+			const { id = newStepId(), at, to, box, near, text, secret, dx, dy, ...rest } = draft;
 			const atPoint = at && pointIn(area, at);
 			const toPoint = to && pointIn(area, to);
 			const labelBox = box && boxIn(area, box);
@@ -152,6 +155,8 @@ export function createStepLog(options: {
 				endMs: Math.max(startMs, now()),
 				...(note?.trim() ? { note: note.trim() } : {}),
 				...rest,
+				...(dx === undefined ? {} : { dx: dx * notchPx }),
+				...(dy === undefined ? {} : { dy: dy * notchPx }),
 				...(atPoint ? { at: atPoint } : {}),
 				...(toPoint ? { to: toPoint } : {}),
 				...(labelBox ? { box: labelBox } : {}),

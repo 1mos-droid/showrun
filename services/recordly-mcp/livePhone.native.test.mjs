@@ -46,7 +46,7 @@ test(
 			stdin: {
 				resolveDir: resolve(import.meta.dirname, "../.."),
 				contents: `
- const { app, BrowserWindow } = require("electron");
+ const { app, BrowserWindow, nativeImage } = require("electron");
  const { join } = require("node:path");
  const { writeFileSync } = require("node:fs");
  const { setTimeout: sleep } = require("node:timers/promises");
@@ -62,7 +62,10 @@ test(
  await phone.open("recordly:demo","rounded-notch");
  const desktop=phone.desktop();
  const screen=await desktop.monitor();
+ // Right after the page opened, as an agent looks at it.
  writeFileSync(join(__dirname,"shot.png"),await desktop.screenshot(screen));
+ const shotColours=new Set();
+ {const pixels=nativeImage.createFromPath(join(__dirname,"shot.png")).toBitmap();for(let i=0;i<pixels.length;i+=404)shotColours.add(pixels.readUInt32LE(i))}
  const { recording } = phone;
  const { steps } = recording;
  const page=BrowserWindow.getAllWindows()[0].webContents;
@@ -82,10 +85,29 @@ test(
  const scrolled=await read("scrollY");
  await desktop.pressKeys("ctrl+a");
  const refused=await phone.close().then(()=>"closed",(error)=>error.message);
+ await steps.record("scroll",undefined,async(draft)=>{Object.assign(draft,{dx:0,dy:-5});await desktop.scroll(0,-5)});
+ await sleep(400);
+ // A drop-down list is in the picture, a finger chooses from it, and the video doesn't flash.
+ const list=await read("(()=>{const r=document.querySelector('#sort').getBoundingClientRect();return {x:Math.round(r.x+60),y:Math.round(r.y+r.height/2),bottom:r.bottom}})()");
+ const colour=async(at)=>{const image=(await desktop.screenshot(screen)),i=nativeImage.createFromBuffer(image),{width}=i.getSize();const o=4*(Math.round(at.y)*width+Math.round(at.x));return [...i.toBitmap().subarray(o,o+3)].join()};
+ const row={x:list.x+200,y:list.bottom+14};
+ const before=await colour(row);
+ await desktop.moveTo(list);await desktop.click("left",1);
+ const listShown=(await colour(row))!==before;
+ await desktop.moveTo({x:list.x,y:list.bottom+42});await desktop.click("left",1);
+ await sleep(400);
+ const sorted=await read("document.querySelector('#sort').value+' '+document.querySelector('details').open");
  recording.requestStop();
  await until(()=>!recording.isRecording()&&opened.length>0);
+ // The phone stays when another page doesn't open, and says so when it's gone by itself.
+ const stayed=await phone.open("https://no-such-page.example.com/","rounded-notch").catch((error)=>error.message);
+ const stillThere=phone.isOpen()&&phone.lost()===null;
+ page.forcefullyCrashRenderer();
+ await until(()=>!phone.isOpen());
+ const lost=phone.lost();
  const closed=await phone.close();
- writeFileSync(join(__dirname,"result.json"),JSON.stringify({chose,typed,scrollStart,scrolled,refused,closed,opened,windows:BrowserWindow.getAllWindows().length}));
+ const found=phone.lost();
+ writeFileSync(join(__dirname,"result.json"),JSON.stringify({chose,typed,scrollStart,scrolled,refused,closed,opened,listShown,sorted,stayed,stillThere,lost,found,colours:shotColours.size,windows:BrowserWindow.getAllWindows().length}));
  app.exit(0);
  }).catch(error=>{console.error(error);app.exit(1)});
  `,
@@ -110,9 +132,17 @@ test(
 			"The swipe didn't scroll as far as asked",
 		);
 		assert.equal(result.refused, "Stop the recording on the phone first.");
+		assert.equal(result.listShown, true, "The open list isn't in the screenshot");
+		// The tap chose from the list and didn't reach the page below it.
+		assert.equal(result.sorted, "name false");
+		assert.match(result.stayed, /could not open that page.*still shows recordly:demo/);
+		assert.equal(result.stillThere, true);
+		assert.match(result.lost, /crashed/);
+		assert.equal(result.found, null);
 		assert.equal(result.closed, true);
 		assert.equal(result.windows, 0);
 		assert.equal(result.opened.length, 1);
+		assert.ok(result.colours > 5, "The first screenshot is empty");
 		// The screenshot is in the page's points, which the agent's coordinates use.
 		const shot = await readFile(join(dir, "shot.png"));
 		assert.deepEqual([shot.readUInt32BE(16), shot.readUInt32BE(20)], [390, 844]);
@@ -127,8 +157,22 @@ test(
 		assert.equal(target.device, "rounded-notch");
 		assert.deepEqual(
 			steps.map(({ action }) => action),
-			["click", "type", "scroll"],
+			["click", "type", "scroll", "scroll"],
 		);
+		// In the page's points, as Shoot again plays them.
+		assert.deepEqual([steps[2].dy, steps[3].dy], [500, -500]);
+		const light = spawnSync(
+			ffmpeg,
+			[
+				...["-loglevel", "error", "-i", video, "-vf"],
+				"scale=60:130,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-",
+				...["-f", "null", "-"],
+			],
+			{ encoding: "utf8" },
+		);
+		const frames = [...light.stdout.matchAll(/YAVG=([\d.]+)/g)].map(([, y]) => Number(y));
+		assert.ok(frames.length > 60);
+		assert.ok(Math.max(...frames) < 234, "The video flashes white when the list opens");
 		assert.ok(steps[0].pressMs !== undefined, "The tap has no press time");
 		assert.ok(steps[0].at.cx > 0.4 && steps[0].at.cx < 0.6);
 	},
