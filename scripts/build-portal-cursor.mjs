@@ -65,7 +65,7 @@ if (diagnostic) {
 	}
 	await rm(target, { force: true });
 	console.warn(
-		`[build-portal-cursor] ${diagnostic}\n[build-portal-cursor] Skipping portal-cursor build; Showrun will fall back to browser capture.`,
+		`[build-portal-cursor] ${diagnostic}\n[build-portal-cursor] Skipping portal-cursor build; Showrun will fall back to browser capture. A Linux package built now has no Wayland capture or GNOME/KDE desktop control, and the packaged-app check will fail. Set RECORDLY_PORTAL_CURSOR_REQUIRED=1 to stop here instead.`,
 	);
 	process.exit(0);
 }

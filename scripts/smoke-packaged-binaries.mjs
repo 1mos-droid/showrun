@@ -218,6 +218,8 @@ function getExpectedNativeHelperFiles(archTag) {
 
 	if (archTag.startsWith("linux-")) {
 		return [
+			// Wayland capture, cursor data and desktop control on GNOME and KDE.
+			{ name: "recordly-portal-cursor", label: "Portal capture helper", executable: true },
 			{ name: "whisper-cli", label: "Whisper CLI runtime", executable: true },
 			{ name: "whisper-runtime.json", label: "Whisper runtime manifest" },
 		];
@@ -294,6 +296,13 @@ function verifyTextReader(unpackedRoot) {
 		assertFile(path.join(modules, file), label);
 }
 
+/** The MCP server that agents connect to ships beside the app archive. */
+function verifyMcpBundle(unpackedRoot) {
+	const bundle = path.join(path.dirname(unpackedRoot), "recordly-mcp");
+	for (const file of ["server.mjs", "probe.mjs", "cli.mjs"])
+		assertFile(path.join(bundle, file), `MCP bundle ${file}`);
+}
+
 function verifyNativeHelpers(unpackedRoot) {
 	const nativeBinRoot = path.join(unpackedRoot, "electron", "native", "bin");
 	if (!existsSync(nativeBinRoot)) {
@@ -339,6 +348,7 @@ for (const unpackedRoot of unpackedRoots) {
 	const target = await verifyFfmpeg(unpackedRoot);
 	verifyParakeetRuntime(unpackedRoot, target);
 	verifyTextReader(unpackedRoot);
+	verifyMcpBundle(unpackedRoot);
 	verifyNativeHelpers(unpackedRoot);
 }
 
