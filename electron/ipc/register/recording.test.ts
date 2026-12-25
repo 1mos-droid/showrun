@@ -105,11 +105,14 @@ vi.mock("../recording/windows", () => ({
 	muxNativeWindowsVideoWithAudio: vi.fn(),
 }));
 
+import { startNativeCursorMonitor, stopNativeCursorMonitor } from "../cursor/monitor";
 import { snapshotBrowserCursor, snapshotCursorTelemetryForPersistence } from "../cursor/telemetry";
+import { followPointerForLive } from "../recording/handlers/recordingState";
 import { RecordingFileStreams } from "../recording/recordingFileStreams";
 import {
 	activeCursorSamples,
 	beginPortalPicker,
+	consumePortalPicker,
 	cursorCaptureStartTimeMs,
 	isCursorCaptureActive,
 	portalMonitorActive,
@@ -157,6 +160,35 @@ describe("recording IPC composition", () => {
 		invoke("set-recording-state", event, true, 1000, true, "take");
 		expect(portalMonitorActive).toBe(true);
 		invoke("set-recording-state", event, false, undefined, undefined, "take");
+	});
+
+	it("leaves the pointer to live mode when a recording starts and ends in it", () => {
+		const bind = vi
+			.spyOn(RecordingFileStreams.prototype, "bindCursor")
+			.mockImplementation(() => () => undefined);
+		onTestFinished(() => bind.mockRestore());
+		onTestFinished(() => followPointerForLive(false));
+		registerRecordingHandlers();
+		const event = { sender: sender() };
+		invoke("reserve-recording-session", event);
+		beginPortalPicker(event.sender.id)?.("42");
+		consumePortalPicker(event.sender.id, true, null);
+		followPointerForLive(true);
+		expect(startNativeCursorMonitor).toHaveBeenCalledOnce();
+
+		invoke("set-recording-state", event, true, 1000, true, "take");
+		expect(portalMonitorActive).toBe(true);
+		expect(startNativeCursorMonitor).toHaveBeenCalledOnce();
+		expect(cursorCaptureStartTimeMs).toBe(1000);
+		expect(mocks.startTelemetry).toHaveBeenCalledOnce();
+
+		invoke("set-recording-state", event, false, undefined, undefined, "take");
+		expect(portalMonitorActive).toBe(true);
+		expect(isCursorCaptureActive).toBe(true);
+
+		followPointerForLive(false);
+		expect(isCursorCaptureActive).toBe(false);
+		expect(stopNativeCursorMonitor).toHaveBeenCalledOnce();
 	});
 
 	it("still drops tracking for a second request nobody retried", () => {

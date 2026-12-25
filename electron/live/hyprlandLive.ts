@@ -1,0 +1,37 @@
+import { LIVE_FPS } from "../../src/shared/live";
+import { HyprlandDesktop } from "../agent/hyprlandDesktop";
+import { getHyprlandSocketPath, queryHyprland } from "../ipc/cursor/linuxWaylandPointer";
+
+// Hyprland stops drawing windows that nobody sees, such as those on another
+// workspace. The Live window is made to be there, so it asks for an exception.
+
+/** Every version of Hyprland writes this in another way, and refuses the others. */
+const KEEP_DRAWING = [
+	(address: string) => `dispatch setprop address:${address} renderunfocused 1`,
+	(address: string) => `setprop address:${address} renderunfocused 1`,
+	(address: string) => `dispatch setprop address:${address} render_unfocused 1`,
+];
+const HOW_OFTEN = `keyword misc:render_unfocused_fps ${LIVE_FPS}`;
+
+/** Finds one of Showrun's own windows. */
+export async function findOwnWindow(title: string): Promise<string | null> {
+	const windows = (await HyprlandDesktop.detect()?.windows()) ?? [];
+	return windows.find((window) => window.own && window.title === title)?.address ?? null;
+}
+
+/** Keeps a window drawn while it is out of sight. Gives what Hyprland took, or why it didn't. */
+export async function keepDrawn(title: string): Promise<{ command: string } | { refusal: string }> {
+	const socket = getHyprlandSocketPath();
+	const address = await findOwnWindow(title);
+	if (!socket || !address) return { refusal: "The window wasn't found." };
+	let refusal = "";
+	for (const command of KEEP_DRAWING.map((write) => write(address))) {
+		const answer = (await queryHyprland(socket, command))?.trim();
+		if (answer === "ok") {
+			await queryHyprland(socket, HOW_OFTEN);
+			return { command };
+		}
+		refusal = `${command}: ${answer ?? "no answer"}`;
+	}
+	return { refusal };
+}

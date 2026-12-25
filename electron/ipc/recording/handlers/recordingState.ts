@@ -39,6 +39,48 @@ import { setRecordingZoomShortcutActive } from "../zoomShortcut";
 
 import type { RecordingHandlerContext } from "./handlerContext";
 
+/** Live mode follows the pointer from before a recording starts until after it ends. */
+let isFollowedForLive = false;
+
+/** Everything that tells where the pointer is and what its buttons do. */
+function startPointerSources() {
+	stopInteractionCapture();
+	startWindowBoundsCapture();
+	startPortalShareTracking();
+	if (process.platform === "linux" && shouldStartGlobalInteractionHook())
+		startX11PointerTracking();
+	void startNativeCursorMonitor();
+	setIsCursorCaptureActive(true);
+	setLinuxCursorScreenPoint(null);
+}
+
+function stopPointerSources() {
+	setIsCursorCaptureActive(false);
+	stopInteractionCapture();
+	stopWindowBoundsCapture();
+	stopPortalShareTracking();
+	stopX11PointerTracking();
+	stopNativeCursorMonitor();
+	setLinuxCursorScreenPoint(null);
+}
+
+export function isPointerFollowedForLive() {
+	return isFollowedForLive;
+}
+
+export function followPointerForLive(isOn: boolean) {
+	if (isOn === isFollowedForLive) return;
+	isFollowedForLive = isOn;
+	stopCursorCapture();
+	clearActiveCursorTelemetry();
+	resetCursorCaptureClock();
+	if (!isOn) return stopPointerSources();
+	setCursorCaptureStartTimeMs(Date.now());
+	setLastLeftClick(null);
+	startPointerSources();
+	void startInteractionCapture();
+}
+
 function startRecordingCursorCapture(recordingStartedAtMs?: number, browser = false) {
 	const now = Date.now();
 	const startedAtMs =
@@ -49,22 +91,15 @@ function startRecordingCursorCapture(recordingStartedAtMs?: number, browser = fa
 			? recordingStartedAtMs
 			: now;
 	stopCursorCapture();
-	stopInteractionCapture();
-	startWindowBoundsCapture();
-	startPortalShareTracking();
-	if (process.platform === "linux" && shouldStartGlobalInteractionHook())
-		startX11PointerTracking();
-	void startNativeCursorMonitor();
-	setIsCursorCaptureActive(true);
+	if (!isFollowedForLive) startPointerSources();
 	clearActiveCursorTelemetry();
 	if (!browser) setPendingCursorSamples([]);
 	setCursorCaptureStartTimeMs(startedAtMs);
 	resetCursorCaptureClock();
-	setLinuxCursorScreenPoint(null);
 	setLastLeftClick(null);
 	sampleCursorPoint();
 	startCursorSampling();
-	void startInteractionCapture();
+	if (!isFollowedForLive) void startInteractionCapture();
 }
 
 export function beginWindowsRecordingCursorCapture() {
@@ -94,15 +129,9 @@ export function applyRecordingState(
 		beginAgentSteps(recordingStartedAtMs);
 	} else {
 		agentSteps.end();
-		setIsCursorCaptureActive(false);
 		stopCursorCapture();
-		stopInteractionCapture();
-		stopWindowBoundsCapture();
-		stopPortalShareTracking();
-		stopX11PointerTracking();
-		stopNativeCursorMonitor();
+		if (!isFollowedForLive) stopPointerSources();
 		showCursor();
-		setLinuxCursorScreenPoint(null);
 		resetCursorCaptureClock();
 		if (!browser) snapshotCursorTelemetryForPersistence();
 		clearActiveCursorTelemetry();

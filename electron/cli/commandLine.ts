@@ -21,6 +21,8 @@ export type Command = { isVerbose: boolean } & (
 	| { do: "version" }
 	/** Showrun starts itself with this, on a screen that nobody sees. */
 	| { do: "hiddenScreen" }
+	/** Measures live mode on this computer. */
+	| { do: "liveCheck" }
 	/** Showrun doesn't understand it. */
 	| { do: "nothing"; why: string }
 );
@@ -53,6 +55,7 @@ only scripts that you trust. Text that nobody should read stays out of it:
 
 /** Not for people, so the help leaves it out. */
 export const HIDDEN_SCREEN = "hidden-screen";
+const LIVE_CHECK = "live-check";
 const COMMANDS = ["shoot", "render", "guide", "help", "version"];
 const OPTIONS = ["--size", "--fps", "--title", "--out"];
 
@@ -74,6 +77,7 @@ export function readCommandLine(args: readonly string[]): Command | null {
 	if (before.includes("--version")) return { do: "version", isVerbose: false };
 	const [name] = start < 0 ? [] : args.slice(start);
 	if (name === HIDDEN_SCREEN) return { do: "hiddenScreen", isVerbose: true };
+	if (name === LIVE_CHECK) return { do: "liveCheck", isVerbose: args.includes("--verbose") };
 	if (!name || !COMMANDS.includes(name)) return null;
 
 	const words: string[] = [];

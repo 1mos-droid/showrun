@@ -84,6 +84,7 @@ import {
 } from "./ipc/register/sourceMapping";
 import { beginPortalPicker, selectedSource, setCurrentProjectPath } from "./ipc/state";
 import { getRecordingsDir } from "./ipc/utils";
+import { createLive } from "./live/live";
 import { validateAppLocaleRequest } from "./localeIpc";
 import { ensureMediaServer } from "./mediaServer";
 import { nativeT, setNativeLocale } from "./nativeI18n";
@@ -325,14 +326,18 @@ ipcMain.handle("set-app-locale", (event, locale: unknown) => {
 	}
 });
 
-function isHudWebContents(webContents: Electron.WebContents | null): boolean {
+/** The windows that may capture: the recording bar, and the one that shows what is live. */
+function isCaptureWebContents(webContents: Electron.WebContents | null): boolean {
 	if (!webContents || webContents.isDestroyed()) {
 		return false;
 	}
+	if (live.isLiveWindow(webContents)) return true;
 
 	const hudWindow = getHudOverlayWindow();
 	return Boolean(hudWindow && hudWindow.webContents === webContents);
 }
+
+const live = createLive();
 
 // Window references
 let mainWindow: BrowserWindow | null = null;
@@ -1516,7 +1521,7 @@ app.whenReady().then(async () => {
 			return shouldGrantMediaPermission(
 				{
 					permission,
-					isTrustedCaptureWindow: isHudWebContents(webContents),
+					isTrustedCaptureWindow: isCaptureWebContents(webContents),
 					isMainFrame: details.isMainFrame,
 					currentDocumentUrl: webContents?.getURL() ?? "",
 					// Electron 39 may supply the last committed document URL, including its
@@ -1538,7 +1543,7 @@ app.whenReady().then(async () => {
 				shouldGrantMediaPermission(
 					{
 						permission,
-						isTrustedCaptureWindow: isHudWebContents(webContents),
+						isTrustedCaptureWindow: isCaptureWebContents(webContents),
 						isMainFrame: details.isMainFrame,
 						currentDocumentUrl: webContents.getURL(),
 						requestingUrl: details.requestingUrl,
@@ -1828,7 +1833,7 @@ app.whenReady().then(async () => {
 			const isHudMainFrame = Boolean(
 				isLiveFrame &&
 					requestingWebContents &&
-					isHudWebContents(requestingWebContents) &&
+					isCaptureWebContents(requestingWebContents) &&
 					frame === requestingWebContents.mainFrame,
 			);
 
@@ -1894,7 +1899,7 @@ app.whenReady().then(async () => {
 						frame.isDestroyed() ||
 						requestingWebContents.isDestroyed() ||
 						requestingWebContents.mainFrame !== frame ||
-						!isHudWebContents(requestingWebContents)
+						!isCaptureWebContents(requestingWebContents)
 					) {
 						respond(null);
 						return;
@@ -1925,6 +1930,7 @@ app.whenReady().then(async () => {
 				shoot,
 				createDesktop: () => createAgentDesktop(),
 			},
+			liveCheck: { live, hasSharePicker: usingHyprland() && hyprlandPickerConfigured() },
 			shoot: {
 				session: shoot.session,
 				recording: recordingControl,

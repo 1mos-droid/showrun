@@ -1,0 +1,26 @@
+.window {
+	position: fixed;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	background: #0b0b0d;
+	/* Without a title bar, the picture itself moves the window. */
+	-webkit-app-region: drag;
+}
+
+.picture {
+	display: contents;
+}
+
+/* As large as the window allows, whatever shape a tiling desktop gives it. */
+.picture canvas {
+	grid-area: 1 / 1;
+	width: min(100vw, 100vh * 16 / 9);
+	height: min(100vh, 100vw * 9 / 16);
+}
+
+.error {
+	grid-area: 1 / 1;
+	color: #fff;
+}

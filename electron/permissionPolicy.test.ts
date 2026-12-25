@@ -23,7 +23,8 @@ describe("isTrustedCaptureDocumentUrl", () => {
 		PACKAGED_HUD_URL,
 		FILE_HUD_URL,
 		`${DEV_HUD_URL}#microphone`,
-	])("accepts a Showrun HUD document: %s", (candidateUrl) => {
+		"http://127.0.0.1:43127/?windowType=live",
+	])("accepts the recording bar and the Live window: %s", (candidateUrl) => {
 		expect(isTrustedCaptureDocumentUrl(candidateUrl, TRUSTED_DOCUMENT_BASE_URLS)).toBe(true);
 	});
 
@@ -31,6 +32,8 @@ describe("isTrustedCaptureDocumentUrl", () => {
 		"http://localhost:5173/",
 		"http://localhost:5173/?windowType=editor",
 		"http://localhost:5173/?windowType=HUD-OVERLAY",
+		"http://localhost:5173/?windowType=live-time-code",
+		"http://localhost:5173/?windowType=live&windowType=hud-overlay",
 		"http://localhost:5173/?windowType=hud-overlay&debug=1",
 		"http://localhost:5173/?windowType=hud-overlay&windowType=hud-overlay",
 		"http://localhost:5174/?windowType=hud-overlay",

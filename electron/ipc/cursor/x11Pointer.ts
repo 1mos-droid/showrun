@@ -1,5 +1,4 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { CURSOR_SAMPLE_INTERVAL_MS } from "../constants";
 import { setLinuxCursorScreenPoint } from "../state";
 import { beginLookup, endLookup } from "./lookups";
 import { connectX11 } from "./x11Connection";
@@ -9,6 +8,9 @@ import { connectX11 } from "./x11Connection";
 // until the pointer moves.
 
 type Point = { x: number; y: number };
+
+/** Live mode shows the pointer while it moves, so its place has to be a fresh one. */
+const ASK_EVERY_MS = 16;
 
 function queryPointer(root: number) {
 	const request = Buffer.alloc(8);
@@ -32,7 +34,7 @@ export async function followX11Pointer(
 			const answer = await x11.ask(queryPointer(x11.root));
 			if (!answer || signal.aborted) return;
 			onPoint({ x: answer.readInt16LE(16), y: answer.readInt16LE(18) });
-			await sleep(CURSOR_SAMPLE_INTERVAL_MS, undefined, { signal });
+			await sleep(ASK_EVERY_MS, undefined, { signal });
 		}
 	} catch {
 		// Stopped, or the X server hung up.

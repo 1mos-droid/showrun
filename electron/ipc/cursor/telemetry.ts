@@ -21,6 +21,7 @@ import {
 	linuxCursorScreenPoint,
 	pendingCursorSamples,
 	portalDisplayId,
+	portalMonitorActive,
 	portalShare,
 	portalShareRect,
 	selectedSource,
@@ -420,6 +421,19 @@ export function recordedAreaBounds() {
 		: null;
 }
 
+/** Whether this computer tells Showrun where the pointer is in what is captured. */
+export function isPointerKnown() {
+	if (process.platform !== "linux" || !isLikelyLinuxWaylandSession(process.env)) return true;
+	return usingHyprlandPointer() && Boolean(portalMonitorActive || portalShare);
+}
+
+/** Whether the pointer is over what is captured, and not somewhere else on the desktop. */
+export function isPointerInCapture() {
+	if (usingHyprlandPointer()) return isWaylandPressInCapture();
+	const area = recordedAreaBounds();
+	return !area || isPointInRect(getCursorScreenPoint(), area);
+}
+
 export function getHookCursorScreenPoint(
 	event:
 		| {
@@ -447,6 +461,18 @@ export function getHookCursorScreenPoint(
 	return { x: rawX, y: rawY };
 }
 
+type SampleListener = (sample: CursorTelemetryPoint) => void;
+let sampleListener: SampleListener | null = null;
+/** Tells of every sample at the moment it comes in, until `null` is given. */
+export function listenToCursorSamples(listener: SampleListener | null) {
+	sampleListener = listener;
+}
+
+/** When a moment of the recording was, on the computer's clock. */
+export function atCursorCaptureTime(timeMs: number) {
+	return cursorCaptureStartTimeMs + Math.max(0, cursorCaptureAccumulatedPausedMs) + timeMs;
+}
+
 export function pushCursorSample(
 	cx: number,
 	cy: number,
@@ -458,14 +484,16 @@ export function pushCursorSample(
 	// evdev batches can arrive after a newer cursor sample.
 	let index = activeCursorSamples.length;
 	while (index > 0 && activeCursorSamples[index - 1].timeMs > timeMs) index--;
-	activeCursorSamples.splice(index, 0, {
+	const sample: CursorTelemetryPoint = {
 		timeMs: Math.max(0, timeMs),
 		cx,
 		cy,
 		interactionType,
 		cursorType: cursorType ?? currentCursorVisualType,
 		...(mouseButton ? { mouseButton } : {}),
-	} as CursorTelemetryPoint);
+	};
+	activeCursorSamples.splice(index, 0, sample);
+	sampleListener?.(sample);
 
 	if (activeCursorSamples.length > MAX_CURSOR_SAMPLES) {
 		activeCursorSamples.shift();

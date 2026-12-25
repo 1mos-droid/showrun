@@ -1,8 +1,6 @@
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { BrowserWindow, ipcMain, type Rectangle, screen } from "electron";
 import type { ShootQuestion } from "../src/shared/shootAgain";
-import { getPackagedRendererBaseUrl } from "./rendererServer";
+import { openPage, PAGE_PREFERENCES } from "./windowPage";
 
 // The small window that asks the person when a step can't be done. It stays in
 // a corner, so that the app under it can be put right, and is only there while
@@ -11,8 +9,6 @@ import { getPackagedRendererBaseUrl } from "./rendererServer";
 const WIDTH = 400;
 const HEIGHT = 320;
 const MARGIN = 24;
-
-const here = path.dirname(fileURLToPath(import.meta.url));
 
 const overlap = (a: Rectangle, b: Rectangle) =>
 	a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
@@ -72,11 +68,7 @@ export function createShootAgainWindow({
 			title: "Shoot again",
 			// The app keeps the keyboard, and with it any menu that is open.
 			...(process.platform === "darwin" ? { type: "panel" as const } : {}),
-			webPreferences: {
-				preload: path.join(here, "preload.js"),
-				nodeIntegration: false,
-				contextIsolation: true,
-			},
+			webPreferences: PAGE_PREFERENCES,
 		});
 		win.setAlwaysOnTop(true, "screen-saver");
 		win.setVisibleOnAllWorkspaces(true, {
@@ -89,16 +81,7 @@ export function createShootAgainWindow({
 			window = null;
 			onClosed();
 		});
-		const query = { windowType: "shoot-again" };
-		const base = process.env.VITE_DEV_SERVER_URL ?? getPackagedRendererBaseUrl();
-		if (base) {
-			const url = new URL(base);
-			url.search = new URLSearchParams(query).toString();
-			void win.loadURL(url.toString());
-		} else {
-			const app = process.env.APP_ROOT ?? path.join(here, "..");
-			void win.loadFile(path.join(app, "dist", "index.html"), { query });
-		}
+		void openPage(win, "shoot-again");
 		return win;
 	}
 

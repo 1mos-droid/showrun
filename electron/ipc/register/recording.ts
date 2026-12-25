@@ -14,6 +14,7 @@ import { registerRecordingFiles } from "../recording/handlers/recordingFiles";
 import {
 	applyRecordingState,
 	beginWindowsRecordingCursorCapture,
+	isPointerFollowedForLive,
 } from "../recording/handlers/recordingState";
 import { stopNativeCapture } from "../recording/handlers/stopNativeCapture";
 import { performWindowsMux } from "../recording/handlers/windowsMux";
@@ -152,7 +153,8 @@ export function registerRecordingHandlers(
 			if (process.platform === "linux") {
 				if (sessionLock.isOwnedByAnother(event.sender.id))
 					throw new Error("Invalid recording state caller");
-				if (recording)
+				// Live mode has taken it already, to follow the pointer before this.
+				if (recording && !isPointerFollowedForLive())
 					consumePortalPicker(
 						event.sender.id,
 						Boolean(activeBrowser) && portalMonitor === true,
@@ -171,6 +173,7 @@ export function registerRecordingHandlers(
 			if (
 				recording &&
 				activeBrowser &&
+				!isPointerFollowedForLive() &&
 				process.platform === "linux" &&
 				process.env.HYPRLAND_INSTANCE_SIGNATURE
 			)
@@ -183,7 +186,7 @@ export function registerRecordingHandlers(
 		if (!recording) {
 			activeBrowser?.seal();
 			activeBrowser = undefined;
-			clearPortalPicker();
+			if (!isPointerFollowedForLive()) clearPortalPicker();
 		}
 		applyRecordingState(
 			context,

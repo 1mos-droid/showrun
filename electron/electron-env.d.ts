@@ -1291,6 +1291,7 @@ interface Window {
 			enabled?: boolean,
 		) => Promise<import("../src/shared/desktopControl").DesktopControlStatus>;
 		shootAgain?: import("../src/shared/shootAgain").ShootAgainApi;
+		live: import("../src/shared/live").LiveApi;
 		takeSteps?: import("../src/shared/takeSteps").TakeStepsApi;
 		exportFolder?: import("../src/shared/exportFolder").ExportFolderApi;
 		agentSettings?: (
