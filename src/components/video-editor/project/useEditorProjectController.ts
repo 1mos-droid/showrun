@@ -152,6 +152,7 @@ export function useEditorProjectController(input: Input) {
 		resetSourceScopedEditorState: lifecycle.resetSourceScopedEditorState,
 		applySessionPresentation: input.applySessionPresentation,
 		restoringPreferencesRef,
+		setAspectRatio: input.setAspectRatio,
 	});
 	useEditorPreferencesPersistence({
 		enabled: !input.smokeConfig.enabled,

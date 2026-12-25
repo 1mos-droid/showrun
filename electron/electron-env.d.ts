@@ -1007,6 +1007,8 @@ interface Window {
 				timeOffsetMs?: number;
 				hideOverlayCursorByDefault?: boolean;
 				captureSourceKind?: "screen" | "window";
+				/** The built-in phone the take was recorded on. */
+				phoneDevice?: string;
 			};
 		}>;
 		getCurrentVideoPath: () => Promise<{ success: boolean; path?: string }>;

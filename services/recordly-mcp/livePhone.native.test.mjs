@@ -155,6 +155,11 @@ test(
 		const { target, steps } = JSON.parse(await readFile(video + ".steps.json", "utf8"));
 		assert.equal(target.kind, "web");
 		assert.equal(target.device, "rounded-notch");
+		// The editor opens it dressed for that phone.
+		const session = JSON.parse(
+			await readFile(video.replace(/\.mp4$/, ".recordly-session.json"), "utf8"),
+		);
+		assert.equal(session.phoneDevice, "rounded-notch");
 		assert.deepEqual(
 			steps.map(({ action }) => action),
 			["click", "type", "scroll", "scroll"],

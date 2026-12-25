@@ -99,6 +99,8 @@ export type RecordingSessionData = {
 	hideOverlayCursorByDefault?: boolean;
 	/** Display/area captures are "screen"; editor padding defaults differ per kind. */
 	captureSourceKind?: "screen" | "window";
+	/** The built-in phone a take was recorded on, which the editor dresses it for. */
+	phoneDevice?: string;
 };
 
 export type PauseSegment = {
@@ -113,6 +115,7 @@ export type RecordingSessionManifest = {
 	timeOffsetMs?: number;
 	captureSourceKind?: RecordingSessionData["captureSourceKind"];
 	hideOverlayCursorByDefault?: boolean;
+	phoneDevice?: string;
 };
 
 export type ProjectLibraryEntry = {

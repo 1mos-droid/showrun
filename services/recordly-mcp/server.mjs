@@ -380,7 +380,13 @@ tool(
 	async (args) => saveCopy(await prepare(args), args.title, { source: args }),
 	false,
 );
-const create = (videoPath, endMs, title, webcam, { timedPointer = false, projectId } = {}) =>
+const create = (
+	videoPath,
+	endMs,
+	title,
+	webcam,
+	{ timedPointer = false, projectId, phone = false } = {},
+) =>
 	saveCopy(
 		{
 			version: 2,
@@ -389,6 +395,8 @@ const create = (videoPath, endMs, title, webcam, { timedPointer = false, project
 				...(webcam ? { webcam } : {}),
 				showCursor: true,
 				...(timedPointer ? { cursorSmoothing: 0 } : {}),
+				// A take from a built-in phone opens upright, with the Touch pointer.
+				...(phone ? { cursorStyle: "dot", aspectRatio: "9:16" } : {}),
 				cursorClickEffect: "none",
 				cursorClickBounce: 0,
 				clipRegions: [{ id: "clip-1", startMs: 0, endMs, speed: 1, muted: false }],

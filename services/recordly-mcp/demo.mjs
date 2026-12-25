@@ -85,6 +85,7 @@ export function registerDemo({ tool, send, title, media, create, ProjectError })
 			try {
 				const project = await create(join(media, file), durationMs, title, undefined, {
 					timedPointer: true,
+					phone: Boolean(script.device),
 				});
 				return { ...project, file, durationMs, actions };
 			} catch {
