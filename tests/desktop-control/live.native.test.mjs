@@ -184,7 +184,18 @@ test(
 			} else {
 				// There one points at the window itself, through a glass pane over the screen.
 				const pane = await showrun.window("windowType=capture-picker");
-				await until("The pane", async () => {
+				// It knows what is under the pointer before it is on the screen.
+				await until("The pane", () =>
+					showrun.app.evaluate(({ BrowserWindow }) =>
+						BrowserWindow.getAllWindows().some(
+							(window) =>
+								window.isVisible() &&
+								window.webContents.getURL().includes("capture-picker"),
+						),
+					),
+				);
+				await wait(1000);
+				await until("The name of the window", async () => {
 					await hand.moveTo(high);
 					await wait(100);
 					await hand.moveTo(low);

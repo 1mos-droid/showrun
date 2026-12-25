@@ -107,9 +107,6 @@ jobs:
           run=(node --test tests/desktop-control/live.native.test.mjs)
           if [[ "$RUNNER_OS" == "Linux" ]]; then run=(tests/desktop-control/on-hidden-screen.sh "${run[@]}"); fi
           "${run[@]}"
-      - name: Put the pictures into the log
-        if: ${{ !cancelled() && inputs.live_only }}
-        run: node tests/desktop-control/printPictures.mjs desktop-control-results desktop-control-results/live
       - name: Measure how late live mode is here
         if: ${{ !cancelled() }}
         continue-on-error: true

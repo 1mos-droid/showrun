@@ -92,11 +92,14 @@ If another program already feeds the camera, such as OBS's own virtual camera, S
 
 ## What works where
 
-| Desktop | Look, zoom and pointer | Showrun Camera |
-| --- | --- | --- |
-| Linux on X11 | Yes | Yes |
-| Linux on Hyprland | Yes | Yes |
-| GNOME, KDE and other Wayland desktops | The look, with the normal pointer. Zooms only with the shortcut, to the middle. | Yes |
-| Windows, macOS | Yes | No |
+| Desktop | Look and zoom | Pointer | Showrun Camera |
+| --- | --- | --- | --- |
+| Linux on Hyprland | Yes | Showrun's own: smooth, and in your style | Yes |
+| Linux on X11 | Yes | The normal one | Yes |
+| GNOME, KDE and other Wayland desktops | The look. Zooms only with the shortcut, to the middle | The normal one | Yes |
+| Windows | Yes | The normal one | No |
+| macOS | Yes | The normal one | No |
+
+Only Hyprland gives Showrun a picture without the normal pointer. Everywhere else a second one would only chase it, also in the editor afterwards. Some Windows computers leave the pointer out of a shared window. Showrun notices that after a few seconds and draws its own.
 
 To see how late the picture is on your computer, and how much work it makes, run `npm run live:check` in a copy of the source code.

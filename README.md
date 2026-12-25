@@ -27,7 +27,7 @@ Showrun is free to use, also at work.
 - **One take, several results.** A video, a GIF for each chapter, and a written guide with a picture for every step.
 - **Demo scripts.** `showrun shoot demo.yaml` makes the video from the command line, or on GitHub for every release.
 - **Agent control.** A local MCP server lets agents such as Claude Code take screenshots, move the cursor, click, drag, scroll, type, press shortcuts and start or stop recordings. Agent clicks are captured like real ones, so they get click effects and auto-zoom.
-- **Live mode.** Show a window in a call or a stream with Showrun's background, pointer and zooms, while you use it.
+- **Live mode.** Show a window in a call or a stream with Showrun's background, rounded corners and zooms, while you use it.
 - **Automatic zooms** that follow clicks and typing.
 - **Smooth cursor** rendering, click effects and cursor styles.
 - **Webcam overlays, backgrounds and frames.**
