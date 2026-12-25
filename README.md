@@ -89,6 +89,16 @@ The agent calls `open_hidden_screen`, starts your app there itself with the sett
 - Sound isn't recorded there, because it would be your computer's sound.
 - An app that is already open may put its new window on your screen instead. Start it with a profile of its own.
 
+### A phone of its own
+
+An agent can show your site on one of Showrun's built-in phones, with no emulator and no phone of yours, and use it the way it uses your desktop. Ask for it, for example: "Record a demo of my site on an iPhone-style phone."
+
+The agent calls `open_phone` with the page and one of the four phones. From then on screenshots show the phone, a click is a tap, a right click a long press, a drag keeps the finger down, and scrolling swipes the page. It records the phone with `start_recording` and `screen "phone"`, and the finished take opens in your editor. `close_phone` ends it, and so does half an hour without use.
+
+- The page gets the phone's screen size, safe areas, mobile browser and touch, and the video has the phone's own pixels, such as 1170×2532.
+- Like `record_demo`, it opens public HTTPS pages only and can't sign in. Your own computer's pages and signed-in pages come later.
+- You don't see the phone while the agent works, and you can go on with your own things.
+
 ### Free plans and local models
 
 Free plans count requests, and local models are slower and less precise at clicking from screenshots. Showrun has a lighter connection for them at `/mcp/lite` (the `liteUrl` in `agent-control.json`). It offers fewer tools, chosen to save requests:

@@ -96,3 +96,9 @@ export function browserIdentity(style: PhoneStyle, chrome: string) {
 		},
 	};
 }
+
+/** The built-in phones, as an agent may name them. */
+export const phoneChoices = () =>
+	PHONES.map(
+		({ id, name, style }) => `${id} (${name}, ${style === "ios" ? "iOS" : "Android"})`,
+	).join(", ");

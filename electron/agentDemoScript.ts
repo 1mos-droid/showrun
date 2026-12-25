@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { onTheWay, travelMs, whileDragging } from "./agent/handPace";
 import { phoneDevice } from "./phone/devices";
+import { BETWEEN_STROKES_MS, REST_BEFORE_LIFT_MS, swipeStrokes } from "./phone/gestures";
 
 /** The page's size in CSS points. */
 export type Viewport = { width: number; height: number };
@@ -135,8 +136,6 @@ export type Sample = {
 	interactionType: "move" | "click" | "mouseup";
 	cursorType: "arrow";
 };
-/** How far one swipe moves the page, as a part of the screen's height. */
-const SWIPE_SHARE = 0.55;
 
 // The encoder and input dispatcher share one monotonic clock. Use real dispatch times,
 // including layout or navigation waits, so a slow page cannot get ahead of the cursor.
@@ -225,21 +224,14 @@ export async function play(
 	 * on by itself and stops where the step said.
 	 */
 	async function swipe(deltaY: number) {
-		const x = Math.round(width / 2);
-		const stroke = Math.round(height * SWIPE_SHARE);
-		let left = deltaY;
-		while (Math.abs(left) >= 1) {
-			const distance = Math.sign(left) * Math.min(Math.abs(left), stroke);
-			// The page goes down as the finger goes up.
-			const from = Math.round(height / 2 + distance / 2);
-			const to = Math.round(height / 2 - distance / 2);
-			await glide({ x, y: from });
-			await mouse("mousePressed", { x, y: from }, false, 0, true);
-			await glide({ x, y: to }, Math.max(250, Math.abs(distance) * 1.4));
-			await pause(120);
-			await mouse("mouseReleased", { x, y: to }, false, 0, true);
-			left -= distance;
-			if (Math.abs(left) >= 1) await pause(150);
+		const strokes = swipeStrokes(0, deltaY, viewport);
+		for (const [index, { from, to, ms }] of strokes.entries()) {
+			if (index > 0) await pause(BETWEEN_STROKES_MS);
+			await glide(from);
+			await mouse("mousePressed", from, false, 0, true);
+			await glide(to, ms);
+			await pause(REST_BEFORE_LIFT_MS);
+			await mouse("mouseReleased", to, false, 0, true);
 		}
 	}
 	await mouse("mouseMoved", current);

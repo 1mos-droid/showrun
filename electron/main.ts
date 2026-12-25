@@ -83,6 +83,7 @@ import {
 	resolveDisplayMediaSource,
 } from "./ipc/register/sourceMapping";
 import { beginPortalPicker, selectedSource, setCurrentProjectPath } from "./ipc/state";
+import { getRecordingsDir } from "./ipc/utils";
 import { validateAppLocaleRequest } from "./localeIpc";
 import { ensureMediaServer } from "./mediaServer";
 import { nativeT, setNativeLocale } from "./nativeI18n";
@@ -94,6 +95,7 @@ import {
 import { getOnboardingInstallStamp } from "./onboardingIntro";
 import { openProject } from "./openProject";
 import { shouldGrantDisplayCapture, shouldGrantMediaPermission } from "./permissionPolicy";
+import { createLivePhone } from "./phone/livePhone";
 import { createReleaseVersionCatalog } from "./releaseVersions";
 import { askRenderer } from "./rendererRequests";
 import { ensurePackagedRendererServer, getPackagedRendererBaseUrl } from "./rendererServer";
@@ -1726,6 +1728,21 @@ app.whenReady().then(async () => {
 					},
 				})
 			: undefined;
+	const livePhone = command
+		? undefined
+		: createLivePhone({
+				recordingsDir: getRecordingsDir,
+				openTake: (videoPath) =>
+					openHiddenTake(
+						{ videoPath, projectPath: null },
+						{
+							findEditor: getExistingEditorWindow,
+							isBusy: () => editorHasUnsavedChanges || exportingRenderers.size > 0,
+							createEditor: () => createEditorWindowWrapper(true),
+						},
+					),
+				editedSteps: () => recordingControl.editedSteps?.() ?? Promise.resolve(null),
+			});
 	const desktopControl = createDesktopControl({
 		configPath: path.join(app.getPath("userData"), "agent-control.json"),
 		readSetting: readAppSetting,
@@ -1734,6 +1751,7 @@ app.whenReady().then(async () => {
 		recording: recordingControl,
 		shoot,
 		...(hiddenScreen ? { hidden: hiddenScreen } : {}),
+		...(livePhone ? { phone: livePhone } : {}),
 	});
 	// Close the control server and any input helper with the app, so the port
 	// and the portal session are free for the next start.

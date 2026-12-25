@@ -11,6 +11,8 @@ import type { AgentStepAction } from "../../src/shared/agentSteps";
 import type { HiddenScreen } from "../hiddenScreen/hiddenScreen";
 import { belongsThere, failedCall, LOST, registerHiddenScreenTools } from "../hiddenScreen/tools";
 import type { ScreenPoint } from "../ipc/cursor/linuxWaylandPointer";
+import type { LivePhone } from "../phone/livePhone";
+import { CLOSE_PHONE, OPEN_PHONE, registerPhoneTools } from "../phone/phoneTools";
 import type { AgentDesktop } from "./electronDesktop";
 import { globalToImage, HyprlandDesktop, imageToGlobal, type Monitor } from "./hyprlandDesktop";
 import {
@@ -147,6 +149,8 @@ export const LITE_TOOLS = new Set([
 	"shoot_status",
 	"shoot_answer",
 	"shoot_stop",
+	OPEN_PHONE,
+	CLOSE_PHONE,
 ]);
 
 /** The URL path for each tool set. */
@@ -166,10 +170,23 @@ type Control = {
 	env: NodeJS.ProcessEnv;
 	shoot?: ShootService;
 	hidden?: HiddenScreen;
+	/** A built-in phone that agents use like a desktop. */
+	phone?: LivePhone;
 };
 
 function createMcpServer(
-	{ desktop, recording, control, state, enqueue, pickerScript, env, shoot, hidden }: Control,
+	{
+		desktop,
+		recording,
+		control,
+		state,
+		enqueue,
+		pickerScript,
+		env,
+		shoot,
+		hidden,
+		phone,
+	}: Control,
 	options: { lite?: boolean } = {},
 ) {
 	const server = new McpServer({ name: "showrun-agent", version: "0.1.0" });
@@ -541,6 +558,7 @@ function createMcpServer(
 	if (shoot) registerShootTools(server, { service: shoot, desktop, toDesktop: target });
 
 	if (hidden) registerHiddenScreenTools(server, hidden, act);
+	if (phone) registerPhoneTools(server, phone, act);
 
 	if (options.lite) {
 		for (const [name, handle] of registered) {
@@ -623,6 +641,41 @@ async function passOn(
 }
 
 /**
+ * While the phone is open, every tool works on it: its screen, its finger and
+ * its own recorder. The person's desktop and Shoot again stay as they are.
+ */
+function phoneControl(shared: Control, phone: LivePhone) {
+	let made: { desktop: AgentDesktop; control: Control } | null = null;
+	const state: ControlState = {};
+	return (): Control => {
+		const desktop = phone.desktop();
+		if (!desktop) return shared;
+		phone.used();
+		if (made?.desktop !== desktop) {
+			Object.assign(state, { monitor: undefined, screenshotEdge: undefined });
+			made = {
+				desktop,
+				control: {
+					desktop,
+					recording: phone.recording,
+					control: createRecordingControl({
+						desktop,
+						recording: phone.recording,
+						picker: { scriptPath: null, env: shared.env },
+					}),
+					state,
+					enqueue: shared.enqueue,
+					pickerScript: null,
+					env: shared.env,
+					phone,
+				},
+			};
+		}
+		return made.control;
+	};
+}
+
+/**
  * Starts agent control when enabled and supported. Returns a stop function,
  * or null when it does not run.
  */
@@ -638,6 +691,8 @@ export async function startAgentControlServer(options: {
 	shoot?: ShootService;
 	/** A screen for agents alone, where that is possible. */
 	hidden?: HiddenScreen;
+	/** A built-in phone for agents. */
+	phone?: LivePhone;
 }): Promise<(() => Promise<void>) | null> {
 	const env = options.env ?? process.env;
 	// RECORDLY_AGENT_CONTROL still works for setups made before the rename.
@@ -659,7 +714,7 @@ export async function startAgentControlServer(options: {
 	} catch (error) {
 		console.warn("[agent-control] Could not install the screen-share picker:", error);
 	}
-	const { recording, shoot, hidden } = options;
+	const { recording, shoot, hidden, phone } = options;
 	const shared: Control = {
 		desktop,
 		recording,
@@ -674,7 +729,9 @@ export async function startAgentControlServer(options: {
 		env,
 		...(shoot ? { shoot } : {}),
 		...(hidden ? { hidden } : {}),
+		...(phone ? { phone } : {}),
 	};
+	const onPhone = phone ? phoneControl(shared, phone) : () => shared;
 
 	const httpServer = http.createServer(async (request, response) => {
 		if (!isLoopbackRequest(request.headers, port)) return reply(response, 403, "Forbidden");
@@ -699,7 +756,7 @@ export async function startAgentControlServer(options: {
 			return;
 		}
 		// Stateless: a fresh server and transport per request.
-		const server = createMcpServer(shared, { lite });
+		const server = createMcpServer(onPhone(), { lite });
 		const transport = new StreamableHTTPServerTransport({
 			sessionIdGenerator: undefined,
 			enableJsonResponse: true,
@@ -743,6 +800,7 @@ export async function startAgentControlServer(options: {
 			disconnect?.();
 			desktop.close?.();
 			void hidden?.close();
+			void phone?.close().catch(() => undefined);
 			httpServer.close(() => resolve());
 			// Idle keep-alive connections would otherwise hold the port open.
 			httpServer.closeAllConnections();
