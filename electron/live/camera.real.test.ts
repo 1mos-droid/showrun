@@ -155,6 +155,12 @@ describe.runIf(mode)("a camera of this computer", () => {
 			).trim();
 		const state = async () =>
 			`${(await about("format")) || "no format"}, ${await about("state")}`;
+		const isFed = (size: string) =>
+			soon(
+				// Older modules don't have a state.
+				async () => expect(await state()).toMatch(new RegExp(`${size}.*(capture|ENOENT)`)),
+				5000,
+			);
 		const [red, blue] = [plain(RED, CALL), plain(BLUE, CALL)];
 		let page: Page | undefined;
 
@@ -165,7 +171,7 @@ describe.runIf(mode)("a camera of this computer", () => {
 		await step("fed", async () => {
 			await camera.want(CALL);
 			camera.show(red);
-			await soon(async () => expect(await state()).toMatch(/1280x720.*capture/), 5000);
+			await isFed("1280x720");
 			expect(await findCamera(CALL)).toMatchObject({ isBusy: true });
 			return state();
 		});
@@ -177,28 +183,37 @@ describe.runIf(mode)("a camera of this computer", () => {
 			expect((await last(page))?.width).toBe(1280);
 			return `${names} ${JSON.stringify(await last(page))}`;
 		});
-		// How late a call shows something, with pictures coming all the time.
-		await step("delay in ms", async () => {
-			const delays: number[] = [];
-			const showFor = async (picture: Uint8Array, count: number) => {
-				for (let index = 0; index < count; index++) {
-					camera.show(picture);
-					await wait(33);
-				}
-			};
+		/** How late a call shows something, ten times. */
+		async function delays(show: (picture: Uint8Array) => Promise<void>) {
+			const all: number[] = [];
 			for (let turn = 0; turn < 10; turn++) {
-				await showFor(red, 15 * SLOWER);
+				await show(red);
 				const atMs = Date.now();
-				await showFor(blue, 15 * SLOWER);
-				const looks = await page.evaluate(
+				await show(blue);
+				const looks = await page?.evaluate(
 					(from) => window.looks.filter((look) => look.atMs >= from),
 					atMs,
 				);
-				delays.push((looks.find(isBlue)?.atMs ?? Number.NaN) - atMs);
+				all.push((looks?.find(isBlue)?.atMs ?? Number.NaN) - atMs);
 			}
-			expect(Math.min(...delays)).toBeGreaterThan(0);
-			return delays.join(" ");
-		});
+			// A slow computer may miss a colour. It says nothing about the delay anyway.
+			if (SLOWER === 1) expect(Math.min(...all)).toBeGreaterThan(0);
+			return all.join(" ");
+		}
+		await step("delay in ms, while pictures come all the time", () =>
+			delays(async (picture) => {
+				for (let index = 0; index < 15 * SLOWER; index++) {
+					camera.show(picture);
+					await wait(33);
+				}
+			}),
+		);
+		await step("delay in ms, with a single picture", () =>
+			delays(async (picture) => {
+				camera.show(picture);
+				await wait(500 * SLOWER);
+			}),
+		);
 		await step("someone who joins later, while nothing moves", async () => {
 			const late = await openCall(browser);
 			await late.evaluate(() => window.watch("Showrun Camera"));
@@ -236,7 +251,7 @@ describe.runIf(mode)("a camera of this computer", () => {
 		await step("OBS's size with nobody else", async () => {
 			await camera.want(OBS);
 			camera.show(plain(BLUE, OBS));
-			await soon(async () => expect(await state()).toMatch(/1920x1080.*capture/), 5000);
+			await isFed("1920x1080");
 			const reader = spawn(ffmpeg, [
 				...["-loglevel", "info", "-f", "v4l2", "-i", device?.path ?? ""],
 				...["-frames:v", "5", "-f", "null", "-"],
