@@ -108,5 +108,10 @@
 	"liveEnded": "Das Live-Fenster wurde unerwartet beendet. Geh noch einmal live, um weiterzumachen.",
 	"liveWhileRecording": "Beende zuerst die Aufnahme.",
 	"stopLive": "Live-Modus beenden",
-	"live": "Live"
+	"live": "Live",
+	"cameraSetup": "Dein Computer braucht zuerst eine virtuelle Kamera",
+	"cameraSetupAbout": "Showrun kann eine Kamera versorgen, die Anrufe und OBS auswählen können, sobald Linux eine hat. Führe diese Befehle in einem Terminal aus und schalte die Kamera dann wieder ein. Showrun ändert dein System nicht selbst.",
+	"copyCommands": "Befehle kopieren",
+	"cameraEnded": "Die Kamera hat aufgehört.",
+	"cameraBusy": "Ein anderes Programm verwendet die Kamera „{{name}}“"
 }

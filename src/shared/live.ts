@@ -49,9 +49,14 @@ export type LiveOptions = {
 	savesTake: boolean;
 	/** The picture is a little late, so the camera can set off before a click. */
 	isForObs: boolean;
+	/** Calls and OBS can choose the picture as a camera, on Linux. */
+	usesCamera: boolean;
 	/** No notifications while live, where Showrun knows how to do that. */
 	isQuiet: boolean;
 };
+
+/** A camera that shows the picture. */
+export type LiveCamera = { name: string; width: number; height: number };
 
 /** What the keyboard can do from anywhere while live mode is on. */
 export type LiveKey = "zoom" | "hold";
@@ -79,6 +84,10 @@ export type LiveStatus = {
 	/** On the computer's clock, in milliseconds. */
 	onAirSinceMs: number | null;
 	options: LiveOptions;
+	/** This computer can have a camera that Showrun feeds. */
+	offersCamera: boolean;
+	/** The one that shows the picture now. */
+	camera: LiveCamera | null;
 	/** Notifications of other apps. Unknown where Showrun can't turn them off. */
 	notifications: "on" | "off" | "unknown";
 	/** A whole screen is shared. The Live window may be on it as well, and notifications. */
@@ -95,7 +104,9 @@ export const LIVE_OFF: LiveStatus = {
 	isHeld: false,
 	isBlurring: false,
 	onAirSinceMs: null,
-	options: { savesTake: true, isForObs: false, isQuiet: true },
+	options: { savesTake: true, isForObs: false, usesCamera: false, isQuiet: true },
+	offersCamera: false,
+	camera: null,
 	notifications: "unknown",
 	isWholeScreen: false,
 	keys: {},
@@ -132,6 +143,8 @@ export type LiveApi = {
 	followPointer(share: LiveShare): Promise<boolean>;
 	onPoints(callback: (points: LivePoint[]) => void): () => void;
 	report(report: Exclude<LiveReport, { do: "setup" | "followPointer" }>): Promise<void>;
+	/** For the camera, as bytes of red, green, blue and one more, dot by dot. */
+	showPicture(picture: Uint8Array): void;
 };
 
 export type LiveMeasure = {

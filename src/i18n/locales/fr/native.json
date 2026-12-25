@@ -108,5 +108,10 @@
 	"liveEnded": "La fenêtre en direct s’est fermée de façon inattendue. Repassez en direct pour continuer.",
 	"liveWhileRecording": "Terminez d’abord l’enregistrement.",
 	"stopLive": "Arrêter le direct",
-	"live": "En direct"
+	"live": "En direct",
+	"cameraSetup": "Votre ordinateur a d’abord besoin d’une caméra virtuelle",
+	"cameraSetupAbout": "Showrun peut alimenter une caméra que les appels et OBS peuvent choisir, dès que Linux en a une. Exécutez ces commandes dans un terminal, puis réactivez la caméra. Showrun ne modifie pas votre système lui-même.",
+	"copyCommands": "Copier les commandes",
+	"cameraEnded": "La caméra s’est arrêtée.",
+	"cameraBusy": "Un autre programme utilise la caméra « {{name}} »"
 }

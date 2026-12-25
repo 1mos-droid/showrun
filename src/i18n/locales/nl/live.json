@@ -2,6 +2,8 @@
 	"blur": "Delen van het beeld vervagen",
 	"blurDone": "Stoppen met vakken tekenen",
 	"blurHint": "Sleep over wat niemand mag zien. Klik op een vak om het weg te halen.",
+	"camera": "Showrun-camera",
+	"cameraOn": "De camera ‘{{name}}’ toont dit ook. Kies die in je gesprek of in OBS.",
 	"cancel": "Annuleren",
 	"choose": "Kies wat je wilt laten zien…",
 	"chooseAgain": "Opnieuw kiezen",

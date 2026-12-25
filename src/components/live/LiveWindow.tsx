@@ -24,7 +24,8 @@ export function LiveWindow() {
 			.then(async (started) => {
 				if (isClosed) return started.close();
 				opened = started;
-				started.feed.onDraw = (canvas) => {
+				started.feed.onDraw = (canvas, _tookMs, isRepeat) => {
+					started.drawn(canvas, isRepeat);
 					// With blur boxes, the finished picture is on another canvas.
 					if (canvas.parentNode === place.current) return;
 					// It has the size of the window, not the one the renderer gives it.
@@ -72,6 +73,9 @@ export function LiveWindow() {
 					)}
 					{status.keys.hold && (
 						<p>{t("keyHold", undefined, { key: status.keys.hold })}</p>
+					)}
+					{status.camera && (
+						<p>{t("cameraOn", undefined, { name: status.camera.name })}</p>
 					)}
 					{status.isWholeScreen && <p>{t("wholeScreen")}</p>}
 					{status.isWholeScreen && status.notifications !== "off" && (

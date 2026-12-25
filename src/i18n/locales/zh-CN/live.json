@@ -2,6 +2,8 @@
 	"blur": "模糊画面的一部分",
 	"blurDone": "停止绘制方框",
 	"blurHint": "拖过不想让人看到的部分。点击方框即可移除。",
+	"camera": "Showrun 摄像头",
+	"cameraOn": "摄像头“{{name}}”也会显示这个画面。请在通话或 OBS 中选择它。",
 	"cancel": "取消",
 	"choose": "选择要展示的内容…",
 	"chooseAgain": "重新选择",

@@ -1,3 +1,4 @@
+import { CameraPictures } from "../../src/components/live/liveCamera";
 import { LiveFeed } from "../../src/components/live/liveFeed";
 import { loadLiveLook } from "../../src/components/live/liveLook";
 import type { LivePoint } from "../../src/shared/live";
@@ -140,6 +141,36 @@ const tests = {
 		const after = await contrast(0.25);
 		feed.close();
 		return { errors, pictures: seen.length, before, blurred, beside, smaller, after };
+	},
+
+	/** What a camera gets of it. */
+	async camera() {
+		const { feed, errors } = await open();
+		const sent: { width: number; red: number; blue: number }[] = [];
+		const pictures = new CameraPictures((picture) => {
+			const middle = (90 * 320 + 160) * 4;
+			sent.push({
+				width: picture.length / 4 / 180,
+				red: picture[middle],
+				blue: picture[middle + 2],
+			});
+		});
+		feed.onDraw = (canvas, _tookMs, isRepeat) => {
+			if (!isRepeat) pictures.take(canvas);
+		};
+		await wait(300);
+		const without = sent.length;
+		// Nothing changes, so there is nothing new to draw when the camera starts.
+		if (pictures.follow({ name: "Showrun Camera", width: 320, height: 180 })) feed.drawAgain();
+		await wait(500);
+		const whileStill = sent.length;
+		color = "rgb(255, 0, 0)";
+		await wait(500);
+		pictures.follow(null);
+		const { length } = sent;
+		await wait(300);
+		feed.close();
+		return { errors, without, whileStill, sent, after: sent.length - length };
 	},
 
 	/** A click brings the camera closer, and rest takes it back. */

@@ -2,6 +2,8 @@
 	"blur": "Difuminar partes de la imagen",
 	"blurDone": "Dejar de dibujar recuadros",
 	"blurHint": "Arrastra sobre lo que nadie debe ver. Haz clic en un recuadro para quitarlo.",
+	"camera": "Cámara de Showrun",
+	"cameraOn": "La cámara «{{name}}» también muestra esto. Elígela en tu llamada o en OBS.",
 	"cancel": "Cancelar",
 	"choose": "Elige qué mostrar…",
 	"chooseAgain": "Elegir de nuevo",

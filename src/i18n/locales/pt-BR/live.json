@@ -2,6 +2,8 @@
 	"blur": "Desfocar partes da imagem",
 	"blurDone": "Parar de desenhar caixas",
 	"blurHint": "Arraste sobre o que ninguém deve ver. Clique em uma caixa para removê-la.",
+	"camera": "Câmera do Showrun",
+	"cameraOn": "A câmera “{{name}}” também mostra isto. Escolha-a na sua chamada ou no OBS.",
 	"cancel": "Cancelar",
 	"choose": "Escolha o que mostrar…",
 	"chooseAgain": "Escolher de novo",

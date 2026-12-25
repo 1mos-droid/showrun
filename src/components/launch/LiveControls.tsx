@@ -33,9 +33,14 @@ function OnAirTime({ sinceMs }: { sinceMs: number }) {
 	);
 }
 
-const SETTINGS = { savesTake: "savesTake", isForObs: "forObs", isQuiet: "quiet" } as const;
+const SETTINGS = {
+	savesTake: "savesTake",
+	isForObs: "forObs",
+	usesCamera: "camera",
+	isQuiet: "quiet",
+} as const;
 
-function LiveSettings({ options, notifications }: LiveStatus) {
+function LiveSettings({ options, offersCamera, notifications }: LiveStatus) {
 	const t = useScopedT("live");
 	const { isOpen, requestOpen, requestClose } = useLaunchPopoverCoordinator();
 	return (
@@ -44,6 +49,7 @@ function LiveSettings({ options, notifications }: LiveStatus) {
 			onOpenChange={(isWanted) => (isWanted ? requestOpen("live") : requestClose("live"))}
 			items={(Object.keys(SETTINGS) as (keyof LiveOptions)[])
 				.filter((id) => id !== "isQuiet" || notifications !== "unknown")
+				.filter((id) => id !== "usesCamera" || offersCamera)
 				.map((id) => ({
 					kind: "check",
 					id,

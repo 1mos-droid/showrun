@@ -2,6 +2,8 @@
 	"blur": "Görüntünün bölümlerini bulanıklaştır",
 	"blurDone": "Kutu çizmeyi bitir",
 	"blurHint": "Kimsenin görmemesi gereken yerin üzerinde sürükle. Kaldırmak için bir kutuya tıkla.",
+	"camera": "Showrun Kamerası",
+	"cameraOn": "“{{name}}” kamerası da bunu gösterir. Görüşmende veya OBS’de onu seç.",
 	"cancel": "İptal",
 	"choose": "Ne göstereceğinizi seçin…",
 	"chooseAgain": "Yeniden seç",

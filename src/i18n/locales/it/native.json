@@ -108,5 +108,10 @@
 	"liveEnded": "La finestra Live si è chiusa in modo imprevisto. Torna in diretta per continuare.",
 	"liveWhileRecording": "Termina prima la registrazione.",
 	"stopLive": "Ferma la diretta",
-	"live": "In diretta"
+	"live": "In diretta",
+	"cameraSetup": "Il computer ha prima bisogno di una fotocamera virtuale",
+	"cameraSetupAbout": "Showrun può alimentare una fotocamera che le chiamate e OBS possono scegliere, appena Linux ne ha una. Esegui questi comandi in un terminale, poi riattiva la fotocamera. Showrun non modifica il sistema da solo.",
+	"copyCommands": "Copia i comandi",
+	"cameraEnded": "La fotocamera si è fermata.",
+	"cameraBusy": "Un altro programma sta usando la fotocamera “{{name}}”"
 }

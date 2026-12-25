@@ -108,5 +108,10 @@
 	"liveEnded": "Canlı pencere beklenmedik şekilde kapandı. Devam etmek için yeniden canlıya geçin.",
 	"liveWhileRecording": "Önce kaydı bitirin.",
 	"stopLive": "Canlı modu durdur",
-	"live": "Canlı"
+	"live": "Canlı",
+	"cameraSetup": "Bilgisayarında önce sanal bir kamera olmalı",
+	"cameraSetupAbout": "Linux’ta sanal bir kamera olduğunda Showrun, görüşmelerin ve OBS’nin seçebileceği bir kameraya görüntü verebilir. Bu komutları bir terminalde çalıştır, sonra kamerayı yeniden aç. Showrun sistemini kendisi değiştirmez.",
+	"copyCommands": "Komutları kopyala",
+	"cameraEnded": "Kamera durdu.",
+	"cameraBusy": "Başka bir program “{{name}}” kamerasını kullanıyor"
 }

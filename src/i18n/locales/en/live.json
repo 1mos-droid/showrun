@@ -2,6 +2,8 @@
 	"blur": "Blur parts of the picture",
 	"blurDone": "Stop drawing boxes",
 	"blurHint": "Drag over what nobody should see. Click a box to remove it.",
+	"camera": "Showrun Camera",
+	"cameraOn": "The camera “{{name}}” shows this too. Choose it in your call or in OBS.",
 	"cancel": "Cancel",
 	"choose": "Choose what to show…",
 	"chooseAgain": "Choose again",

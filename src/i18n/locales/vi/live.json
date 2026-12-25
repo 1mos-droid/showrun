@@ -2,6 +2,8 @@
 	"blur": "Làm mờ một phần hình",
 	"blurDone": "Ngừng vẽ khung",
 	"blurHint": "Kéo qua phần không ai được thấy. Nhấp vào một khung để xóa.",
+	"camera": "Camera Showrun",
+	"cameraOn": "Camera “{{name}}” cũng hiện hình này. Hãy chọn nó trong cuộc gọi hoặc trong OBS.",
 	"cancel": "Hủy",
 	"choose": "Chọn nội dung để chiếu…",
 	"chooseAgain": "Chọn lại",

@@ -68,3 +68,20 @@ test("nobody can read what is in a box, also when the window changes its size", 
 	for (const contrast of seen.smaller) expect(contrast).toBeLessThan(40);
 	expect(seen.after).toBeGreaterThan(150);
 });
+
+test("a camera gets the same picture, in its own size", async ({ page }) => {
+	await open(page);
+	const { errors, without, whileStill, sent, after } = await page.evaluate(() =>
+		window.liveFeedTests.camera(),
+	);
+	expect(errors).toEqual([]);
+	expect(without).toBe(0);
+	// One is enough as long as nothing changes. A graphics card draws every one anyway.
+	expect(whileStill).toBeGreaterThan(0);
+	expect(whileStill).toBeLessThan(4);
+	expect(sent.length).toBeGreaterThan(whileStill);
+	expect(new Set(sent.map(({ width }) => width))).toEqual(new Set([320]));
+	expect(sent[0].blue).toBeGreaterThan(200);
+	expect(sent.at(-1)!.red).toBeGreaterThan(200);
+	expect(after).toBeLessThanOrEqual(1);
+});

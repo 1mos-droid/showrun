@@ -108,5 +108,10 @@
 	"liveEnded": "直播窗口意外关闭。请重新开始直播以继续。",
 	"liveWhileRecording": "请先完成录制。",
 	"stopLive": "停止直播模式",
-	"live": "直播"
+	"live": "直播",
+	"cameraSetup": "你的电脑需要先有一个虚拟摄像头",
+	"cameraSetupAbout": "只要 Linux 有虚拟摄像头，Showrun 就能把画面送给它，供通话和 OBS 选择。请在终端中运行以下命令，然后重新打开摄像头。Showrun 不会自行更改你的系统。",
+	"copyCommands": "复制命令",
+	"cameraEnded": "摄像头已停止。",
+	"cameraBusy": "另一个程序正在使用摄像头“{{name}}”"
 }

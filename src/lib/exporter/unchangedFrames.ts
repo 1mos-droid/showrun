@@ -143,6 +143,11 @@ export class UnchangedFrames {
 		this.isOn = isSoftwareRenderer(app);
 	}
 
+	/** Someone needs a picture that has just been drawn, whether it looks new or not. */
+	drawNext() {
+		this.repeats = MOST_REPEATS;
+	}
+
 	/**
 	 * Whether the picture of the recording that is shown already looks like this one,
 	 * with the blurs in the same places.

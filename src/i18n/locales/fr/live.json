@@ -2,6 +2,8 @@
 	"blur": "Flouter des parties de l’image",
 	"blurDone": "Ne plus dessiner de cadres",
 	"blurHint": "Faites glisser sur ce que personne ne doit voir. Cliquez sur un cadre pour le retirer.",
+	"camera": "Caméra Showrun",
+	"cameraOn": "La caméra « {{name}} » montre aussi ceci. Choisissez-la dans votre appel ou dans OBS.",
 	"cancel": "Annuler",
 	"choose": "Choisissez quoi montrer…",
 	"chooseAgain": "Choisir à nouveau",

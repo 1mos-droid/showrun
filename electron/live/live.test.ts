@@ -13,16 +13,28 @@ const desk = vi.hoisted(() => ({
 	broughtForward: [] as string[],
 	onClosed: null as (() => void) | null,
 	quiet: [] as (boolean | null)[],
+	camera: { wants: [] as unknown[], shown: [] as unknown[], needsSetup: () => undefined as void },
+	copied: "",
 	press: null as ((key: "zoom" | "hold") => void) | null,
 }));
 
 vi.mock("electron", () => ({
 	BrowserWindow: { getAllWindows: () => [] },
 	dialog: {
-		showMessageBox: async ({ message }: { message: string }) =>
-			void desk.messages.push(message),
+		async showMessageBox({ message }: { message: string }) {
+			desk.messages.push(message);
+			return { response: 0 };
+		},
 	},
-	ipcMain: { handle: (channel: string, handler: unknown) => desk.handlers.set(channel, handler) },
+	clipboard: {
+		writeText(text: string) {
+			desk.copied = text;
+		},
+	},
+	ipcMain: {
+		handle: (channel: string, handler: unknown) => desk.handlers.set(channel, handler),
+		on: (channel: string, handler: unknown) => desk.handlers.set(channel, handler),
+	},
 }));
 vi.mock("../appSettingsStore", () => ({
 	readAppSetting: (key: string) => desk.settings.get(key),
@@ -63,6 +75,16 @@ vi.mock("./livePointerSource", () => ({
 		zoomPoint: () => ({ atMs: 7, cx: 0.2, cy: 0.3, interactionType: "manual-zoom" }),
 	}),
 }));
+vi.mock("./camera", () => ({
+	followCamera({ needsSetup }: { needsSetup(): void }) {
+		desk.camera.needsSetup = needsSetup;
+		return {
+			want: async (wish: unknown) => desk.camera.wants.push(wish),
+			show: (picture: unknown) => desk.camera.shown.push(picture),
+		};
+	},
+}));
+vi.mock("./cameraDevice", () => ({ cameraSetup: async () => "sudo modprobe camera" }));
 vi.mock("./quiet", () => ({
 	followQuiet: () => (isWanted: boolean | null) => desk.quiet.push(isWanted),
 }));
@@ -137,6 +159,8 @@ describe("live mode", () => {
 			messages: [],
 			broughtForward: [],
 			quiet: [],
+			camera: { wants: [], shown: [], needsSetup: () => undefined },
+			copied: "",
 			press: null,
 		});
 		parts.obstacle.mockReturnValue(null);
@@ -244,6 +268,36 @@ describe("live mode", () => {
 		await order({ do: "stop" });
 		await order({ do: "setOptions", options: { isForObs: true } });
 		expect(desk.quiet).toEqual([true, false, null]);
+	});
+
+	it.runIf(process.platform === "linux")("feeds a camera while it is on", async () => {
+		await order({ do: "setOptions", options: { usesCamera: true } });
+		expect(desk.camera.wants).toEqual([]);
+		await becomeReady();
+		await order({ do: "setOptions", options: { isForObs: true } });
+		await order({ do: "setOptions", options: { savesTake: false } });
+		await order({ do: "goOnAir" });
+		const show = desk.handlers.get("live-picture") as (
+			event: unknown,
+			picture: unknown,
+		) => void;
+		show({ sender: {} }, "someone else's");
+		show({ sender: opened[0].webContents }, "a picture");
+		await order({ do: "stop" });
+		expect(desk.camera.wants).toEqual([
+			{ width: 1280, height: 720, isForCalls: true },
+			{ width: 1920, height: 1080, isForCalls: false },
+			null,
+		]);
+		expect(desk.camera.shown).toEqual(["a picture"]);
+	});
+
+	it.runIf(process.platform === "linux")("says how to get a camera", async () => {
+		await becomeReady();
+		await order({ do: "setOptions", options: { usesCamera: true } });
+		desk.camera.needsSetup();
+		await vi.waitFor(() => expect(desk.copied).toBe("sudo modprobe camera"));
+		expect(await order({ do: "status" })).toMatchObject({ options: { usesCamera: false } });
 	});
 
 	it("tells whether a whole screen is shared", async () => {

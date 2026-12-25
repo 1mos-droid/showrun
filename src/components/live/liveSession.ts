@@ -1,6 +1,7 @@
 import { SET_OFF_MS } from "@/components/video-editor/videoPlayback/comingClick";
 import { isCapturePermissionDismissed } from "@/hooks/browserScreenCapture";
 import type { LiveSetup, LiveStatus } from "@/shared/live";
+import { CameraPictures } from "./liveCamera";
 import { captureForLive, limitSize } from "./liveCapture";
 import { LiveFeed } from "./liveFeed";
 import { loadLiveLook } from "./liveLook";
@@ -11,6 +12,9 @@ export class LiveSession {
 	private sharesSeen = 0;
 	private isClosed = false;
 	private readonly stopPoints: () => void;
+	private readonly camera = new CameraPictures((picture) =>
+		window.electronAPI.live.showPicture(picture),
+	);
 
 	private constructor(
 		readonly feed: LiveFeed,
@@ -36,13 +40,19 @@ export class LiveSession {
 	}
 
 	/** Does what the status asks for. */
-	async follow({ shares, isHeld, isSourceGone, options }: LiveStatus) {
+	async follow({ shares, isHeld, isSourceGone, options, camera }: LiveStatus) {
+		if (this.camera.follow(camera)) this.feed.drawAgain();
 		this.feed.delay(options.isForObs ? SET_OFF_MS : 0);
 		this.feed.hold(isHeld);
 		if (isSourceGone && shares === this.sharesSeen) this.letGo();
 		if (shares === this.sharesSeen) return;
 		this.sharesSeen = shares;
 		await this.share();
+	}
+
+	/** Told after every drawing, also when it left the picture as it was. */
+	drawn(canvas: HTMLCanvasElement, isRepeat: boolean) {
+		if (!isRepeat) this.camera.take(canvas);
 	}
 
 	close() {

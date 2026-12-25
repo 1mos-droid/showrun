@@ -21,4 +21,5 @@ export const liveBridge: LiveApi = {
 	followPointer: (share) => report({ do: "followPointer", share }),
 	onPoints: (callback) => on<LivePoint[]>("live-points", callback),
 	report,
+	showPicture: (picture) => ipcRenderer.send("live-picture", picture),
 };

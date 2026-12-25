@@ -51,7 +51,7 @@ export class LiveFeed {
 	/** Nothing is shared any more, for example because its window was closed. */
 	onEnd: (() => void) | undefined;
 	/** Told after every drawing, with how long it took. */
-	onDraw: ((canvas: HTMLCanvasElement, tookMs: number) => void) | undefined;
+	onDraw: ((canvas: HTMLCanvasElement, tookMs: number, isRepeat: boolean) => void) | undefined;
 	/** Drawing failed. It is tried again with the next picture. */
 	onError: ((error: unknown) => void) | undefined;
 
@@ -129,6 +129,12 @@ export class LiveFeed {
 			? cursorIdleHide.fadeDelayMs + cursorIdleHide.fadeDurationMs + DRAW_EVERY_MS * 2
 			: 0;
 		this.keepDrawing(Math.max(SETTLE_MS, fadesMs));
+	}
+
+	/** Draws once more, even if it looks the same. */
+	drawAgain() {
+		this.renderer.unchanged.drawNext();
+		this.keepDrawing(0);
 	}
 
 	/** Something moves by itself for that long, such as the camera. */
@@ -301,7 +307,11 @@ export class LiveFeed {
 				undefined,
 				timeMs * 1000,
 			);
-			this.onDraw?.(renderer.getCanvas(), performance.now() - this.lastDrawMs);
+			this.onDraw?.(
+				renderer.getCanvas(),
+				performance.now() - this.lastDrawMs,
+				Boolean(renderer.isRepeat),
+			);
 		} catch (error) {
 			if (!this.isClosed) this.onError?.(error);
 		}

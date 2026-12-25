@@ -66,8 +66,8 @@ export function offerCheck({ feed }: LiveSession) {
 		async drawing(ms, readsTime) {
 			const measurement = new Measurement();
 			const read = createReader();
-			feed.onDraw = (canvas, tookMs) => {
-				showPicture?.(canvas, tookMs);
+			feed.onDraw = (canvas, tookMs, isRepeat) => {
+				showPicture?.(canvas, tookMs, isRepeat);
 				const from = feed.placeOf({ x: 0, y: 0 });
 				const to = feed.placeOf({ x: 1, y: 1 });
 				const isReadable = readsTime && from && to;

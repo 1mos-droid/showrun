@@ -2,6 +2,8 @@
 	"blur": "Sfoca parti dell’immagine",
 	"blurDone": "Smetti di disegnare riquadri",
 	"blurHint": "Trascina su ciò che nessuno deve vedere. Fai clic su un riquadro per rimuoverlo.",
+	"camera": "Fotocamera Showrun",
+	"cameraOn": "Anche la fotocamera “{{name}}” mostra questa immagine. Sceglila nella chiamata o in OBS.",
 	"cancel": "Annulla",
 	"choose": "Scegli cosa mostrare…",
 	"chooseAgain": "Scegli di nuovo",

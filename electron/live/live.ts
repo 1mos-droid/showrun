@@ -1,6 +1,7 @@
-import { BrowserWindow, dialog, ipcMain } from "electron";
+import { BrowserWindow, clipboard, dialog, ipcMain } from "electron";
 import {
 	LIVE_OFF,
+	LIVE_SIZE,
 	type LiveKey,
 	type LiveOptions,
 	type LiveOrder,
@@ -26,6 +27,8 @@ import { clearPortalPicker, consumePortalPicker, selectedSource } from "../ipc/s
 import { getScreen } from "../ipc/utils";
 import { nativeT } from "../nativeI18n";
 import { isTrustedRenderer } from "../trustedRenderer";
+import { followCamera } from "./camera";
+import { cameraSetup } from "./cameraDevice";
 import { keepDrawn } from "./hyprlandLive";
 import { listenToLiveKeys } from "./liveKeys";
 import { followLivePointer } from "./livePointerSource";
@@ -36,6 +39,9 @@ import { followQuiet } from "./quiet";
 // what that window can't know by itself, such as where the pointer is.
 
 const OPTIONS_SETTING = "showrun.live";
+
+/** Enough for calls, which show it smaller anyway. A stream shows every dot. */
+const CAMERA_SIZE = { forCalls: { width: 1280, height: 720 }, forObs: LIVE_SIZE };
 
 export type LiveParts = {
 	/** What stands in the way of going live now, in words for the person. */
@@ -59,11 +65,26 @@ const usesHyprland = () =>
 	process.platform === "linux" && Boolean(process.env.HYPRLAND_INSTANCE_SIGNATURE);
 
 export function createLive(parts: LiveParts) {
-	let status: LiveStatus = { ...LIVE_OFF, options: savedOptions() };
+	const offersCamera = process.platform === "linux";
+	let status: LiveStatus = { ...LIVE_OFF, options: savedOptions(), offersCamera };
 	let window: BrowserWindow | null = null;
 	let isCheck = false;
 	let pointer: ReturnType<typeof followLivePointer> | undefined;
 	let stopKeys: (() => void) | undefined;
+	const camera = followCamera({
+		tell: (camera) => change({ camera }),
+		needsSetup: () => void explainCamera(),
+		failed(problem, { name, isBusy }) {
+			console.error("The camera ended:", problem);
+			setOptions({ usesCamera: false });
+			void dialog.showMessageBox({
+				type: "error",
+				title: "Showrun",
+				message: isBusy ? nativeT("cameraBusy", { name }) : nativeT("cameraEnded"),
+				detail: problem,
+			});
+		},
+	});
 	const wantQuiet = followQuiet((notifications) => change({ notifications }));
 
 	function change(changes: Partial<LiveStatus>) {
@@ -108,6 +129,40 @@ export function createLive(parts: LiveParts) {
 		return isPointerKnown();
 	}
 
+	function wantCamera() {
+		const { usesCamera, isForObs } = status.options;
+		const isOn = status.phase === "ready" || status.phase === "onAir";
+		const size = isForObs ? CAMERA_SIZE.forObs : CAMERA_SIZE.forCalls;
+		void camera.want(
+			isOn && offersCamera && usesCamera ? { ...size, isForCalls: !isForObs } : null,
+		);
+	}
+
+	async function explainCamera() {
+		setOptions({ usesCamera: false });
+		const commands = await cameraSetup();
+		const { response } = await dialog.showMessageBox({
+			type: "info",
+			title: "Showrun",
+			message: nativeT("cameraSetup"),
+			detail: `${nativeT("cameraSetupAbout")}\n\n${commands}`,
+			buttons: [nativeT("copyCommands"), nativeT("close")],
+			cancelId: 1,
+		});
+		if (response === 0) clipboard.writeText(commands);
+	}
+
+	function setOptions(changes: Partial<LiveOptions>) {
+		const before = status.options;
+		const options = { ...before, ...changes };
+		writeAppSetting(OPTIONS_SETTING, options);
+		change({ options });
+		if (status.phase !== "ready" && status.phase !== "onAir") return;
+		if (options.isQuiet !== before.isQuiet) wantQuiet(options.isQuiet);
+		if (options.usesCamera !== before.usesCamera || options.isForObs !== before.isForObs)
+			wantCamera();
+	}
+
 	function press(key: LiveKey) {
 		if (key === "hold") carryOut({ do: "hold", isHeld: !status.isHeld });
 		// Without a known pointer, this is the middle.
@@ -142,9 +197,10 @@ export function createLive(parts: LiveParts) {
 		stopKeys?.();
 		stopKeys = undefined;
 		wantQuiet(null);
+		void camera.want(null);
 		forgetPointer();
 		clearPortalPicker();
-		change({ ...LIVE_OFF, options: status.options });
+		change({ ...LIVE_OFF, options: status.options, offersCamera });
 		if (!closing?.isDestroyed()) closing?.destroy();
 		if (!isCheck) parts.leaveBar();
 		if (problem) {
@@ -180,13 +236,9 @@ export function createLive(parts: LiveParts) {
 				// It is the Live window where the boxes are drawn.
 				if (order.isBlurring) window?.show();
 				return change({ isBlurring: order.isBlurring });
-			case "setOptions": {
-				const options = { ...status.options, ...order.options };
-				writeAppSetting(OPTIONS_SETTING, options);
-				if (status.phase === "ready" || status.phase === "onAir")
-					wantQuiet(options.isQuiet);
-				return change({ options });
-			}
+			case "setOptions":
+				setOptions(order.options);
+				return status;
 			case "stop":
 				return stop();
 		}
@@ -205,9 +257,10 @@ export function createLive(parts: LiveParts) {
 				return followPointer(owner, report.share);
 			case "shown":
 				if (status.phase === "opening") change({ phase: "ready" });
-				if (!isCheck) {
-					stopKeys ??= listenToLiveKeys(press, (keys) => change({ keys }));
+				if (!isCheck && !stopKeys) {
+					stopKeys = listenToLiveKeys(press, (keys) => change({ keys }));
 					wantQuiet(status.options.isQuiet);
+					wantCamera();
 				}
 				if (owner.isVisible()) return;
 				owner.show();
@@ -236,6 +289,10 @@ export function createLive(parts: LiveParts) {
 			return hear(window, report);
 		}),
 	);
+
+	ipcMain.on("live-picture", (event, picture: unknown) => {
+		if (window && event.sender === window.webContents) camera.show(picture);
+	});
 
 	return {
 		/** Opens the Live window for the check, without the recording bar. */
