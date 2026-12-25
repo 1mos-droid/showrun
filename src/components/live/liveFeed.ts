@@ -3,6 +3,7 @@ import type { FrameRenderer } from "@/lib/exporter/modernFrameRenderer";
 import type { FrameRenderConfig } from "@/lib/exporter/modernFrameTypes";
 import { LIVE_FPS, type LivePoint } from "@/shared/live";
 import { LateFrames } from "./lateFrames";
+import { blurRegions, type LiveBox } from "./liveBoxes";
 import type { LiveLook } from "./liveLook";
 import { LivePointer } from "./livePointer";
 import { LiveZoom } from "./liveZoom";
@@ -31,6 +32,8 @@ export class LiveFeed {
 	private isWanted = false;
 	private isClosed = false;
 	private isHeld = false;
+	private isResting = false;
+	private boxes: readonly LiveBox[] = [];
 	private busyUntilMs = 0;
 	private lastDrawMs = Number.NEGATIVE_INFINITY;
 	/** Pictures that a newer one replaces, to give back once nothing draws them. */
@@ -117,7 +120,7 @@ export class LiveFeed {
 	addPoints(points: readonly LivePoint[]) {
 		this.pointer.add(points);
 		// What someone does while the picture stands still is nobody's business.
-		if (!this.isHeld)
+		if (!this.isHeld && !this.isResting)
 			for (const { atMs, ...point } of points)
 				this.zoom.add({ ...point, timeMs: atMs - this.startedAtMs });
 		const { cursorIdleHide } = this.config;
@@ -135,12 +138,29 @@ export class LiveFeed {
 	}
 
 	/** Changes how it looks. */
-	change(
-		look: Partial<Pick<FrameRenderConfig, "annotationRegions" | "padding" | "borderRadius">>,
-	) {
+	change(look: Partial<Pick<FrameRenderConfig, "padding" | "borderRadius">>) {
 		Object.assign(this.config, look);
 		if ("padding" in look || "borderRadius" in look) this.renderer.geometry.layoutCache = null;
 		this.keepDrawing(SETTLE_MS);
+	}
+
+	/** Nobody can read what is in these boxes. */
+	blur(boxes: readonly LiveBox[]) {
+		this.boxes = boxes;
+		this.placeBoxes();
+		this.keepDrawing(0);
+	}
+
+	/** Keeps the camera away, so that everything stays where it is while someone draws boxes. */
+	restCamera(isResting: boolean) {
+		this.isResting = isResting;
+		if (isResting) this.zoom.clear();
+		this.keepDrawing(0);
+	}
+
+	/** How large the picture of what is shared is. */
+	get size() {
+		return { width: this.config.videoWidth, height: this.config.videoHeight };
 	}
 
 	/** Leaves the picture as it is until it is let go again. */
@@ -299,6 +319,11 @@ export class LiveFeed {
 		config.videoWidth = displayWidth;
 		config.videoHeight = displayHeight;
 		renderer.geometry.layoutCache = null;
+		this.placeBoxes();
+	}
+
+	private placeBoxes() {
+		this.config.annotationRegions = blurRegions(this.boxes, this.size);
 	}
 
 	private dispose() {

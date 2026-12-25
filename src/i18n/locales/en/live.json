@@ -1,4 +1,7 @@
 {
+	"blur": "Blur parts of the picture",
+	"blurDone": "Stop drawing boxes",
+	"blurHint": "Drag over what nobody should see. Click a box to remove it.",
 	"cancel": "Cancel",
 	"choose": "Choose what to show…",
 	"chooseAgain": "Choose again",

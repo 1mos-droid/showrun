@@ -226,6 +226,17 @@ describe("live mode", () => {
 		expect(await order({ do: "hold", isHeld: true })).toMatchObject({ isHeld: true });
 	});
 
+	it("only lets someone draw boxes before anybody looks", async () => {
+		const blur = () => order({ do: "blur", isBlurring: true });
+		await order({ do: "start" });
+		expect(await blur()).toMatchObject({ isBlurring: false });
+		await order({ do: "share" });
+		await report({ do: "shown" });
+		expect(await blur()).toMatchObject({ isBlurring: true });
+		expect(await order({ do: "goOnAir" })).toMatchObject({ isBlurring: false });
+		expect(await blur()).toMatchObject({ isBlurring: false });
+	});
+
 	it("holds and zooms with keys that work everywhere, for as long as it is on", async () => {
 		await order({ do: "start" });
 		await order({ do: "share" });

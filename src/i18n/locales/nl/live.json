@@ -1,4 +1,7 @@
 {
+	"blur": "Delen van het beeld vervagen",
+	"blurDone": "Stoppen met vakken tekenen",
+	"blurHint": "Sleep over wat niemand mag zien. Klik op een vak om het weg te halen.",
 	"cancel": "Annuleren",
 	"choose": "Kies wat je wilt laten zien…",
 	"chooseAgain": "Opnieuw kiezen",

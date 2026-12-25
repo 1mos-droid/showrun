@@ -1,4 +1,7 @@
 {
+	"blur": "Desfocar partes da imagem",
+	"blurDone": "Parar de desenhar caixas",
+	"blurHint": "Arraste sobre o que ninguém deve ver. Clique em uma caixa para removê-la.",
 	"cancel": "Cancelar",
 	"choose": "Escolha o que mostrar…",
 	"chooseAgain": "Escolher de novo",

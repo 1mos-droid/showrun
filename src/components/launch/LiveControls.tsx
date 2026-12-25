@@ -1,7 +1,7 @@
 import { Spinner } from "@heroui/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { GearSix, MonitorIcon, PauseIcon, PlayIcon, XIcon } from "@/components/ui/icons";
+import { EyeSlash, GearSix, MonitorIcon, PauseIcon, PlayIcon, XIcon } from "@/components/ui/icons";
 import { SlidingHighlight } from "@/components/ui/sliding-highlight";
 import { toast } from "@/components/ui/toast";
 import { useScopedT } from "@/contexts/I18nContext";
@@ -73,6 +73,7 @@ export function LiveControls({
 }) {
 	const t = useScopedT("live");
 	const { phase, sourceName, isSourceGone, isHeld, onAirSinceMs, options, keys } = status;
+	const { isBlurring } = status;
 	const stop = () => order({ do: "stop" });
 
 	if (phase === "choosing" || phase === "opening") {
@@ -134,6 +135,20 @@ export function LiveControls({
 							<MarqueeText text={sourceName} />
 						</div>
 					))}
+				<HudTooltip label={t(isBlurring ? "blurDone" : "blur")}>
+					<Button
+						variant="ghost"
+						size="icon"
+						iconSize="lg"
+						className={styles.hudAction}
+						disabled={isSourceGone}
+						aria-label={t("blur")}
+						aria-pressed={isBlurring}
+						onClick={() => order({ do: "blur", isBlurring: !isBlurring })}
+					>
+						<EyeSlash className="size-5" />
+					</Button>
+				</HudTooltip>
 				<LiveSettings options={options} />
 				<span aria-hidden="true" className={styles.sourceDivider} />
 				<HudTooltip label={t("stopAbout")}>

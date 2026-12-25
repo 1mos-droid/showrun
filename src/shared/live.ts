@@ -72,6 +72,8 @@ export type LiveStatus = {
 	isSourceGone: boolean;
 	/** The picture stands still, whatever happens in the app. */
 	isHeld: boolean;
+	/** Someone draws boxes over what nobody may read. Only before going on air: everyone sees it. */
+	isBlurring: boolean;
 	/** On the computer's clock, in milliseconds. */
 	onAirSinceMs: number | null;
 	options: LiveOptions;
@@ -85,6 +87,7 @@ export const LIVE_OFF: LiveStatus = {
 	shares: 0,
 	isSourceGone: false,
 	isHeld: false,
+	isBlurring: false,
 	onAirSinceMs: null,
 	options: { savesTake: true, isForObs: false },
 	keys: {},
@@ -99,6 +102,7 @@ export type LiveOrder =
 	| { do: "share" }
 	| { do: "goOnAir" }
 	| { do: "hold"; isHeld: boolean }
+	| { do: "blur"; isBlurring: boolean }
 	| { do: "setOptions"; options: Partial<LiveOptions> }
 	| { do: "stop" };
 

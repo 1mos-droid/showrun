@@ -9,10 +9,18 @@ source.height = 360;
 const paint = source.getContext("2d")!;
 let color = "rgb(0, 0, 255)";
 let isStill = false;
+let stripes = false;
+/** What the feed showed last. */
+let seenPicture: CanvasRenderingContext2D;
 setInterval(() => {
 	if (isStill) return;
 	paint.fillStyle = color;
 	paint.fillRect(0, 0, source.width, source.height);
+	if (stripes)
+		for (let x = 0; x < source.width; x += 8) {
+			paint.fillStyle = x % 16 ? "white" : "black";
+			paint.fillRect(x, 0, 8, source.height);
+		}
 }, 1000 / 30);
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -34,6 +42,7 @@ async function open() {
 	const seen: Seen[] = [];
 	const errors: string[] = [];
 	const reader = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+	seenPicture = reader;
 	reader.canvas.width = 640;
 	reader.canvas.height = 360;
 	feed.onError = (error) => errors.push(String(error));
@@ -106,6 +115,31 @@ const tests = {
 			mostRed: Math.max(...after.map(({ red }) => red)),
 			widths: after.map(({ width }) => width),
 		};
+	},
+
+	/** Someone draws a box over the left half of black and white stripes. */
+	async blur() {
+		stripes = true;
+		const { feed, seen, errors } = await open();
+		const contrast = async (where: number) => {
+			await wait(400);
+			const place = feed.placeOf({ x: where, y: 0.5 })!;
+			const { data } = seenPicture.getImageData(Math.round(place.x) - 12, 180, 24, 1);
+			const reds = [...data].filter((_, index) => index % 4 === 0);
+			return Math.max(...reds) - Math.min(...reds);
+		};
+		const before = await contrast(0.25);
+		const drawnIn = { ...feed.size };
+		feed.blur([{ id: "a", x: 0, y: 0, width: 0.5, height: 1, drawnIn }]);
+		const [blurred, beside] = [await contrast(0.25), await contrast(0.75)];
+		// The app leaves everything where it was from the left.
+		source.width = 400;
+		await wait(300);
+		const smaller = [await contrast(0.3), await contrast(0.7)];
+		feed.blur([]);
+		const after = await contrast(0.25);
+		feed.close();
+		return { errors, pictures: seen.length, before, blurred, beside, smaller, after };
 	},
 
 	/** A click brings the camera closer, and rest takes it back. */

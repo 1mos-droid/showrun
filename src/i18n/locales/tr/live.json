@@ -1,4 +1,7 @@
 {
+	"blur": "Görüntünün bölümlerini bulanıklaştır",
+	"blurDone": "Kutu çizmeyi bitir",
+	"blurHint": "Kimsenin görmemesi gereken yerin üzerinde sürükle. Kaldırmak için bir kutuya tıkla.",
 	"cancel": "İptal",
 	"choose": "Ne göstereceğinizi seçin…",
 	"chooseAgain": "Yeniden seç",

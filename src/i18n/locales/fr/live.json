@@ -1,4 +1,7 @@
 {
+	"blur": "Flouter des parties de l’image",
+	"blurDone": "Ne plus dessiner de cadres",
+	"blurHint": "Faites glisser sur ce que personne ne doit voir. Cliquez sur un cadre pour le retirer.",
 	"cancel": "Annuler",
 	"choose": "Choisissez quoi montrer…",
 	"chooseAgain": "Choisir à nouveau",

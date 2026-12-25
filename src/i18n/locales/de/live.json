@@ -1,4 +1,7 @@
 {
+	"blur": "Teile des Bildes unkenntlich machen",
+	"blurDone": "Keine Kästen mehr zeichnen",
+	"blurHint": "Ziehe über alles, was niemand sehen soll. Klicke auf einen Kasten, um ihn zu entfernen.",
 	"cancel": "Abbrechen",
 	"choose": "Wähle, was du zeigen willst…",
 	"chooseAgain": "Neu wählen",

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useScopedT } from "@/contexts/I18nContext";
+import { BlurLayer } from "./BlurLayer";
 import styles from "./LiveWindow.module.css";
+import type { LiveBox } from "./liveBoxes";
 import { LiveSession } from "./liveSession";
 import { useLive } from "./useLive";
 
@@ -13,6 +15,7 @@ export function LiveWindow() {
 	const status = useLive();
 	const place = useRef<HTMLDivElement>(null);
 	const [session, setSession] = useState<LiveSession>();
+	const [boxes, setBoxes] = useState<readonly LiveBox[]>([]);
 
 	useEffect(() => {
 		let isClosed = false;
@@ -49,10 +52,18 @@ export function LiveWindow() {
 		void session?.follow(status);
 	}, [session, status]);
 
+	useEffect(() => {
+		session?.feed.blur(boxes);
+	}, [session, boxes]);
+
 	return (
 		<main className={styles.window}>
 			<div ref={place} className={styles.picture} />
-			{status.phase === "ready" && (
+			{status.isBlurring && <p className={styles.hint}>{t("blurHint")}</p>}
+			{status.isBlurring && session && (
+				<BlurLayer feed={session.feed} boxes={boxes} onChange={setBoxes} />
+			)}
+			{status.phase === "ready" && !status.isBlurring && (
 				<div className={styles.hint}>
 					<p>{t("windowHint")}</p>
 					{status.options.isForObs && <p>{t("obsSound")}</p>}

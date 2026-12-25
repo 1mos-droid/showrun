@@ -1,4 +1,7 @@
 {
+	"blur": "Sfoca parti dell’immagine",
+	"blurDone": "Smetti di disegnare riquadri",
+	"blurHint": "Trascina su ciò che nessuno deve vedere. Fai clic su un riquadro per rimuoverlo.",
 	"cancel": "Annulla",
 	"choose": "Scegli cosa mostrare…",
 	"chooseAgain": "Scegli di nuovo",

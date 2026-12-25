@@ -1,4 +1,7 @@
 {
+	"blur": "Làm mờ một phần hình",
+	"blurDone": "Ngừng vẽ khung",
+	"blurHint": "Kéo qua phần không ai được thấy. Nhấp vào một khung để xóa.",
 	"cancel": "Hủy",
 	"choose": "Chọn nội dung để chiếu…",
 	"chooseAgain": "Chọn lại",

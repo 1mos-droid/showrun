@@ -1,4 +1,7 @@
 {
+	"blur": "Difuminar partes de la imagen",
+	"blurDone": "Dejar de dibujar recuadros",
+	"blurHint": "Arrastra sobre lo que nadie debe ver. Haz clic en un recuadro para quitarlo.",
 	"cancel": "Cancelar",
 	"choose": "Elige qué mostrar…",
 	"chooseAgain": "Elegir de nuevo",

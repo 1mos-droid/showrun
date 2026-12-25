@@ -120,6 +120,7 @@ export async function installDesktopBridge(
 							shares: 0,
 							isSourceGone: false,
 							isHeld: false,
+							isBlurring: false,
 							onAirSinceMs: null,
 							options: { savesTake: true, isForObs: false },
 							keys: {},

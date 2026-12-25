@@ -55,3 +55,16 @@ for (const [name, delayMs] of [
 		expect(zoom.isStillDrawing).toBe(false);
 	});
 }
+
+test("nobody can read what is in a box, also when the window changes its size", async ({
+	page,
+}) => {
+	await open(page);
+	const seen = await page.evaluate(() => window.liveFeedTests.blur());
+	expect(seen.errors).toEqual([]);
+	expect(seen.before).toBeGreaterThan(150);
+	expect(seen.beside).toBeGreaterThan(150);
+	expect(seen.blurred).toBeLessThan(40);
+	for (const contrast of seen.smaller) expect(contrast).toBeLessThan(40);
+	expect(seen.after).toBeGreaterThan(150);
+});

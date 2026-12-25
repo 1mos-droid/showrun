@@ -83,7 +83,7 @@ export function createLive(parts: LiveParts) {
 	/** The Live window stays, so nobody has to share it in the call again. */
 	function loseSource() {
 		forgetPointer();
-		change({ isSourceGone: true });
+		change({ isSourceGone: true, isBlurring: false });
 	}
 
 	function followPointer(owner: BrowserWindow, { isMonitor, frame }: LiveShare) {
@@ -169,9 +169,14 @@ export function createLive(parts: LiveParts) {
 				if (status.phase !== "ready") return status;
 				// The Live window covered it so far.
 				if (selectedSource) void bringSelectedWindowForward(selectedSource);
-				return change({ phase: "onAir", onAirSinceMs: Date.now() });
+				return change({ phase: "onAir", onAirSinceMs: Date.now(), isBlurring: false });
 			case "hold":
 				return status.phase === "onAir" ? change({ isHeld: order.isHeld }) : status;
+			case "blur":
+				if (status.phase !== "ready" || status.isSourceGone) return status;
+				// It is the Live window where the boxes are drawn.
+				if (order.isBlurring) window?.show();
+				return change({ isBlurring: order.isBlurring });
 			case "setOptions": {
 				const options = { ...status.options, ...order.options };
 				writeAppSetting(OPTIONS_SETTING, options);
