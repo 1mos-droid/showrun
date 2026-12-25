@@ -9,7 +9,8 @@ on:
       system:
         description: Which computer to use
         type: choice
-        options: [ubuntu, windows, macos, all]
+        # "camera" is Linux with the module that Showrun Camera needs.
+        options: [ubuntu, windows, macos, all, camera]
         default: ubuntu
       agent_server:
         description: Also test the agent server and the offline web demo
@@ -20,7 +21,42 @@ permissions:
   contents: read
 
 jobs:
+  camera:
+    if: inputs.system == 'camera'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild ffmpeg-static
+      - name: Get what GitHub's own kernel leaves out
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y "linux-headers-$(uname -r)" "linux-modules-extra-$(uname -r)"
+          echo 'APT::Get::Assume-Yes "true";' | sudo tee /etc/apt/apt.conf.d/90-no-questions
+      - name: Set the camera up with the commands that Showrun shows
+        run: |
+          node -e 'import("./electron/live/cameraDevice.ts").then(async (its) => console.log(await its.cameraSetup()))' > "$RUNNER_TEMP/setup.sh"
+          cat "$RUNNER_TEMP/setup.sh"
+          bash -e "$RUNNER_TEMP/setup.sh"
+          modinfo -F version v4l2loopback
+          # At a desktop, the person who is logged in may use cameras.
+          sudo chmod a+rw /dev/video*
+          grep -H . /sys/class/video4linux/video*/{name,state,format,max_openers} /sys/module/v4l2loopback/parameters/exclusive_caps || true
+      - name: Feed it, and look at it with Chrome
+        env:
+          SHOWRUN_CAMERA_TEST: "1"
+        run: npx vitest --run electron/live/camera.real.test.ts
+      - name: Show what the kernel says
+        if: failure()
+        run: sudo dmesg | tail -40
+
   desktop:
+    if: inputs.system != 'camera'
     strategy:
       fail-fast: false
       matrix:
