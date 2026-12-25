@@ -51,6 +51,7 @@ describe.runIf(process.platform === "linux")("the camera of this computer", () =
 			path: path.join(root, "dev/video10"),
 			name: "Showrun Camera",
 			isBusy: false,
+			size: null,
 		});
 	});
 
@@ -64,6 +65,15 @@ describe.runIf(process.platform === "linux")("the camera of this computer", () =
 		// Someone who only watches gives it a format too.
 		await add(2, "Another", { format: "YU12:1280x720@30\n" });
 		expect(await find(true)).toBe("Another");
+	});
+
+	it("keeps its size as long as a call watches it", async () => {
+		await useCaps("Y");
+		await add(1, "Showrun Camera", { format: "YU12:1280x720@300000/10000\n" });
+		expect(await findCamera({ isForCalls: false }, root)).toMatchObject({
+			isBusy: false,
+			size: { width: 1280, height: 720 },
+		});
 	});
 
 	it("is one that calls can find, unless it is for OBS", async () => {

@@ -13,10 +13,21 @@ type Size = { width: number; height: number };
 const REPEAT_AFTER_MS = 100;
 const CLOSES_WITHIN_MS = 1500;
 
-export const cameraArguments = (output: readonly string[], { width, height }: Size) => [
+export const cameraArguments = (
+	output: readonly string[],
+	{ width, height }: Size,
+	shown: Size = { width, height },
+) => [
 	...["-hide_banner", "-loglevel", "error", "-fflags", "nobuffer"],
 	...["-f", "rawvideo", "-pixel_format", "rgba", "-video_size", `${width}x${height}`],
 	...["-framerate", String(LIVE_FPS), "-i", "pipe:0"],
+	...(shown.width === width && shown.height === height
+		? []
+		: [
+				"-vf",
+				`scale=${shown.width}:${shown.height}:force_original_aspect_ratio=decrease,` +
+					`pad=${shown.width}:${shown.height}:-1:-1`,
+			]),
 	...["-pix_fmt", "yuv420p", ...output],
 ];
 
@@ -61,7 +72,7 @@ async function openFeed(
 ): Promise<Feed> {
 	const child = spawn(
 		await getFfmpegBinaryPath(),
-		cameraArguments(["-f", "v4l2", device.path], size),
+		cameraArguments(["-f", "v4l2", device.path], size, device.size ?? size),
 		{ stdio: ["pipe", "ignore", "pipe"] },
 	);
 	const pictures = feedPictures(child);
@@ -138,7 +149,7 @@ export function followCamera(parts: {
 			}
 			feed = opened;
 			bytes = width * height * 4;
-			parts.tell({ name: device.name, width, height });
+			parts.tell({ name: device.name, width, height, ...device.size });
 		},
 		show(picture: unknown) {
 			if (picture instanceof Uint8Array && picture.byteLength === bytes) feed?.show(picture);

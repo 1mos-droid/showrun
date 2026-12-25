@@ -16,6 +16,8 @@ export type CameraDevice = {
 	name: string;
 	/** Another program seems to feed it already. */
 	isBusy: boolean;
+	/** The only size it takes for now, because a call still watches it. */
+	size: { width: number; height: number } | null;
 };
 
 const read = (file: string) =>
@@ -23,6 +25,12 @@ const read = (file: string) =>
 		(text) => text.trim(),
 		() => null,
 	);
+
+/** The size in something like "YU12:1280x720@30". */
+function sizeIn(format: string | null) {
+	const [, width, height] = /:(\d+)x(\d+)@/.exec(format ?? "") ?? [];
+	return width ? { width: Number(width), height: Number(height) } : null;
+}
 
 /** The cameras of the module, with what matters about them. */
 async function listDevices(root: string) {
@@ -38,12 +46,14 @@ async function listDevices(root: string) {
 			// Only this module says how many programs may open a camera.
 			if ((await about("max_openers")) === null) return null;
 			const state = await about("state");
+			const format = await about("format");
 			return {
 				path: path.join(root, "dev", name),
 				name: (await about("name")) || name,
 				// "output" is one that waits for a program to feed it. Older ones
 				// only have a format once a program does.
-				isBusy: state === null ? Boolean(await about("format")) : state !== "output",
+				isBusy: state === null ? Boolean(format) : state !== "output",
+				size: sizeIn(format),
 			};
 		}),
 	);

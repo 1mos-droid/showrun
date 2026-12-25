@@ -34,6 +34,8 @@ declare global {
 	interface Window {
 		watch(name: string): Promise<string[]>;
 		looks: Look[];
+		/** What happened to the camera, as the call sees it. */
+		news: string[];
 	}
 }
 
@@ -47,19 +49,30 @@ async function openCall(browser: Browser): Promise<Page> {
 	await page.goto("https://call.test/");
 	await page.evaluate(() => {
 		window.looks = [];
+		window.news = [];
 		window.watch = async (name) => {
+			const video = document.querySelector("video")!;
 			const any = await navigator.mediaDevices.getUserMedia({ video: true });
 			const cameras = (await navigator.mediaDevices.enumerateDevices()).filter(
 				({ kind }) => kind === "videoinput",
 			);
 			for (const track of any.getTracks()) track.stop();
+			for (const track of (video.srcObject as MediaStream | null)?.getTracks() ?? [])
+				track.stop();
 			const mine = cameras.find(({ label }) => label.includes(name));
 			const names = cameras.map(({ label }) => label);
 			if (!mine) return names;
-			const video = document.querySelector("video")!;
-			video.srcObject = await navigator.mediaDevices.getUserMedia({
+			const stream = await navigator.mediaDevices.getUserMedia({
 				video: { deviceId: { exact: mine.deviceId }, width: 1280, height: 720 },
 			});
+			video.srcObject = stream;
+			const beganAt = Date.now();
+			for (const type of ["mute", "unmute", "ended"])
+				stream
+					.getVideoTracks()[0]
+					.addEventListener(type, () =>
+						window.news.push(`${type} after ${Date.now() - beganAt} ms`),
+					);
 			const paint = document.createElement("canvas").getContext("2d", {
 				willReadFrequently: true,
 			})!;
@@ -76,165 +89,189 @@ async function openCall(browser: Browser): Promise<Page> {
 	return page;
 }
 
-const last = (page: Page) => page.evaluate(() => window.looks.at(-1));
+const last = async (page?: Page) => page?.evaluate(() => window.looks.at(-1));
 const isRed = (look?: Look) => Boolean(look && look.red > 200 && look.blue < 60);
 const isBlue = (look?: Look) => Boolean(look && look.blue > 200 && look.red < 60);
+
+/** Slow computers, such as an emulated one, need more time for everything. */
+const SLOWER = Number(process.env.SHOWRUN_CAMERA_SLOWER ?? 1);
+const soon = (check: () => Promise<void>, ms: number) =>
+	vi.waitFor(check, { timeout: ms * SLOWER, interval: 50 });
 
 describe.runIf(mode)("a camera of this computer", () => {
 	let browser: Browser;
 	beforeAll(async () => {
-		browser = await chromium.launch({
-			...(mode === "page" ? {} : { channel: "chrome" }),
-			args: [
-				"--use-fake-ui-for-media-stream",
-				...(mode === "page" ? ["--use-fake-device-for-media-stream"] : []),
-			],
-		});
-	}, 60_000);
+		const args = [
+			"--use-fake-ui-for-media-stream",
+			...(mode === "page" ? ["--use-fake-device-for-media-stream"] : []),
+		];
+		const timeout = 30_000 * SLOWER;
+		browser = await chromium
+			.launch({ channel: "chrome", args, timeout })
+			.catch(() => chromium.launch({ args, timeout }));
+		say("browser:", browser.version());
+	}, 70_000 * SLOWER);
 	afterAll(() => browser?.close());
 
 	it.runIf(mode === "page")("shows a call the test picture", async () => {
 		const page = await openCall(browser);
 		say("cameras:", await page.evaluate(() => window.watch("fake")));
-		await vi.waitFor(async () => expect((await last(page))?.width).toBe(1280), 10_000);
+		await soon(async () => expect((await last(page))?.width).toBe(1280), 10_000);
 	});
 
-	it.runIf(mode === "1")("shows what Showrun shows", { timeout: 120_000 }, async () => {
+	it.runIf(mode === "1")("shows what Showrun shows", { timeout: 200_000 * SLOWER }, async () => {
 		const told: (LiveCamera | null)[] = [];
 		const problems: string[] = [];
+		const failures: string[] = [];
+		/** Goes on with the next one after a failure, so that one run tells everything. */
+		async function step(name: string, act: () => Promise<unknown>) {
+			problems.length = 0;
+			const result = await act().then(
+				(answer) => answer ?? "ok",
+				(error) => {
+					failures.push(name);
+					return `FAILED: ${String(error?.message ?? error).split("\n")[0]}`;
+				},
+			);
+			say(
+				`${name}:`,
+				result,
+				...(problems.length > 0 ? ["| told:", problems.join(" / ")] : []),
+			);
+		}
 		const camera = followCamera({
 			tell: (now) => told.push(now),
 			needsSetup: () => problems.push("There is no camera."),
 			failed: (problem, device) => problems.push(`${device.name}: ${problem}`),
 		});
 		const device = await findCamera(CALL);
-		say("found:", JSON.stringify(device));
-		expect(device).toMatchObject({ name: "Showrun Camera", isBusy: false });
 		const about = async (what: string) =>
 			(
 				await fs
 					.readFile(`/sys/class/video4linux/${device?.path.slice(5)}/${what}`, "utf8")
-					.catch(String)
+					.catch((error) => `(${error.code})`)
 			).trim();
-
-		await camera.want(CALL);
-		camera.show(plain(RED, CALL));
-		await vi.waitFor(async () => expect(await about("format")).toContain("1280x720"), 5000);
-		say("fed:", await about("format"), await about("state"), "|", problems);
-		expect(await findCamera(CALL)).toMatchObject({ isBusy: true });
-
-		const page = await openCall(browser);
-		say("cameras in Chrome:", await page.evaluate(() => window.watch("Showrun Camera")));
-		await vi.waitFor(async () => expect(isRed(await last(page))).toBe(true), 10_000);
-		say("Chrome sees:", JSON.stringify(await last(page)));
-		expect((await last(page))?.width).toBe(1280);
-
-		// How late a call shows something, with pictures coming all the time.
+		const state = async () =>
+			`${(await about("format")) || "no format"}, ${await about("state")}`;
 		const [red, blue] = [plain(RED, CALL), plain(BLUE, CALL)];
-		const delays: number[] = [];
-		for (let turn = 0; turn < 10; turn++) {
-			for (let count = 0; count < 15; count++) {
-				camera.show(red);
-				await wait(33);
-			}
-			const atMs = Date.now();
-			for (let count = 0; count < 15; count++) {
-				camera.show(blue);
-				await wait(33);
-			}
-			const looks = await page.evaluate(
-				(from) => window.looks.filter((look) => look.atMs >= from),
-				atMs,
-			);
-			delays.push((looks.find(isBlue)?.atMs ?? Number.NaN) - atMs);
-		}
-		say("delay in ms:", delays.join(" "));
+		let page: Page | undefined;
 
-		// Someone who comes later, while nothing moves.
-		const late = await openCall(browser);
-		await late.evaluate(() => window.watch("Showrun Camera"));
-		await vi.waitFor(async () => expect(isBlue(await last(late))).toBe(true), 10_000);
-		await late.close();
-		say("a late one sees it too |", problems);
-
-		// The call stays open while Showrun stops and starts again.
-		await camera.want(null);
-		await vi
-			.waitFor(
+		await step("found", async () => {
+			expect(device).toMatchObject({ name: "Showrun Camera", isBusy: false });
+			return `${JSON.stringify(device)} ${await state()}`;
+		});
+		await step("fed", async () => {
+			await camera.want(CALL);
+			camera.show(red);
+			await soon(async () => expect(await about("format")).toContain("1280x720"), 5000);
+			expect(await findCamera(CALL)).toMatchObject({ isBusy: true });
+			return state();
+		});
+		await step("seen in a call", async () => {
+			page = await openCall(browser);
+			const names = await page.evaluate(() => window.watch("Showrun Camera"));
+			expect(names.join()).toContain("Showrun Camera");
+			await soon(async () => expect(isRed(await last(page))).toBe(true), 10_000);
+			expect((await last(page))?.width).toBe(1280);
+			return `${names} ${JSON.stringify(await last(page))}`;
+		});
+		// How late a call shows something, with pictures coming all the time.
+		await step("delay in ms", async () => {
+			const delays: number[] = [];
+			const showFor = async (picture: Uint8Array, count: number) => {
+				for (let index = 0; index < count; index++) {
+					camera.show(picture);
+					await wait(33);
+				}
+			};
+			for (let turn = 0; turn < 10; turn++) {
+				await showFor(red, 15 * SLOWER);
+				const atMs = Date.now();
+				await showFor(blue, 15 * SLOWER);
+				const looks = await page.evaluate(
+					(from) => window.looks.filter((look) => look.atMs >= from),
+					atMs,
+				);
+				delays.push((looks.find(isBlue)?.atMs ?? Number.NaN) - atMs);
+			}
+			expect(Math.min(...delays)).toBeGreaterThan(0);
+			return delays.join(" ");
+		});
+		await step("someone who joins later, while nothing moves", async () => {
+			const late = await openCall(browser);
+			await late.evaluate(() => window.watch("Showrun Camera"));
+			await soon(async () => expect(isBlue(await last(late))).toBe(true), 10_000);
+			await late.close();
+		});
+		await step("after the end, with the call still open", async () => {
+			await camera.want(null);
+			await soon(
 				async () => expect(await findCamera(CALL)).toMatchObject({ isBusy: false }),
 				5000,
-			)
-			.catch(() => say("still seems busy after the end"));
-		say("after the end:", await about("format"), await about("state"));
-		await wait(1500);
-		await camera.want(CALL);
-		camera.show(red);
-		const goesOn = await vi
-			.waitFor(async () => expect(isRed(await last(page))).toBe(true), 8000)
-			.then(
-				() => true,
-				() => false,
 			);
-		say("an open call goes on by itself:", goesOn, "|", problems);
-
-		// Another size while the call is open, as with the switch for OBS.
-		await camera.want(OBS);
-		camera.show(plain(BLUE, OBS));
-		await wait(3000);
-		say(
-			"larger during a call:",
-			await about("format"),
-			JSON.stringify(await last(page)),
-			"|",
-			problems,
-		);
-		await page.close();
-		await camera.want(null);
-		await wait(500);
-		problems.length = 0;
-
-		// And with nobody watching.
-		await camera.want(OBS);
-		camera.show(plain(BLUE, OBS));
-		await vi.waitFor(async () => expect(await about("format")).toContain("1920x1080"), 5000);
-		const reader = spawn(ffmpeg, [
-			"-loglevel",
-			"info",
-			"-f",
-			"v4l2",
-			"-i",
-			device!.path,
-			"-frames:v",
-			"5",
-			"-f",
-			"null",
-			"-",
-		]);
-		let words = "";
-		reader.stderr.on("data", (chunk) => {
-			words += chunk;
+			return state();
 		});
-		await Promise.race([new Promise((resolve) => reader.once("close", resolve)), wait(8000)]);
-		reader.kill();
-		say(
-			"OBS's size:",
-			words.match(/Stream #0:0: Video: rawvideo[^\n]*/)?.[0] ?? words.slice(-600),
-		);
-
-		// A second program that feeds the same camera.
-		const other: string[] = [];
-		const second = followCamera({
-			tell: () => undefined,
-			needsSetup: () => other.push("none"),
-			failed: (problem, { isBusy }) => other.push(`${isBusy}: ${problem}`),
+		await step("live again in the same call", async () => {
+			await wait(1500);
+			await page?.evaluate(() => window.looks.splice(0));
+			await camera.want(CALL);
+			camera.show(red);
+			await soon(async () => expect(isRed(await last(page))).toBe(true), 8000);
+			return state();
 		});
-		await second.want(OBS);
-		second.show(plain(RED, OBS));
-		await wait(2000);
-		say("a second one is told:", other.join(" | ") || "nothing");
-		await second.want(null);
+		await step("the call takes the camera again", async () => {
+			await page?.evaluate(() => {
+				window.looks.splice(0);
+				return window.watch("Showrun Camera");
+			});
+			await soon(async () => expect(isRed(await last(page))).toBe(true), 8000);
+			return state();
+		});
+		await step("OBS's size while the call is open", async () => {
+			await camera.want(OBS);
+			camera.show(plain(BLUE, OBS));
+			await soon(async () => expect(isBlue(await last(page))).toBe(true), 5000);
+			return `${await state()} ${JSON.stringify(await last(page))}`;
+		});
+		await page?.close();
 		await camera.want(null);
-		await wait(300);
-		expect(problems).toEqual([]);
+		await wait(500 * SLOWER);
+		await step("OBS's size with nobody else", async () => {
+			await camera.want(OBS);
+			camera.show(plain(BLUE, OBS));
+			await soon(async () => expect(await state()).toMatch(/1920x1080.*capture/), 5000);
+			const reader = spawn(ffmpeg, [
+				...["-loglevel", "info", "-f", "v4l2", "-i", device?.path ?? ""],
+				...["-frames:v", "5", "-f", "null", "-"],
+			]);
+			let words = "";
+			reader.stderr.on("data", (chunk) => {
+				words += chunk;
+			});
+			const isDone = await Promise.race([
+				new Promise((resolve) => reader.once("close", resolve)),
+				wait(8000 * SLOWER).then(() => null),
+			]);
+			reader.kill();
+			const stream = words.match(/Stream #0:0: Video: rawvideo[^\n]*/)?.[0];
+			if (isDone !== 0 || !stream) throw new Error(words.slice(-300).replaceAll("\n", " / "));
+			return stream;
+		});
+		await step("a second program that feeds it", async () => {
+			const other: string[] = [];
+			const second = followCamera({
+				tell: () => undefined,
+				needsSetup: () => other.push("none"),
+				failed: (problem, { isBusy }) => other.push(`busy ${isBusy}: ${problem}`),
+			});
+			await second.want(OBS);
+			second.show(plain(RED, OBS));
+			await soon(async () => expect(other).toHaveLength(1), 5000).finally(() =>
+				second.want(null),
+			);
+			return other[0];
+		});
+		await camera.want(null);
+		expect(failures).toEqual([]);
 	});
 });

@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs/promises";
 import { createRequire } from "node:module";
 import os from "node:os";
@@ -29,7 +29,12 @@ describe("the camera", () => {
 	beforeEach(async () => {
 		folder = await fs.mkdtemp(path.join(os.tmpdir(), "showrun-camera-"));
 		desk.ffmpeg = ffmpeg;
-		desk.device = { path: path.join(folder, "video10"), name: "Showrun Camera", isBusy: false };
+		desk.device = {
+			path: path.join(folder, "video10"),
+			name: "Showrun Camera",
+			isBusy: false,
+			size: null,
+		};
 	});
 	afterEach(() => fs.rm(folder, { recursive: true, force: true }));
 
@@ -111,6 +116,25 @@ describe("the camera", () => {
 			expect(failed).not.toHaveBeenCalled();
 		},
 	);
+
+	it.skipIf(process.platform === "win32")("fits into what a call still watches", async () => {
+		await useStandIn(`echo "$*" >> ${folder}/log; wc -c > /dev/null`);
+		desk.device!.size = { width: 32, height: 32 };
+		const { camera, told } = follow();
+		await camera.want({ ...SIZE, isForCalls: true });
+		await vi.waitFor(async () => expect((await log())[0]).toContain("scale=32:32"));
+		expect(told).toEqual([{ name: "Showrun Camera", width: 32, height: 32 }]);
+		await camera.want(null);
+		const { stdout, status } = spawnSync(
+			ffmpeg,
+			cameraArguments(["-f", "rawvideo", "pipe:1"], SIZE, desk.device!.size),
+			// FFmpeg only looks at the first one.
+			{ input: Buffer.concat([plain(255, 255, 255), plain(255, 255, 255)]) },
+		);
+		expect(status).toBe(0);
+		// The picture is as wide as it can be, with a black stripe above and below.
+		expect([stdout.length, stdout[0], stdout[32 * 16]]).toEqual([32 * 32 * 1.5, 16, 235]);
+	});
 
 	it.skipIf(process.platform === "win32")("says why it has ended", async () => {
 		await useStandIn('echo "Device or resource busy" >&2; exit 1');
