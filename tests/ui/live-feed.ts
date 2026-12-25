@@ -1,6 +1,7 @@
 import { CameraPictures } from "../../src/components/live/liveCamera";
 import { LiveFeed } from "../../src/components/live/liveFeed";
 import { loadLiveLook } from "../../src/components/live/liveLook";
+import { PointerSearch } from "../../src/components/live/pointerSearch";
 import type { LivePoint } from "../../src/shared/live";
 
 // A shared window that is one plain color, which changes when a test says so.
@@ -11,6 +12,8 @@ const paint = source.getContext("2d")!;
 let color = "rgb(0, 0, 255)";
 let isStill = false;
 let stripes = false;
+/** The system's pointer, if it is in the picture. */
+let arrow: { x: number; y: number } | null = null;
 /** What the feed showed last. */
 let seenPicture: CanvasRenderingContext2D;
 setInterval(() => {
@@ -22,6 +25,10 @@ setInterval(() => {
 			paint.fillStyle = x % 16 ? "white" : "black";
 			paint.fillRect(x, 0, 8, source.height);
 		}
+	if (arrow) {
+		paint.fillStyle = "white";
+		paint.fillRect(arrow.x, arrow.y, 10, 16);
+	}
 }, 1000 / 30);
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -171,6 +178,27 @@ const tests = {
 		await wait(300);
 		feed.close();
 		return { errors, without, whileStill, sent, after: sent.length - length };
+	},
+
+	/** Whether it is noticed that the system's pointer is missing in the picture, or not. */
+	async findPointer(isInPicture: boolean) {
+		const { feed, errors } = await open();
+		const search = new PointerSearch((area) => feed.read(area));
+		const looks = setInterval(() => search.look(feed.pointerPlace, Date.now()), 100);
+		feed.addPoints([{ ...point("move"), cursorVisible: true }]);
+		for (const [cx, cy] of [
+			[0.2, 0.3],
+			[0.7, 0.3],
+			[0.4, 0.8],
+			[0.9, 0.6],
+		]) {
+			feed.addPoints([point("move", cx, cy)]);
+			if (isInPicture) arrow = { x: cx * source.width, y: cy * source.height };
+			await wait(900);
+		}
+		clearInterval(looks);
+		feed.close();
+		return { errors, isMissing: search.isMissing };
 	},
 
 	/** A click brings the camera closer, and rest takes it back. */

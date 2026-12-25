@@ -293,7 +293,11 @@ export function createLive(parts: LiveParts) {
 				captureRecordingZoomMarker();
 				return;
 			case "setup":
-				return { drawsPointer: drawsPointer(), isCheck } satisfies LiveSetup;
+				return {
+					drawsPointer: drawsPointer(),
+					mayMissPointer: process.platform === "win32",
+					isCheck,
+				} satisfies LiveSetup;
 			case "followPointer":
 				return followPointer(owner, report.share);
 			case "shown":

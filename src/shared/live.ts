@@ -32,6 +32,8 @@ export type LivePoint = {
 export type LiveSetup = {
 	/** The system's pointer stays out of the picture, and Showrun draws a smooth one instead. */
 	drawsPointer: boolean;
+	/** The system's pointer may be missing in the picture of a window all the same. */
+	mayMissPointer: boolean;
 	/** Opened by the check of how fast this computer is. */
 	isCheck: boolean;
 };

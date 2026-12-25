@@ -36,10 +36,12 @@ export class LiveFeed {
 	private isResting = false;
 	private boxes: readonly LiveBox[] = [];
 	private busyUntilMs = 0;
+	private reader: OffscreenCanvasRenderingContext2D | null = null;
 	private lastDrawMs = Number.NEGATIVE_INFINITY;
 	/** Pictures that a newer one replaces, to give back once nothing draws them. */
 	private readonly old: VideoFrame[] = [];
-	private delayMs = 0;
+	/** How much later everything is shown. */
+	delayMs = 0;
 	/** What waits until its moment comes, if everything is shown a little late. */
 	private readonly late = new LateFrames();
 	/** The moment that was drawn last. */
@@ -149,8 +151,9 @@ export class LiveFeed {
 	}
 
 	/** Changes how it looks. */
-	change(look: Partial<Pick<FrameRenderConfig, "padding" | "borderRadius">>) {
+	change(look: Partial<Pick<FrameRenderConfig, "padding" | "borderRadius" | "showCursor">>) {
 		Object.assign(this.config, look);
+		if ("showCursor" in look) this.renderer.unchanged.drawNext();
 		if ("padding" in look || "borderRadius" in look) this.renderer.geometry.layoutCache = null;
 		this.keepDrawing(SETTLE_MS);
 	}
@@ -191,6 +194,25 @@ export class LiveFeed {
 		this.zoom.change({ zoomInDurationMs: this.zoomInMs, leadMs: delayMs });
 		if (!delayMs) this.showLate(Number.POSITIVE_INFINITY);
 		this.keepDrawing(SETTLE_MS);
+	}
+
+	/** Where the pointer is in what is shared, in its pixels. */
+	get pointerPlace() {
+		const { width, height } = this.size;
+		const place = this.frame && this.pointer.place;
+		return place && { x: place.cx * width, y: place.cy * height };
+	}
+
+	/** The colors in a part of what is shared, as it came and without Showrun's look. */
+	read({ x, y, width, height }: { x: number; y: number; width: number; height: number }) {
+		if (!this.frame) return null;
+		this.reader ??= new OffscreenCanvas(width, height).getContext("2d", {
+			willReadFrequently: true,
+		});
+		if (!this.reader) return null;
+		this.reader.clearRect(0, 0, width, height);
+		this.reader.drawImage(this.frame, x, y, width, height, 0, 0, width, height);
+		return this.reader.getImageData(0, 0, width, height).data;
 	}
 
 	/** Where a place in what is shared is in the picture, in its pixels. Both go from the top left. */

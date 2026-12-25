@@ -7,11 +7,16 @@ import type { AddressInfo } from "node:net";
 import { app } from "electron";
 import type { AgentDesktop } from "../../electron/agent/electronDesktop";
 import { createAgentDesktop } from "../../electron/agent/platformDesktop";
-import { ensureMacInputBinary } from "../../electron/ipc/paths/binaries";
+import {
+	ensureMacInputBinary,
+	ensureNativeWindowListBinary,
+} from "../../electron/ipc/paths/binaries";
 
 const { address, root } = JSON.parse(process.env.HAND ?? "{}") as { address: string; root: string };
 // The app finds its native helpers next to its own code.
 app.getAppPath = () => root;
+// It doesn't list its own windows, and Taskbook is an "Electron" too.
+app.setName("Hand");
 app.on("window-all-closed", () => undefined);
 
 type Wish = { do: keyof AgentDesktop; with: unknown[] };
@@ -20,7 +25,8 @@ void app.whenReady().then(async () => {
 	app.dock?.hide();
 	const desktop = createAgentDesktop();
 	if (!desktop) throw new Error("No desktop control fits this session");
-	if (process.platform === "darwin") await ensureMacInputBinary();
+	if (process.platform === "darwin")
+		await Promise.all([ensureMacInputBinary(), ensureNativeWindowListBinary()]);
 	const server = http.createServer((request, response) => {
 		let text = "";
 		request.on("data", (chunk) => {

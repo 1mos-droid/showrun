@@ -85,3 +85,16 @@ test("a camera gets the same picture, in its own size", async ({ page }) => {
 	expect(sent.at(-1)!.red).toBeGreaterThan(200);
 	expect(after).toBeLessThanOrEqual(1);
 });
+
+for (const isInPicture of [true, false])
+	test(`the system's pointer is found, or missed (in the picture: ${isInPicture})`, async ({
+		page,
+	}) => {
+		await open(page);
+		const { errors, isMissing } = await page.evaluate(
+			(it) => window.liveFeedTests.findPointer(it),
+			isInPicture,
+		);
+		expect(errors).toEqual([]);
+		expect(isMissing).toBe(!isInPicture);
+	});

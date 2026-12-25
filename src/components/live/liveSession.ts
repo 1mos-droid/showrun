@@ -6,6 +6,7 @@ import { captureForLive, limitSize } from "./liveCapture";
 import { LiveFeed } from "./liveFeed";
 import { loadLiveLook } from "./liveLook";
 import { LiveTakes } from "./liveTake";
+import { PointerSearch } from "./pointerSearch";
 
 /** One recording or live session at a time: they share what follows the pointer. */
 async function reserve() {
@@ -25,6 +26,8 @@ export class LiveSession {
 	private isEnding = false;
 	private isClosed = false;
 	private readonly stopPoints: () => void;
+	private readonly search: PointerSearch;
+	private readonly searches: ReturnType<typeof setInterval> | undefined;
 	private readonly camera = new CameraPictures((picture) =>
 		window.electronAPI.live.showPicture(picture),
 	);
@@ -40,6 +43,8 @@ export class LiveSession {
 		feed.onZoomIn = () => {
 			if (this.isRecorded) void live.report({ do: "zoomedIn" });
 		};
+		this.search = new PointerSearch((area) => feed.read(area));
+		if (setup.mayMissPointer) this.searches = setInterval(() => this.searchPointer(), 200);
 	}
 
 	static async open(): Promise<LiveSession> {
@@ -78,9 +83,29 @@ export class LiveSession {
 		if (!isRepeat) this.camera.take(canvas);
 	}
 
+	/** Without the system's pointer in the picture, Showrun draws one after all. */
+	private searchPointer() {
+		if (this.shown?.kind !== "window") return;
+		const { feed, search } = this;
+		const wasMissing = search.isMissing;
+		search.look(feed.pointerPlace, Date.now(), feed.delayMs);
+		if (search.isMissing !== wasMissing) this.showPointer();
+	}
+
+	/** One pointer is enough: the one in the picture, or else Showrun's. */
+	private showPointer() {
+		this.feed.change({ showCursor: this.drawsPointer });
+	}
+
+	private get drawsPointer() {
+		const isMissing = this.search.isMissing && this.shown?.kind !== "screen";
+		return this.setup.drawsPointer || isMissing;
+	}
+
 	close() {
 		if (this.isClosed) return;
 		this.isClosed = true;
+		clearInterval(this.searches);
 		this.stopPoints();
 		this.feed.onEnd = undefined;
 		this.feed.close();
@@ -98,10 +123,10 @@ export class LiveSession {
 	private async end() {
 		if (this.isClosed || this.isEnding) return;
 		this.isEnding = true;
-		const { takes, setup } = this;
+		const { takes, drawsPointer } = this;
 		await takes.want(null);
 		this.close();
-		const opensEditor = await takes.open(!setup.drawsPointer).catch((error) => {
+		const opensEditor = await takes.open(!drawsPointer).catch((error) => {
 			console.error("The take could not be opened:", error);
 			takes.problem = String(error?.message ?? error);
 			return false;
@@ -145,6 +170,8 @@ export class LiveSession {
 			await live.followPointer({ isMonitor: displaySurface === "monitor", frame });
 			await limitSize(track);
 			this.shown = { track, kind: isWindow ? "window" : "screen" };
+			this.search.clear();
+			this.showPointer();
 			this.record();
 			await live.report({ do: "shown" });
 		} catch (error) {

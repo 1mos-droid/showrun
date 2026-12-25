@@ -44,6 +44,16 @@ export class LivePointer {
 		this.isVisible = undefined;
 	}
 
+	/** Where the pointer is now, from 0 to 1. Null when it is outside, or nobody knows. */
+	get place(): { cx: number; cy: number } | null {
+		const last = this.points[this.points.length - 1];
+		if (!last) return null;
+		let isVisible = this.isVisible;
+		for (const { cursorVisible } of this.points) isVisible = cursorVisible ?? isVisible;
+		const isInside = [last.cx, last.cy].every((at) => at > 0 && at < 1);
+		return isInside && isVisible !== false ? { cx: last.cx, cy: last.cy } : null;
+	}
+
 	/** What the renderer needs for this moment. The list is always a new one. */
 	at(timeMs: number): CursorTelemetryPoint[] {
 		const last = this.points[this.points.length - 1];

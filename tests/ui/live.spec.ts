@@ -49,7 +49,7 @@ async function open(page: Page, windowType: string, first: Partial<LiveStatus> =
 					return () => listeners.delete(callback);
 				},
 				// What the Live window asks.
-				setup: async () => ({ drawsPointer: true, isCheck: false }),
+				setup: async () => ({ drawsPointer: true, mayMissPointer: false, isCheck: false }),
 				followPointer: async () => true,
 				onPoints: () => () => undefined,
 				report: async () => undefined,

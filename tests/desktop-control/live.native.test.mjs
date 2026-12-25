@@ -31,9 +31,11 @@ async function startHand(work) {
 		path.join(work, "hand-profile"),
 	);
 	const child = spawn(program.command, program.args, { env: program.env, stdio: "inherit" });
+	// On macOS, its helpers are built the first time.
 	const port = await until(
 		"The hand",
 		() => existsSync(address) && readFileSync(address, "utf8"),
+		150_000,
 	);
 	const act =
 		(name) =>
@@ -88,7 +90,7 @@ function readPicture(file, atSeconds = 0) {
 
 test(
 	"live mode shows a real app",
-	{ skip: process.env.SHOWRUN_DESKTOP_CONTROL_TEST !== "1", timeout: 240_000 },
+	{ skip: process.env.SHOWRUN_DESKTOP_CONTROL_TEST !== "1", timeout: 400_000 },
 	async (t) => {
 		const kept = process.env.SHOWRUN_DESKTOP_CONTROL_OUT;
 		const work = await mkdtemp(path.join(tmpdir(), "showrun-live-"));
@@ -162,14 +164,14 @@ test(
 		const low = { x: bounds.x + 90, y: bounds.y + bounds.height - 40 };
 		const high = { x: bounds.x + 90, y: bounds.y + bounds.height - 220 };
 		async function focusTaskbook() {
-			const its = (await hand.windows()).find(({ title }) => title.includes("Taskbook"));
-			assert.ok(its, "Taskbook is in the list of windows");
+			const windows = await hand.windows();
+			const its = windows.find(({ title }) => title.includes("Taskbook"));
+			assert.ok(its, `Taskbook is in the list: ${windows.map((it) => it.title).join(" | ")}`);
 			await hand.focusWindow(its.address);
 			await wait(800);
 		}
 
 		let live;
-		let drawsPointer;
 		await check("goes live with a window", async () => {
 			await focusTaskbook();
 			await order({ do: "start" });
@@ -195,11 +197,10 @@ test(
 			live.on("console", (message) => {
 				if (/error|warning/.test(message.type())) console.log("live:", message.text());
 			});
-			await bar.getByRole("button", { name: "Go on air" }).waitFor({ timeout: 40_000 });
+			await bar.getByRole("button", { name: "Go on air" }).waitFor({ timeout: 120_000 });
 			await wait(1500);
-			({ drawsPointer } = await live.evaluate(() => window.electronAPI.live.setup()));
 			const { notifications, keys } = await status();
-			return JSON.stringify({ notifications, keys, drawsPointer });
+			return JSON.stringify({ notifications, keys });
 		});
 
 		let onAirAtMs = 0;
@@ -212,6 +213,12 @@ test(
 			onAirAtMs = Date.now();
 			assert.equal((await status()).phase, "onAir");
 			await focusTaskbook();
+			// Someone looks around first. Showrun may have to find out whether the pointer
+			// is in the picture, and draws one if it isn't.
+			for (const place of [high, low, high, low, high]) {
+				await hand.moveTo(place);
+				await wait(1200);
+			}
 		});
 		await check("follows the pointer", async () => {
 			await hand.moveTo(low);
@@ -332,9 +339,12 @@ test(
 				readPicture(take, moments.low),
 				readPicture(take, moments.high),
 			);
-			// Either the system's own is in the picture, or Showrun draws one.
+			// Either the system's own is in the picture, or the editor draws one over it.
 			const isTaken = count > 5;
-			assert.equal(isTaken, !drawsPointer, `${count} pixels moved at ${where}`);
+			const { hideOverlayCursorByDefault: hidesDrawn = false } = JSON.parse(
+				await readFile(take.replace(/\.\w+$/, ".recordly-session.json"), "utf8"),
+			);
+			assert.equal(isTaken, hidesDrawn, `${count} pixels moved at ${where}`);
 			return isTaken ? "the system's own" : "Showrun's";
 		});
 		await writeFile(path.join(out, "showrun.log"), showrun.log());
