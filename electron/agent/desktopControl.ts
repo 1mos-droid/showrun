@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { DesktopControlStatus } from "../../src/shared/desktopControl";
 import type { HiddenScreen } from "../hiddenScreen/hiddenScreen";
+import type { LivePhone } from "../phone/livePhone";
 import {
 	AGENT_CONTROL_PATHS,
 	agentControlPort,
@@ -72,6 +73,8 @@ export function createDesktopControl(options: {
 	shoot?: ShootService;
 	/** A screen for agents alone. */
 	hidden?: HiddenScreen;
+	/** A built-in phone for agents. */
+	phone?: LivePhone;
 }) {
 	const env = options.env ?? process.env;
 	const platform = options.platform ?? process.platform;
@@ -105,6 +108,7 @@ export function createDesktopControl(options: {
 				createDesktop: options.createDesktop,
 				...(options.shoot ? { shoot: options.shoot } : {}),
 				...(options.hidden ? { hidden: options.hidden } : {}),
+				...(options.phone ? { phone: options.phone } : {}),
 			});
 			if (!stop) error = unsupportedReason(kind()) ?? "Desktop control could not start here.";
 		} catch (failure) {

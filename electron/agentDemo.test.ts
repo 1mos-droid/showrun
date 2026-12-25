@@ -214,7 +214,8 @@ it(
 		// A tap is a start and an end with nothing between.
 		expect(kinds.slice(0, 2)).toEqual(["touchStart", "touchEnd"]);
 		// 600 points is more than one stroke on an 844-point screen, so it takes two,
-		// each with the finger moving up to bring the page down.
+		// each with the finger moving up to bring the page down, and a little
+		// further for the slop before the page follows.
 		const strokes: number[][] = [];
 		let current: number[] | undefined;
 		for (const t of touches.slice(
@@ -229,8 +230,8 @@ it(
 		}
 		expect(strokes).toHaveLength(2);
 		const moved = strokes.map((s) => s[0] - s[s.length - 1]);
-		expect(moved[0] + moved[1]).toBeGreaterThan(590);
-		expect(moved[0] + moved[1]).toBeLessThan(610);
+		expect(moved[0] + moved[1]).toBeGreaterThan(620);
+		expect(moved[0] + moved[1]).toBeLessThan(640);
 		// Points are fractions of the phone's screen, and a swipe makes no click.
 		expect(samples.every((s) => s.cx >= 0 && s.cx <= 1 && s.cy >= 0 && s.cy <= 1)).toBe(true);
 		const scroll = actions[2];

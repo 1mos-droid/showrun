@@ -21,11 +21,16 @@ import {
 } from "./agentDemoScript";
 import { stepsOfDemo } from "./agentDemoSteps";
 import { getFfmpegBinaryPath } from "./ipc/ffmpeg/binary";
-import { browserIdentity, type PhoneDevice, phoneDevice, videoSize } from "./phone/devices";
+import { type PhoneDevice, phoneDevice, videoSize } from "./phone/devices";
+import { becomePhone } from "./phone/phoneWindow";
 
 const isolated = new WeakSet<Session>();
 export function isDemoSession(s: Session) {
 	return isolated.has(s);
+}
+/** A session for a hidden browser that shows a site, with the demo's own rules. */
+export function markDemoSession(s: Session) {
+	isolated.add(s);
 }
 let recording = false;
 
@@ -58,28 +63,8 @@ ul{list-style:none;margin:16px 0 0;padding:0}li{background:white;border:1px soli
 <ul>${Array.from({ length: 24 }, (_, i) => `<li>Project ${i + 1}</li>`).join("")}</ul>`;
 
 /** The page Showrun shows for the offline sample address. */
-const samplePage = (phone?: PhoneDevice) =>
+export const samplePage = (phone?: PhoneDevice) =>
 	"data:text/html;charset=utf-8," + encodeURIComponent(phone ? phoneSample : sample);
-
-/** Makes the hidden browser a phone: its screen, its touch, its name and its safe areas. */
-async function becomePhone(wc: WebContents, phone: PhoneDevice) {
-	const send = (method: string, params: object) => wc.debugger.sendCommand(method, params);
-	await send("Emulation.setDeviceMetricsOverride", {
-		width: phone.width,
-		height: phone.height,
-		deviceScaleFactor: phone.ratio,
-		mobile: true,
-		screenOrientation: { type: "portraitPrimary", angle: 0 },
-	});
-	await send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-	await send(
-		"Emulation.setUserAgentOverride",
-		browserIdentity(phone.style, process.versions.chrome.split(".")[0]),
-	);
-	await send("Emulation.setSafeAreaInsetsOverride", {
-		insets: { top: phone.safeArea.top, bottom: phone.safeArea.bottom, left: 0, right: 0 },
-	});
-}
 
 function browserDriver(
 	wc: WebContents,
