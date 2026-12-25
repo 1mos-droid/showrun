@@ -118,6 +118,8 @@ function smokeFixture(platform = "darwin") {
 				),
 			);
 			if (platform === "darwin") put(path.join(resources, "ffprobe"));
+			for (const file of ["server.mjs", "probe.mjs", "cli.mjs"])
+				put(path.join(resources, "recordly-mcp", file));
 			for (const file of textReader) put(path.join(unpacked, "node_modules", file));
 			for (const name of packages) {
 				const module = path.join(unpacked, "node_modules", name);
@@ -149,7 +151,7 @@ function smokeFixture(platform = "darwin") {
 								"whisper-runtime.json",
 								"recordly-nvidia-cuda-compositor.exe",
 							]
-						: ["whisper-cli", "whisper-runtime.json"];
+						: ["recordly-portal-cursor", "whisper-cli", "whisper-runtime.json"];
 			for (const helperArch of ["arm64", "x64"]) {
 				for (const helper of helperNames)
 					put(

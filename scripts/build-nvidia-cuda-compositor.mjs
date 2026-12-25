@@ -192,7 +192,9 @@ using RecordlyDisplayFramePolicy = bool (*)(int, void*);
 	}
 
 	let source = readFileSync(sourcePath, "utf8");
-	if (!source.includes("Showrun mapped frame callback")) {
+	// Look for the hook itself, not its comment, so an SDK checkout patched
+	// before the rename (its comment says Recordly) is not patched twice.
+	if (!source.includes("m_recordlyMappedFrameHandler(")) {
 		source = replaceOrThrow(
 			sourcePath,
 			source,
