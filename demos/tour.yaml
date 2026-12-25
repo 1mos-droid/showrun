@@ -1,5 +1,9 @@
 # What Showrun does, from a click on Record to the finished video. Showrun records
 # this itself. README.md in this folder says how to make it.
+#
+# Four buttons have no label. Their places are written a little beside where they
+# were in the last take, so Showrun goes by the place alone. It would look for the
+# same picture otherwise, and a clock is running next to the Stop button.
 
 record: screen
 
@@ -13,7 +17,7 @@ steps:
     near: Windows
   # The red button.
   - click:
-    at: 35.3% 92.6%
+    at: 35.5% 92.6%
     note: Press Record and use your app.
   # Showrun counts to three.
   - wait: 4.5s
@@ -24,7 +28,7 @@ steps:
   - wait: 1.2s
   # The red square.
   - click:
-    at: 43.2% 92.6%
+    at: 43.4% 92.6%
     note: Press Stop.
 
   - chapter: Edit
@@ -32,11 +36,11 @@ steps:
     note: Showrun has already added the zooms.
   # An orange background.
   - click:
-    at: 90.9% 36.1%
+    at: 91.1% 36.1%
     note: Choose how it looks.
   # Play.
   - click:
-    at: 50.1% 72.9%
+    at: 50.3% 72.9%
     note: The picture follows your clicks.
   - wait: 7s
 
