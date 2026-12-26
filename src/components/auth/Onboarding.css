@@ -383,12 +383,9 @@
 	min-height: 0;
 }
 
-/* Match the permissions layout in onboarding and in standalone recovery. */
+/* Both pages of the tour keep the same height. */
 .onboarding-layout[data-onboarding-carousel]:has(> .onboarding-navigation)
-.onboarding-stage-content,
-[data-recording-permissions]
-	.onboarding-layout[data-onboarding-carousel]
-	.onboarding-stage-content {
+.onboarding-stage-content {
 	flex: 0 1 min(65%, 380px);
 }
 
@@ -416,16 +413,8 @@
 	min-height: 64px;
 }
 
-[data-recording-permissions] .onboarding-carousel-footer {
-	/* Reserve the space occupied by the page dots in onboarding. */
-	padding-bottom: 40px;
-}
-
 @media (max-width: 520px) {
 	.onboarding-layout[data-onboarding-carousel]:has(> .onboarding-navigation)
-		.onboarding-stage-content,
-	[data-recording-permissions]
-		.onboarding-layout[data-onboarding-carousel]
 		.onboarding-stage-content {
 		flex-basis: min(70%, 420px);
 	}

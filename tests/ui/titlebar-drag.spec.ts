@@ -73,7 +73,7 @@ for (const width of [1440, 800]) {
 			const header = home.locator(".app-frame-header");
 			await expectDraggableGap(
 				header,
-				header.getByText("Library", { exact: true }),
+				header.getByText("Showrun", { exact: true }),
 				header.getByRole("button", { name: /^Upgrade(?:,|$)/ }),
 			);
 		},

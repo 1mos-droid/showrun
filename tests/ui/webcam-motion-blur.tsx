@@ -20,7 +20,7 @@ const zooms: ZoomRegion[] = [
 		id: "zoom",
 		startMs: 1200,
 		endMs: 3000,
-		depth: 2,
+		depth: 3,
 		focus: { cx: 0.5, cy: 0.5 },
 		mode: "manual",
 	},

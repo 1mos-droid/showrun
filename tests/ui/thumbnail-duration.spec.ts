@@ -1,9 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { installDesktopBridge } from "./bridge";
 
-test("project thumbnails show timeline and source durations in the bottom right", async ({
-	page,
-}) => {
+test("project cards show timeline and source durations beside the date", async ({ page }) => {
 	await installDesktopBridge(page);
 	await page.addInitScript(() => {
 		window.electronAPI.listProjectFiles = async () => ({
@@ -46,23 +44,14 @@ test("project thumbnails show timeline and source durations in the bottom right"
 	await page.getByRole("button", { name: "Home", exact: true }).click();
 	const home = page.getByRole("dialog", { name: "Projects dashboard" });
 	for (const [name, duration] of [
-		["Edited", "0:12"],
-		["Long", "1:02:03"],
-		["Legacy", "0:06"],
+		["Edited", "12s"],
+		["Long", "1h2m3s"],
+		["Legacy", "6s"],
 	]) {
-		const card = home.getByRole("button", { name, exact: true });
-		const badge = card.locator("[data-thumbnail-duration]");
-		await expect(badge).toHaveText(duration);
-		const placement = await badge.evaluate((element) => {
-			const badge = element.getBoundingClientRect();
-			const thumbnail = element.parentElement!.getBoundingClientRect();
-			return {
-				right: thumbnail.right - badge.right,
-				bottom: thumbnail.bottom - badge.bottom,
-			};
-		});
-		expect(placement.right).toBeCloseTo(8, 0);
-		expect(placement.bottom).toBeCloseTo(8, 0);
+		const card = home
+			.getByRole("listitem")
+			.filter({ has: page.getByRole("button", { name, exact: true }) });
+		await expect(card.locator("[data-thumbnail-duration]")).toHaveText(duration);
 	}
 	await page.mouse.move(0, 0);
 	await page.screenshot({ path: "test-results/thumbnail-durations.png", animations: "disabled" });
@@ -175,7 +164,12 @@ test("projects without usable thumbnails generate their opening frame without ho
 		const card = home.getByRole("button", { name, exact: true });
 		// Thumbnail decoding/rendering has a 15s deadline and shares the GPU work queue.
 		await expect(card.locator('img[src^="data:image/webp"]')).toBeVisible({ timeout: 20_000 });
-		await expect(card.locator("[data-thumbnail-duration]")).toHaveText("0:03");
+		await expect(
+			home
+				.getByRole("listitem")
+				.filter({ has: page.getByRole("button", { name, exact: true }) })
+				.locator("[data-thumbnail-duration]"),
+		).toHaveText("3s");
 	}
 	for (const name of ["Missing", "Broken"]) {
 		const pixels = await home
@@ -371,7 +365,6 @@ test("generated thumbnails survive scrolling and filtering without another rende
 	});
 	await expect(image).toBeVisible();
 	await expect(image).toHaveAttribute("src", source!);
-	await home.getByRole("button", { name: "Search projects", exact: true }).click();
 	const search = home.getByPlaceholder("Search projects…");
 	await search.fill("Scroll project 31");
 	await expect(first).toHaveCount(0);

@@ -32,7 +32,6 @@ productionTest(
 		const header = page.locator(".editor-header-end");
 		const publish = header.getByRole("button", { name: "Publish", exact: true });
 		for (const control of [
-			header.getByRole("button", { name: /^Upgrade/ }),
 			publish,
 			...["Saved", "Video", "Colors", "Web"].map((name) =>
 				choices.getByRole("row", { name, exact: true }),

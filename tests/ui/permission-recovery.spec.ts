@@ -63,10 +63,6 @@ test("a recording permission request opens recovery and can be closed and reopen
 		await expect(permissions).toBeVisible({ timeout: 15000 });
 		await expect(permissions.getByRole("navigation")).toHaveCount(0);
 		await expect(permissions.getByRole("button", { name: "Back to account" })).toHaveCount(0);
-		await expect(permissions.locator(".onboarding-carousel-footer")).toHaveCSS(
-			"padding-bottom",
-			"40px",
-		);
 		await expect(
 			permissions.getByRole("button", { name: "Start recording", exact: true }),
 		).toBeInViewport({ ratio: 1 });

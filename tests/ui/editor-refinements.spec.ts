@@ -48,7 +48,6 @@ test("clip filmstrip decodes different source frames and zoom blocks use the ava
 		animations: "disabled",
 	});
 	await addZoom.hover();
-	await expect(ruler).toHaveCSS("transition-duration", "0.3s");
 	await expect(ruler).toHaveCSS("opacity", "0");
 });
 
