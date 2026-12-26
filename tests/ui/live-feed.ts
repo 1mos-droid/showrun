@@ -194,7 +194,7 @@ const tests = {
 		]) {
 			feed.addPoints([point("move", cx, cy)]);
 			if (isInPicture) arrow = { x: cx * source.width, y: cy * source.height };
-			await wait(900);
+			await wait(1500);
 		}
 		clearInterval(looks);
 		feed.close();

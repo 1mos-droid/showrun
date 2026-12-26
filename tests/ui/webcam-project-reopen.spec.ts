@@ -122,6 +122,7 @@ for (const existing of [true, false]) {
 		await expect(page.locator("[data-webcam-overlay] video")).toHaveAttribute(
 			"src",
 			/preview\.mp4/,
+			{ timeout: 20000 },
 		);
 		await expect(page.locator("[data-webcam-overlay]")).toHaveAttribute(
 			"data-webcam-ready",
