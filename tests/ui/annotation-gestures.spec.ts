@@ -35,10 +35,17 @@ test("text and masks get a track each, and can be undone", async ({ page }) => {
 		path: "test-results/annotations-light.png",
 		animations: "disabled",
 	});
-	await page.getByRole("button", { name: "Undo", exact: true }).click();
-	await expect(blocks).toHaveCount(1);
-	await page.getByRole("button", { name: "Redo", exact: true }).click();
+	// One step back turns the mask into a text again, the next one takes it out.
+	const undo = page.getByRole("button", { name: "Undo", exact: true });
+	const redo = page.getByRole("button", { name: "Redo", exact: true });
+	await undo.click();
+	await expect(page.locator("[data-blur-redaction]")).toHaveCount(0);
 	await expect(blocks).toHaveCount(2);
+	await undo.click();
+	await expect(blocks).toHaveCount(1);
+	await redo.click();
+	await expect(blocks).toHaveCount(2);
+	await redo.click();
 	await blocks.last().click();
 	await expect(inspector.getByRole("button", { name: "Delete mask", exact: true })).toBeVisible();
 });

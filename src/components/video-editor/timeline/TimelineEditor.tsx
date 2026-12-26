@@ -793,7 +793,7 @@ const TimelineEditor = forwardRef<TimelineEditorHandle, TimelineEditorProps>(
 					ref={timelineContainerRef}
 					data-testid="timeline-scroll"
 					style={{ outline: "none", boxShadow: "none" }}
-					className="timeline-scroll flex-1 min-h-0 overflow-x-hidden overflow-y-auto bg-transparent relative px-(--timeline-inline-padding) [--timeline-inline-padding:calc(var(--spacing)*3)]"
+					className="timeline-scroll flex-1 min-h-0 overflow-x-hidden overflow-y-auto bg-transparent relative px-(--timeline-inline-padding) [--timeline-inline-padding:calc(var(--spacing)*4)]"
 					tabIndex={0}
 					onFocus={() => {
 						isTimelineFocusedRef.current = true;
