@@ -92,8 +92,6 @@
 		"skipBack": "Reculer",
 		"skipForward": "Avancer",
 		"muteUnmute": "Activer/Désactiver le son",
-		"volume": "Volume de l’aperçu",
-		"seek": "Position de lecture",
 		"proxy": {
 			"label": "Proxy",
 			"source": "Original",
@@ -166,38 +164,6 @@
 		"modern": "Moderne",
 		"clean": "Épuré"
 	},
-	"format": {
-		"mp4Video": "Vidéo MP4",
-		"mp4Description": "Fichier vidéo de haute qualité",
-		"gifAnimation": "Animation GIF",
-		"gifDescription": "Image animée à partager",
-		"title": "Format d’exportation"
-	},
-	"gifOptions": {
-		"frameRate": "Fréquence d’images",
-		"outputSize": "Taille de sortie",
-		"outputDimensions": "Sortie : {{width}} × {{height}} px",
-		"loopAnimation": "Boucler l’animation",
-		"loopDescription": "Le GIF sera lu en continu"
-	},
-	"tutorial": {
-		"howTrimmingWorks": "Fonctionnement du découpage",
-		"title": "Comment fonctionne le découpage",
-		"understanding": "Comprendre comment supprimer les parties indésirables de votre vidéo.",
-		"descriptionP1": "L’outil de découpage fonctionne en définissant les segments que vous souhaitez",
-		"descriptionRemove": "supprimer",
-		"descriptionP2": "de votre vidéo.",
-		"descriptionP3": "Toute partie de la timeline couverte par un segment rouge sera supprimée lors de l’exportation.",
-		"visualExample": "Exemple visuel",
-		"removed": "SUPPRIMÉ",
-		"kept": "Conservé",
-		"finalVideo": "Vidéo finale",
-		"part": "Partie {{number}}",
-		"addTrimStep": "1. Ajouter un découpage",
-		"addTrimDesc": "Appuyez sur T ou cliquez sur l’icône des ciseaux pour marquer une section à supprimer.",
-		"adjustStep": "2. Ajuster",
-		"adjustDesc": "Faites glisser les bords de la zone rouge pour couvrir exactement ce que vous souhaitez retirer."
-	},
 	"feedback": {
 		"trigger": "Retour",
 		"title": "Retour et contact",
@@ -206,17 +172,6 @@
 		"xLabel": "X",
 		"reportIssue": "Signaler un problème / envoyer un retour",
 		"openFailed": "Échec de l’ouverture du lien."
-	},
-	"keyboardShortcuts": {
-		"trigger": "Raccourcis",
-		"title": "Raccourcis clavier",
-		"description": "Référence rapide pour la timeline et les contrôles de l’éditeur.",
-		"customizeTooltip": "Personnaliser les raccourcis",
-		"customize": "Personnaliser",
-		"panTimeline": "Déplacer la timeline",
-		"zoomTimeline": "Zoomer la timeline",
-		"cycleAnnotations": "Parcourir les annotations",
-		"tab": "Tab"
 	},
 	"actions": {
 		"saveAgain": "Enregistrer à nouveau",

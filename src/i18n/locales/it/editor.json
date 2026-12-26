@@ -92,8 +92,6 @@
 		"skipBack": "Indietro",
 		"skipForward": "Avanti",
 		"muteUnmute": "Disattiva/Attiva audio",
-		"volume": "Volume anteprima",
-		"seek": "Posizione di riproduzione",
 		"proxy": {
 			"label": "Proxy",
 			"source": "Originale",
@@ -166,38 +164,6 @@
 		"modern": "Moderno",
 		"clean": "Pulito"
 	},
-	"format": {
-		"mp4Video": "Video MP4",
-		"mp4Description": "File video di alta qualità",
-		"gifAnimation": "Animazione GIF",
-		"gifDescription": "Immagine animata da condividere",
-		"title": "Formato di esportazione"
-	},
-	"gifOptions": {
-		"frameRate": "Frequenza fotogrammi",
-		"outputSize": "Dimensione output",
-		"outputDimensions": "Uscita: {{width}} × {{height}}px",
-		"loopAnimation": "Riproduci in loop",
-		"loopDescription": "La GIF verrà riprodotta continuamente"
-	},
-	"tutorial": {
-		"howTrimmingWorks": "Come funziona il taglio",
-		"title": "Come funziona il taglio",
-		"understanding": "Capire come tagliare le parti indesiderate del tuo video.",
-		"descriptionP1": "Lo strumento Taglia funziona definendo i segmenti che vuoi",
-		"descriptionRemove": "rimuovere",
-		"descriptionP2": "dal tuo video.",
-		"descriptionP3": "Qualsiasi parte della timeline coperta da un segmento di taglio rosso verrà rimossa durante l'esportazione.",
-		"visualExample": "Esempio visivo",
-		"removed": "RIMOSSO",
-		"kept": "Mantenuto",
-		"finalVideo": "Video finale",
-		"part": "Parte {{number}}",
-		"addTrimStep": "1. Aggiungi taglio",
-		"addTrimDesc": "Premi T o clicca sull'icona delle forbici per contrassegnare una sezione da rimuovere.",
-		"adjustStep": "2. Regola",
-		"adjustDesc": "Trascina i bordi della regione rossa per coprire esattamente ciò che vuoi tagliare."
-	},
 	"feedback": {
 		"trigger": "Commenti",
 		"title": "Feedback e contatti",
@@ -206,17 +172,6 @@
 		"xLabel": "X",
 		"reportIssue": "Segnala problema / invia feedback",
 		"openFailed": "Apertura del link non riuscita."
-	},
-	"keyboardShortcuts": {
-		"trigger": "Scorciatoie",
-		"title": "Scorciatoie da tastiera",
-		"description": "Riferimento rapido per i controlli della timeline e dell'editor.",
-		"customizeTooltip": "Personalizza scorciatoie",
-		"customize": "Personalizza",
-		"panTimeline": "Sposta timeline",
-		"zoomTimeline": "Zoom timeline",
-		"cycleAnnotations": "Scorri annotazioni",
-		"tab": "Tab"
 	},
 	"actions": {
 		"saveAgain": "Salva di nuovo",

@@ -92,8 +92,6 @@
 		"skipBack": "後ろにスキップ",
 		"skipForward": "先にスキップ",
 		"muteUnmute": "ミュートを切り替え",
-		"volume": "プレビューの音量",
-		"seek": "再生位置",
 		"proxy": {
 			"label": "プロキシ",
 			"source": "オリジナル",
@@ -166,38 +164,6 @@
 		"modern": "モダン",
 		"clean": "クリーン"
 	},
-	"format": {
-		"mp4Video": "MP4 動画",
-		"mp4Description": "高画質の動画ファイル",
-		"gifAnimation": "GIF アニメーション",
-		"gifDescription": "共有用のアニメーション画像",
-		"title": "書き出し形式"
-	},
-	"gifOptions": {
-		"frameRate": "フレームレート",
-		"outputSize": "出力サイズ",
-		"outputDimensions": "出力：{{width}} × {{height}}px",
-		"loopAnimation": "ループ再生",
-		"loopDescription": "GIF を繰り返し再生します"
-	},
-	"tutorial": {
-		"howTrimmingWorks": "トリミングの仕組み",
-		"title": "トリミングの仕組み",
-		"understanding": "動画から不要な部分を取り除く方法をご紹介します。",
-		"descriptionP1": "トリミングツールでは、動画から",
-		"descriptionRemove": "削除したい部分",
-		"descriptionP2": "を指定します。",
-		"descriptionP3": "タイムライン上で赤いトリミング区間に覆われた部分は、書き出し時に削除されます。",
-		"visualExample": "図解",
-		"removed": "削除",
-		"kept": "保持",
-		"finalVideo": "完成動画",
-		"part": "パート {{number}}",
-		"addTrimStep": "1. トリミングを追加",
-		"addTrimDesc": "T キーを押すか、はさみアイコンをクリックして、削除する区間を指定します。",
-		"adjustStep": "2. 調整",
-		"adjustDesc": "赤い区間の端をドラッグし、削除したい部分にぴったり合わせます。"
-	},
 	"feedback": {
 		"trigger": "フィードバック",
 		"title": "フィードバックとお問い合わせ",
@@ -206,17 +172,6 @@
 		"xLabel": "X",
 		"reportIssue": "問題の報告・フィードバックの送信",
 		"openFailed": "リンクを開けませんでした。"
-	},
-	"keyboardShortcuts": {
-		"trigger": "ショートカット",
-		"title": "キーボードショートカット",
-		"description": "タイムラインとエディターの操作をすばやく確認できます。",
-		"customizeTooltip": "ショートカットをカスタマイズ",
-		"customize": "カスタマイズ",
-		"panTimeline": "タイムラインを移動",
-		"zoomTimeline": "タイムラインを拡大・縮小",
-		"cycleAnnotations": "注釈の選択を切り替え",
-		"tab": "Tab"
 	},
 	"actions": {
 		"saveAgain": "もう一度保存",

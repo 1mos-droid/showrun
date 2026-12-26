@@ -92,8 +92,6 @@
 		"skipBack": "Lùi lại",
 		"skipForward": "Tiến lên",
 		"muteUnmute": "Tắt/Bật tiếng",
-		"volume": "Âm lượng xem trước",
-		"seek": "Vị trí phát",
 		"proxy": {
 			"label": "Proxy",
 			"source": "Bản gốc",
@@ -166,38 +164,6 @@
 		"modern": "Hiện đại",
 		"clean": "Gọn gàng"
 	},
-	"format": {
-		"mp4Video": "Video MP4",
-		"mp4Description": "Tệp video chất lượng cao",
-		"gifAnimation": "Ảnh động GIF",
-		"gifDescription": "Ảnh động để chia sẻ",
-		"title": "Định dạng xuất"
-	},
-	"gifOptions": {
-		"frameRate": "Tốc độ khung hình",
-		"outputSize": "Kích thước đầu ra",
-		"outputDimensions": "Đầu ra: {{width}} × {{height}}px",
-		"loopAnimation": "Lặp ảnh động",
-		"loopDescription": "GIF sẽ phát liên tục"
-	},
-	"tutorial": {
-		"howTrimmingWorks": "Cách cắt video",
-		"title": "Cách cắt video",
-		"understanding": "Tìm hiểu cách loại bỏ những phần không mong muốn khỏi video.",
-		"descriptionP1": "Công cụ Cắt dùng để xác định những đoạn bạn muốn",
-		"descriptionRemove": "loại bỏ",
-		"descriptionP2": "khỏi video.",
-		"descriptionP3": "Mọi phần trên dòng thời gian được phủ bởi đoạn cắt màu đỏ sẽ bị loại bỏ khi xuất.",
-		"visualExample": "Ví dụ minh họa",
-		"removed": "ĐÃ LOẠI BỎ",
-		"kept": "Được giữ lại",
-		"finalVideo": "Video cuối cùng",
-		"part": "Phần {{number}}",
-		"addTrimStep": "1. Thêm đoạn cắt",
-		"addTrimDesc": "Nhấn T hoặc bấm biểu tượng kéo để đánh dấu đoạn cần loại bỏ.",
-		"adjustStep": "2. Điều chỉnh",
-		"adjustDesc": "Kéo mép vùng màu đỏ để bao chính xác phần bạn muốn cắt."
-	},
 	"feedback": {
 		"trigger": "Phản hồi",
 		"title": "Phản hồi và liên hệ",
@@ -206,17 +172,6 @@
 		"xLabel": "X",
 		"reportIssue": "Báo lỗi / gửi phản hồi",
 		"openFailed": "Không thể mở liên kết."
-	},
-	"keyboardShortcuts": {
-		"trigger": "Phím tắt",
-		"title": "Phím tắt",
-		"description": "Tham khảo nhanh các điều khiển dòng thời gian và trình chỉnh sửa.",
-		"customizeTooltip": "Tùy chỉnh phím tắt",
-		"customize": "Tùy chỉnh",
-		"panTimeline": "Di chuyển dòng thời gian",
-		"zoomTimeline": "Thu phóng dòng thời gian",
-		"cycleAnnotations": "Chuyển qua các chú thích",
-		"tab": "Tab"
 	},
 	"actions": {
 		"saveAgain": "Lưu lại",

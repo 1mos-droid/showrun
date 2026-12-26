@@ -92,8 +92,6 @@
 		"skipBack": "Retroceder",
 		"skipForward": "Avanzar",
 		"muteUnmute": "Silenciar/activar sonido",
-		"volume": "Volumen de vista previa",
-		"seek": "Posición de reproducción",
 		"proxy": {
 			"label": "Proxy",
 			"source": "Original",
@@ -166,38 +164,6 @@
 		"modern": "Moderno",
 		"clean": "Limpio"
 	},
-	"format": {
-		"mp4Video": "Video MP4",
-		"mp4Description": "Archivo de video de alta calidad",
-		"gifAnimation": "Animación GIF",
-		"gifDescription": "Imagen animada para compartir",
-		"title": "Formato de exportación"
-	},
-	"gifOptions": {
-		"frameRate": "Velocidad de cuadros",
-		"outputSize": "Tamaño de salida",
-		"outputDimensions": "Salida: {{width}} × {{height}}px",
-		"loopAnimation": "Animación en bucle",
-		"loopDescription": "El GIF se reproducirá continuamente"
-	},
-	"tutorial": {
-		"howTrimmingWorks": "Cómo funciona el recorte",
-		"title": "Cómo Funciona el Recorte",
-		"understanding": "Comprende cómo eliminar las partes no deseadas de tu video.",
-		"descriptionP1": "La herramienta de recorte funciona definiendo los segmentos que deseas",
-		"descriptionRemove": "eliminar",
-		"descriptionP2": "de tu video.",
-		"descriptionP3": "Cualquier parte de la línea de tiempo cubierta por un segmento de recorte rojo será eliminada al exportar.",
-		"visualExample": "Ejemplo visual",
-		"removed": "ELIMINADO",
-		"kept": "Conservado",
-		"finalVideo": "Video final",
-		"part": "Parte {{number}}",
-		"addTrimStep": "1. Agregar recorte",
-		"addTrimDesc": "Presiona T o haz clic en el ícono de tijeras para marcar una sección para eliminar.",
-		"adjustStep": "2. Ajustar",
-		"adjustDesc": "Arrastra los bordes de la región roja para cubrir exactamente lo que deseas eliminar."
-	},
 	"feedback": {
 		"trigger": "Comentarios",
 		"title": "Comentarios y contacto",
@@ -206,17 +172,6 @@
 		"xLabel": "X",
 		"reportIssue": "Reportar problema / enviar comentarios",
 		"openFailed": "No se pudo abrir el enlace."
-	},
-	"keyboardShortcuts": {
-		"trigger": "Atajos",
-		"title": "Atajos de teclado",
-		"description": "Referencia rápida para los controles de la línea de tiempo y del editor.",
-		"customizeTooltip": "Personalizar atajos",
-		"customize": "Personalizar",
-		"panTimeline": "Desplazar línea de tiempo",
-		"zoomTimeline": "Zoom en línea de tiempo",
-		"cycleAnnotations": "Recorrer anotaciones",
-		"tab": "Tab"
 	},
 	"actions": {
 		"saveAgain": "Guardar de nuevo",
