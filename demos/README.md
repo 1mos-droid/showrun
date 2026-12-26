@@ -15,7 +15,7 @@ Both films are cut like any other demo: waiting is left out, and the export in t
 | File | What it is |
 | --- | --- |
 | `tour.yaml`, `showrun.yaml` | The scripts of the two films. |
-| `tour.showrun`, `tour-take/`, `showrun.showrun`, `showrun-take/` | Their look: the zooms, cuts and captions, and the last take. Open a `.showrun` file in Showrun to change them. |
+| `tour.showrun`, `tour-take/`, `showrun.showrun`, `showrun-take/` | Their look: the zooms, cuts and captions, on the take they were made for. Open a `.showrun` file in Showrun to change them. |
 | `stage.sh` | Sets the stage: a wallpaper, a small app, and a Showrun. |
 | `taskbook.yaml`, `taskbook.showrun`, `taskbook-take/` | The old demo in the second film. It is also a small example of a [demo script](../docs/demo-scripts.md) to start from. |
 
