@@ -300,8 +300,7 @@ export default function TimelineCanvas({
 				overflow: "visible",
 			}}
 			className="select-none bg-editor-bg relative cursor-pointer group group/timeline flex flex-col"
-			// Elsewhere the press seeks. Going back first would make the video seek twice,
-			// and Chromium then sometimes never finishes the second one.
+			// Elsewhere the press seeks; going back first would flash the old picture.
 			onPointerDownCapture={(e) => {
 				if ((e.target as Element).closest("[data-timeline-item]")) onHoverSeek?.(null);
 			}}

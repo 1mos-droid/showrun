@@ -77,8 +77,15 @@ describe("clip timeline playback", () => {
 		const { playback, video, onSourceSeek } = setup();
 		const drawn: number[] = [];
 		video.addEventListener("seeked", () => drawn.push(video.currentTime));
-		video.addEventListener("seeking", () => Object.assign(video, { seeking: true }));
-		onSourceSeek.mockImplementation(() => video.dispatchEvent(new Event("seeking")));
+		// Like a browser: moving the video starts a seek.
+		let time = 0;
+		Object.defineProperty(video, "currentTime", {
+			get: () => time,
+			set: (value) => {
+				time = value;
+				Object.assign(video, { seeking: true });
+			},
+		});
 		playback.preview(0.5);
 		for (let i = 0; i < 100; i++) playback.preview(i / 100);
 		playback.preview(2.2);
@@ -95,6 +102,17 @@ describe("clip timeline playback", () => {
 		video.dispatchEvent(new Event("seeked"));
 		playback.preview(null);
 		expect(video.currentTime).toBe(0.6);
+	});
+	it("lets a running seek land, then goes to the newest place", () => {
+		const { playback, video } = setup();
+		playback.seek(0.5);
+		Object.assign(video, { seeking: true });
+		playback.seek(0.2);
+		playback.seek(0.25);
+		expect(video.currentTime).toBe(1.5);
+		Object.assign(video, { seeking: false });
+		video.dispatchEvent(new Event("seeked"));
+		expect(video.currentTime).toBe(0.75);
 	});
 	it("drops a queued hover if the pointer leaves or the player closes during an existing seek", () => {
 		for (const close of [false, true]) {

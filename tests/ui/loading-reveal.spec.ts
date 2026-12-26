@@ -1,73 +1,28 @@
 import { expect, test } from "@playwright/test";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
-for (const reducedMotion of ["no-preference", "reduce"] as const) {
-	test(`editor reveals loaded content with ${reducedMotion} motion`, async ({ page }) => {
-		await page.emulateMedia({ reducedMotion });
-		await installDesktopBridge(page);
-		await installDesktopBridgeOverrides(page, () => {
-			window.electronAPI.getCurrentVideoPath = async () => {
-				await new Promise<void>((resolve) => {
-					window.addEventListener("test-release-loading", () => resolve(), {
-						once: true,
-					});
-					document.documentElement.dataset.loadingHeld = "true";
-				});
-				return { success: true, path: `${location.origin}/tests/ui/fixtures/preview.mp4` };
-			};
-		});
-		await page.goto("/?windowType=editor");
-		await expect(page.locator("html")).toHaveAttribute("data-loading-held", "true", {
-			timeout: 20000,
-		});
-		await expect(
-			page.getByRole("status", { name: "Loading editor", exact: true }),
-		).toBeVisible();
-		// Pause the reveal at its midpoint to verify both layers, without relying on wall-clock timing.
-		await page.evaluate(() => {
-			const observer = new MutationObserver(() => {
-				const reveal = document.querySelector(
-					".loading-transition > .loading-content-enter",
-				);
-				if (!reveal) return;
-				const animation = reveal.getAnimations()[0];
-				if (animation) {
-					animation.pause();
-					animation.currentTime = 90;
-					document.documentElement.dataset.revealOpacity =
-						getComputedStyle(reveal).opacity;
-				} else {
-					document.documentElement.dataset.revealOpacity =
-						getComputedStyle(reveal).opacity;
-				}
-				const placeholder = document.querySelector(
-					".loading-placeholder[data-retiring=true]",
-				);
-				document.documentElement.dataset.retiringHidden = String(
-					placeholder?.getAttribute("aria-hidden") === "true" &&
-						placeholder.hasAttribute("inert"),
-				);
-				observer.disconnect();
+test("the loaded recording takes the place of the loading picture at once", async ({ page }) => {
+	await installDesktopBridge(page);
+	await installDesktopBridgeOverrides(page, () => {
+		window.electronAPI.getCurrentVideoPath = async () => {
+			await new Promise<void>((resolve) => {
+				window.addEventListener("test-release-loading", () => resolve(), { once: true });
+				document.documentElement.dataset.loadingHeld = "true";
 			});
-			observer.observe(document.getElementById("root")!, { subtree: true, childList: true });
-			window.dispatchEvent(new Event("test-release-loading"));
-		});
-		await expect(page.locator("html")).toHaveAttribute("data-retiring-hidden", "true", {
-			timeout: 20000,
-		});
-		const opacity = Number(await page.locator("html").getAttribute("data-reveal-opacity"));
-		if (reducedMotion === "reduce") expect(opacity).toBe(1);
-		else {
-			expect(opacity).toBeGreaterThan(0);
-			expect(opacity).toBeLessThan(1);
-		}
-		await expect(page.locator(".loading-placeholder")).toHaveCount(0);
-		await expect(page.locator(".editor-inspector")).toBeVisible();
-		await expect(page.getByRole("status", { name: "Loading editor", exact: true })).toHaveCount(
-			0,
-		);
+			return { success: true, path: `${location.origin}/tests/ui/fixtures/preview.mp4` };
+		};
 	});
-}
+	await page.goto("/?windowType=editor");
+	await expect(page.locator("html")).toHaveAttribute("data-loading-held", "true", {
+		timeout: 20000,
+	});
+	const loading = page.getByRole("status", { name: "Loading editor", exact: true });
+	await expect(loading).toBeVisible();
+	await page.evaluate(() => window.dispatchEvent(new Event("test-release-loading")));
+	await expect(page.locator(".loading-placeholder")).toHaveCount(0, { timeout: 20000 });
+	await expect(loading).toHaveCount(0);
+	await expect(page.locator(".editor-inspector")).toBeVisible();
+});
 
 for (const width of [1440, 1060, 800]) {
 	test(`Home bootstrap, React skeleton and loaded frame align at ${width}px`, async ({
