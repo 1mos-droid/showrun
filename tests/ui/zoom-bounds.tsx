@@ -8,6 +8,7 @@ import type { ZoomRegion } from "@/components/video-editor/types";
 import { I18nProvider } from "@/contexts/I18nContext";
 import { ShortcutsProvider } from "@/contexts/ShortcutsContext";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 const first: ZoomRegion = {
 	id: "first",

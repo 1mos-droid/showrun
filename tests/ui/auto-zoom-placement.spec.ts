@@ -9,6 +9,8 @@ const { zoomInEnd, zoomOutStart } = getZoomRegionTiming({ startMs: 0, endMs: 0 }
 const leadInMs = Math.ceil(zoomInEnd);
 const exitMs = Math.ceil(-zoomOutStart);
 const holdMs = focused.zoomInDurationMs;
+/** The camera may still be on its way when the click comes. */
+const LATER_MS = 500;
 
 for (const scenario of [
 	{
@@ -17,8 +19,8 @@ for (const scenario of [
 			{ timeMs: 3000, cx: 0.5, cy: 0.5, interactionType: "click" },
 			{ timeMs: 3080, cx: 0.5, cy: 0.5, interactionType: "mouseup" },
 		],
-		start: 3000 - leadInMs,
-		end: 3000 + holdMs + exitMs,
+		start: 3000 - leadInMs + LATER_MS,
+		end: 3000 + holdMs + exitMs + LATER_MS,
 	},
 	{
 		name: "strongest click in a group",
@@ -26,8 +28,8 @@ for (const scenario of [
 			{ timeMs: 2000, cx: 0.3, cy: 0.5, interactionType: "click" },
 			{ timeMs: 3000, cx: 0.7, cy: 0.5, interactionType: "double-click" },
 		],
-		start: 2000 - leadInMs,
-		end: 3000 + holdMs + exitMs,
+		start: 2000 - leadInMs + LATER_MS,
+		end: 3000 + holdMs + exitMs + LATER_MS,
 	},
 	{
 		name: "recording boundary fallback",

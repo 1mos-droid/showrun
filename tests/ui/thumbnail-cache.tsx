@@ -6,6 +6,7 @@ import { WallpaperGrid } from "@/components/video-editor/WallpaperGrid";
 import { I18nProvider } from "@/contexts/I18nContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 let requests = 0;
 const wallpaperMode = location.search.includes("wallpapers");

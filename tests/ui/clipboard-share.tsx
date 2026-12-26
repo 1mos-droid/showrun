@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/toast";
 import { CloudShareButton } from "@/components/video-editor/cloud/CloudShareButton";
 import { I18nProvider } from "@/contexts/I18nContext";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 const recoverSession = new URLSearchParams(location.search).has("recover-session");
 let statusCalls = 0;

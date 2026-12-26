@@ -7,6 +7,7 @@ import { useAppearanceState } from "@/components/video-editor/state/useAppearanc
 import { I18nProvider } from "@/contexts/I18nContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 const desktop = `/recordly/desktop-wallpapers/${"a".repeat(64)}.png`;
 let finish: (value: { success: boolean; path?: string }) => void;

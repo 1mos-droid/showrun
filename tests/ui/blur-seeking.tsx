@@ -10,6 +10,7 @@ import { renderAnnotations } from "@/lib/exporter/annotationRenderer";
 import "@/lib/exporter/frameRenderer";
 import "@/lib/exporter/modernFrameRenderer";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 declare global {
 	interface Window {

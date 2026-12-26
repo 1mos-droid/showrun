@@ -16,6 +16,7 @@ import { useCaptionFont } from "@/components/video-editor/useCaptionFont";
 import { PlaybackCaptions } from "@/components/video-editor/videoPlayback/PlaybackCaptions";
 import { I18nProvider } from "@/contexts/I18nContext";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 function Preview() {
 	const [time, setTime] = useState(700);

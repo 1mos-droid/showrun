@@ -10,6 +10,7 @@ import { ShortcutsProvider } from "@/contexts/ShortcutsContext";
 import type { ExportProgress } from "@/lib/exporter";
 import { fixturePlusStatus } from "./fixturePlusStatus";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 window.electronAPI = {
 	getAppSetting: () => null,

@@ -16,6 +16,7 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import { installFeedbackDiagnostics } from "@/lib/feedback/diagnostics";
 import { createExportDiagnostics } from "@/lib/feedback/exportDiagnostics";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 installFeedbackDiagnostics();
 console.error("Report test: decoder log /Users/Alice/private.mp4 alice@example.com");
 function BrokenView(): never {

@@ -24,9 +24,9 @@ test("Editor Settings opens General with wireframe previews and preserves the th
 		"Account",
 		...(process.env.RECORDLY_TEST_PRODUCTION === "1" ? [] : ["Dev"]),
 	]);
-	await expect(
-		settings.getByRole("grid", { name: "Appearance" }).getByRole("row"),
-	).toHaveCount(3);
+	await expect(settings.getByRole("grid", { name: "Appearance" }).getByRole("row")).toHaveCount(
+		3,
+	);
 	await expect(
 		settings.getByRole("switch", { name: "Experimental updates", exact: true }),
 	).toHaveCount(1);

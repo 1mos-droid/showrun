@@ -8,6 +8,7 @@ async function installAutoZoomBridge(page: Page) {
 			success: true,
 			samples: [
 				{ timeMs: 0, cx: 0.2, cy: 0.5, interactionType: "move" },
+				{ timeMs: 3000, cx: 0.5, cy: 0.5, interactionType: "click" },
 				{ timeMs: 6000, cx: 0.8, cy: 0.5, interactionType: "move" },
 			],
 		});

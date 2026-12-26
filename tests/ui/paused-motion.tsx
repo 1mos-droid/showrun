@@ -7,6 +7,7 @@ import { getZoomRegionTiming } from "@/components/video-editor/videoPlayback/zoo
 import { I18nProvider } from "@/contexts/I18nContext";
 import { ShortcutsProvider } from "@/contexts/ShortcutsContext";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 const cursor = new URLSearchParams(location.search).has("cursor");
 const autoZoom = new URLSearchParams(location.search).has("autoZoom");
 const timing = new URLSearchParams(location.search).has("timing");

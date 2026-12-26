@@ -12,6 +12,7 @@ import type {
 	ModernRendererProbe,
 } from "./exportRendererProbe";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 const clips = [{ id: "clip", startMs: 0, endMs: 6000, speed: 1 }];
 const zooms: ZoomRegion[] = [
