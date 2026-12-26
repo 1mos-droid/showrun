@@ -10,10 +10,10 @@ import {
 } from "@/lib/assetPath";
 import { isVideoWallpaperSource } from "@/lib/wallpapers";
 import type { WallpaperTile } from "./settings/backgroundPresets";
-import { WallpaperGlassGrid } from "./WallpaperGlassGrid";
+import { wallpaperGridLayout, wallpaperTileClassName } from "./wallpaperTiles";
 
 const tileActionClass =
-	"wallpaper-tile-action absolute top-0.5 z-10 size-5 min-w-0 rounded-full p-0 bg-overlay text-foreground shadow-sm motion-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100";
+	"wallpaper-tile-action absolute top-0.5 z-10 size-5 min-w-0 rounded-md p-0 bg-overlay text-foreground shadow-sm motion-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100";
 
 export function WallpaperGrid({
 	items,
@@ -39,7 +39,7 @@ export function WallpaperGrid({
 	const te = useScopedT("editing");
 	const tSettings = useScopedT("settings");
 	return (
-		<WallpaperGlassGrid aria-label={ariaLabel}>
+		<div aria-label={ariaLabel} className={wallpaperGridLayout}>
 			{onAdd && (
 				<Button
 					variant="secondary"
@@ -61,7 +61,7 @@ export function WallpaperGrid({
 						isDisabled={item.disabled}
 						aria-label={item.label}
 						onChange={() => onSelect(item.value)}
-						className="wallpaper-tile relative aspect-[4/3] h-auto w-full min-w-0 overflow-hidden rounded-md p-0"
+						className={wallpaperTileClassName}
 					>
 						{item.localPreview ? (
 							<LocalWallpaperPreview key={item.previewUrl} path={item.previewUrl} />
@@ -140,7 +140,7 @@ export function WallpaperGrid({
 					</div>
 				);
 			})}
-		</WallpaperGlassGrid>
+		</div>
 	);
 }
 

@@ -10,7 +10,7 @@
 	width: min(380px, calc(100% - 40px));
 	padding: 16px;
 	border: 1px solid var(--separator);
-	border-radius: 20px;
+	border-radius: var(--radius);
 	background: var(--surface);
 	color: var(--foreground);
 	box-shadow: 0 8px 28px rgb(0 0 0 / 16%);
@@ -28,7 +28,7 @@
 	justify-items: center;
 	gap: 2px;
 	border: 1px solid var(--separator);
-	border-radius: 12px;
+	border-radius: var(--radius);
 	overflow: hidden;
 	background: var(--default);
 	color: var(--muted);

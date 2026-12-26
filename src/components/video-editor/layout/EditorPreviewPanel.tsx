@@ -533,7 +533,7 @@ export function EditorPreviewPanel(props: Props) {
 				</div>
 			</div>
 
-			<div className="editor-playback relative col-span-full row-start-2 grid min-h-14 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4">
+			<div className="editor-playback relative col-span-full row-start-2 grid min-h-14 border-t border-separator grid-cols-[1fr_auto_1fr] items-center gap-3 px-4">
 				<div className="editor-playback-tools sliding-highlight-group z-10 flex min-w-0 items-center gap-2">
 					<SlidingHighlight />
 					<DropdownMenu>

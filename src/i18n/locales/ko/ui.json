@@ -294,6 +294,5 @@
 		"durationSeconds": "길이(초)",
 		"invalidDuration": "0보다 큰 길이를 입력하세요.",
 		"changed": "라이브러리가 변경되었습니다. 선택 항목을 다시 검토하세요."
-	},
-	"recordTileHint": "화면, 창 또는 영역"
+	}
 }

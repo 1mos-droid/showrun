@@ -294,6 +294,5 @@
 		"durationSeconds": "Duração (segundos)",
 		"invalidDuration": "Insira uma duração maior que zero.",
 		"changed": "A biblioteca mudou. Revise sua seleção novamente."
-	},
-	"recordTileHint": "Tela, janela ou área"
+	}
 }

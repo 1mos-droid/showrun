@@ -2,11 +2,11 @@ import { Input, Skeleton } from "@heroui/react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { MagnifyingGlass } from "@/components/ui/icons";
-import {
-	WallpaperGlassGrid,
-	wallpaperGalleryScrollerClassName,
-} from "@/components/video-editor/WallpaperGlassGrid";
 import { WallpaperGrid } from "@/components/video-editor/WallpaperGrid";
+import {
+	wallpaperGalleryScrollerClassName,
+	wallpaperGridLayout,
+} from "@/components/video-editor/wallpaperTiles";
 import {
 	loadWallpaperFeed,
 	type WallpaperFeed,
@@ -172,7 +172,7 @@ export function WebWallpaperSearch({
 								type="button"
 								size="sm"
 								variant="secondary"
-								className="h-7 min-w-0 max-w-full shrink-0 rounded-full px-2.5 text-xs"
+								className="h-7 min-w-0 max-w-full shrink-0 rounded-md px-2.5 text-xs"
 								onPress={() => {
 									searchInputRef.current?.focus();
 									setQuery(term);
@@ -240,11 +240,11 @@ export function WebWallpaperSearch({
 			>
 				{visibleWallpapers === undefined ? (
 					<div aria-hidden="true">
-						<WallpaperGlassGrid>
+						<div className={wallpaperGridLayout}>
 							{Array.from({ length: wallpaperFeedSize }, (_, index) => (
 								<Skeleton key={index} className="aspect-[4/3] rounded-md" />
 							))}
-						</WallpaperGlassGrid>
+						</div>
 					</div>
 				) : (
 					visibleWallpapers.length > 0 && (

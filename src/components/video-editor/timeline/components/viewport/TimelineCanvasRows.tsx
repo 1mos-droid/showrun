@@ -35,7 +35,7 @@ import type { TimelineRenderItem } from "../../core/timelineTypes";
 import { getZoomDisplaySpan } from "../../core/zoomPresentation";
 import { getZoomIdsInRange } from "../../hooks/utils/timelineSelectionUtils";
 import Item from "../../Item";
-import glassStyles from "../../ItemGlass.module.css";
+import styles from "../../Item.module.css";
 import Row from "../../Row";
 import { AutoZoomNudgeContext } from "../../useAutoZoomNudge";
 import { AudioItemWithWaveform } from "./AudioItemWithWaveform";
@@ -369,8 +369,9 @@ export const TimelineCanvasRows = memo(function TimelineCanvasRows({
 							>
 								<div
 									className={cn(
-										glassStyles.glassCaption,
-										glassStyles.embeddedCaption,
+										styles.block,
+										styles.caption,
+										styles.embeddedCaption,
 										"w-full h-full overflow-hidden flex items-center justify-center cursor-default relative opacity-80",
 									)}
 								>
@@ -577,12 +578,13 @@ export const TimelineCanvasRows = memo(function TimelineCanvasRows({
 						>
 							<div
 								className={cn(
-									glassStyles.glassBlue,
+									styles.block,
+									styles.zoom,
 									"w-full h-full overflow-hidden flex items-center justify-center cursor-default relative opacity-80",
 								)}
 							>
-								<div className={cn(glassStyles.zoomEndCap, glassStyles.left)} />
-								<div className={cn(glassStyles.zoomEndCap, glassStyles.right)} />
+								<div className={cn(styles.zoomEndCap, styles.left)} />
+								<div className={cn(styles.zoomEndCap, styles.right)} />
 								<Plus className="relative z-10 size-4 text-white" weight="bold" />
 							</div>
 						</div>

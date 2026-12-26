@@ -424,7 +424,6 @@ export function EditorShell(props: Props) {
 				{...settingsPanelProps}
 				accountUser={auth.user}
 				onShowOnboarding={showOnboarding}
-				hideAppearance
 				activeEffectSection="settings"
 				selectedAnnotationId={null}
 				selectedClipId={null}
@@ -657,7 +656,7 @@ export function EditorShell(props: Props) {
 								void library.addToTimeline(paths, index);
 						}}
 					>
-						<div className="editor-workspace relative z-10 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)_auto] pt-3">
+						<div className="editor-workspace relative z-10 grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto] grid-rows-[minmax(0,1fr)_auto]">
 							<EditorSidebar
 								presets={presets}
 								panelContent={

@@ -19,14 +19,13 @@ import {
 } from "./customGradients";
 import { loadEditorPreferences, saveEditorPreferences } from "./editorPreferences";
 import { SliderControl } from "./SliderControl";
-import { WallpaperGlassGrid } from "./WallpaperGlassGrid";
+import { wallpaperGridLayout, wallpaperTileClassName } from "./wallpaperTiles";
 
 export function GradientPicker({
 	value,
 	presets,
 	onChange,
 	onCustomChange,
-	tileClassName,
 	embedded = false,
 	open: controlledOpen,
 	onOpenChange,
@@ -37,7 +36,6 @@ export function GradientPicker({
 	value: string;
 	presets: readonly string[];
 	onChange: (gradient: string) => void;
-	tileClassName: (selected: boolean) => string;
 	onCustomChange?: () => void;
 }) {
 	const te = useScopedT("editing");
@@ -45,7 +43,7 @@ export function GradientPicker({
 	const [localOpen, setLocalOpen] = useState(false);
 	const open = controlledOpen ?? localOpen;
 	const setOpen = onOpenChange ?? setLocalOpen;
-	const Grid = embedded ? Fragment : WallpaperGlassGrid;
+	const Grid = embedded ? Fragment : "div";
 	const [draft, setDraft] = useState(DEFAULT_CUSTOM_GRADIENT);
 	useEffect(() => {
 		if (open) setDraft(parseCustomGradient(value) ?? DEFAULT_CUSTOM_GRADIENT);
@@ -65,22 +63,25 @@ export function GradientPicker({
 	};
 	return (
 		<>
-			<Grid {...(embedded ? {} : { "aria-label": te("gradients", "Gradients") })}>
+			<Grid
+				{...(embedded
+					? {}
+					: {
+							"aria-label": te("gradients", "Gradients"),
+							className: wallpaperGridLayout,
+						})}
+			>
 				{!embedded && (
 					<Button
 						variant="secondary"
 						isIconOnly
 						aria-label={te("createCustomGradient", "Create custom gradient")}
-						className="wallpaper-tile aspect-[4/3] h-auto w-full min-w-0 overflow-hidden rounded-md p-0 text-muted"
+						className="wallpaper-upload-tile aspect-[4/3] h-auto w-full min-w-0 overflow-hidden rounded-md p-0 text-muted"
 						onPress={() => {
 							setDraft(parseCustomGradient(value) ?? DEFAULT_CUSTOM_GRADIENT);
 							setOpen(true);
 						}}
 					>
-						<span
-							aria-hidden="true"
-							className="wallpaper-swatch wallpaper-add-surface"
-						/>
 						<Plus className="relative z-10 size-4" />
 					</Button>
 				)}
@@ -100,16 +101,16 @@ export function GradientPicker({
 				].map((item) => (
 					<div
 						key={`${item.removable ? "custom" : "preset"}-${item.gradient}`}
-						className="group relative min-w-0"
+						className="group relative flex min-w-0"
 					>
 						<ToggleButton
 							aria-label={item.label}
 							isSelected={value === item.gradient}
 							onChange={() => onChange(item.gradient)}
-							className={`wallpaper-tile ${tileClassName(value === item.gradient)}`}
+							className={wallpaperTileClassName}
 						>
 							<span
-								className="wallpaper-swatch absolute inset-0 rounded-[inherit]"
+								className="absolute inset-0 rounded-[inherit]"
 								style={{ background: item.gradient }}
 							/>
 						</ToggleButton>
@@ -124,7 +125,7 @@ export function GradientPicker({
 									saveCustom(custom.filter((g) => g !== item.gradient));
 									if (value === item.gradient) onChange(presets[0]);
 								}}
-								className="absolute right-0.5 top-0.5 z-10 size-5 min-w-0 rounded-full bg-overlay p-0 text-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
+								className="absolute right-0.5 top-0.5 z-10 size-5 min-w-0 rounded-md bg-overlay p-0 text-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
 							>
 								<X className="size-3" />
 							</Button>

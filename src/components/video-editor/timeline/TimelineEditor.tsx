@@ -781,7 +781,7 @@ const TimelineEditor = forwardRef<TimelineEditorHandle, TimelineEditorProps>(
 						<Button
 							variant="destructive-soft"
 							size="sm"
-							className="h-7 gap-1.5 rounded-full px-3 text-xs"
+							className="h-7 gap-1.5 rounded-md px-3 text-xs"
 							onClick={deleteSelectedZoom}
 						>
 							<Trash className="h-3 w-3" aria-hidden="true" />

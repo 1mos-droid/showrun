@@ -4,11 +4,11 @@ import { ChoiceGroup, ChoiceItem } from "@/components/ui/choice-group";
 import { Heart } from "@/components/ui/icons";
 import { ColorBackgroundPicker } from "@/components/video-editor/ColorBackgroundPicker";
 import { GradientPicker } from "@/components/video-editor/GradientPicker";
+import { WallpaperGrid } from "@/components/video-editor/WallpaperGrid";
 import {
 	wallpaperGalleryScrollerClassName,
 	wallpaperGridLayout,
-} from "@/components/video-editor/WallpaperGlassGrid";
-import { WallpaperGrid } from "@/components/video-editor/WallpaperGrid";
+} from "@/components/video-editor/wallpaperTiles";
 import { springTiming } from "@/lib/uiSpring";
 import { WALLPAPER_UPLOAD_ACCEPT } from "@/lib/wallpaperUpload";
 import { ACCOUNTS_AVAILABLE } from "@/shared/onlineServices";
@@ -55,7 +55,6 @@ export function BackgroundSettings({ background, wallpaperAccess, accountId }: P
 		videoWallpaperTiles,
 		savedTiles,
 		selected,
-		wallpaperTileClass,
 	} = background;
 	function toggleGallery(animate: boolean) {
 		// Sample before effect cleanup so a second press reverses from the visible height.
@@ -217,14 +216,12 @@ export function BackgroundSettings({ background, wallpaperAccess, accountId }: P
 									<ColorBackgroundPicker
 										value={selected}
 										presets={colorPalette}
-										tileClassName={wallpaperTileClass}
 										onChange={selectWallpaper}
 										onCreateGradient={() => setGradientOpen(true)}
 									>
 										<GradientPicker
 											value={selected}
 											presets={GRADIENTS}
-											tileClassName={wallpaperTileClass}
 											onChange={selectWallpaper}
 											embedded
 											open={gradientOpen}

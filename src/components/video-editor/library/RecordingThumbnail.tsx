@@ -143,7 +143,7 @@ export function RecordingThumbnail({
 				{selected && (
 					<span
 						aria-hidden="true"
-						className="pointer-events-none absolute inset-e-1.5 top-1.5 grid size-5 place-items-center rounded-full bg-accent text-accent-foreground"
+						className="pointer-events-none absolute inset-e-1.5 top-1.5 grid size-5 place-items-center rounded-md bg-accent text-accent-foreground"
 					>
 						<Check className="size-3.5" />
 					</span>

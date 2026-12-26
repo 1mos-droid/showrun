@@ -206,7 +206,7 @@ export function SplitPricingModal({
 	const action = (
 		<Button
 			variant="primary"
-			className="split-upgrade-cta h-auto min-h-10 w-full rounded-full whitespace-normal py-2 text-center"
+			className="split-upgrade-cta h-auto min-h-10 w-full rounded-md whitespace-normal py-2 text-center"
 			aria-label={actionLabel}
 			isPending={Boolean(busy)}
 			isDisabled={pending}

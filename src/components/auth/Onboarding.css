@@ -18,47 +18,6 @@
 	--onboarding-banner-overlap: clamp(48px, 10vh, 96px);
 }
 
-.onboarding-ambience {
-	position: absolute;
-	inset: 0;
-	z-index: -2;
-	pointer-events: none;
-	overflow: hidden;
-}
-
-.onboarding-blob {
-	position: absolute;
-	width: 90%;
-	aspect-ratio: 1;
-	border-radius: 50%;
-	corner-shape: round;
-	background: radial-gradient(
-		circle,
-		color-mix(in srgb, var(--accent) 8%, transparent) 0%,
-		color-mix(in srgb, var(--accent) 3.5%, transparent) 35%,
-		transparent 70%
-	);
-}
-
-.onboarding-blob-one {
-	left: -42%;
-	top: -30%;
-	animation: onboarding-blob-one 12s ease-in-out infinite alternate;
-}
-
-.onboarding-blob-two {
-	right: -42%;
-	bottom: -30%;
-	animation: onboarding-blob-two 15s ease-in-out infinite alternate;
-}
-
-.onboarding-blob-three {
-	width: 75%;
-	left: -32%;
-	bottom: -28%;
-	animation: onboarding-blob-three 10s ease-in-out infinite alternate;
-}
-
 .onboarding-artwork,
 .recordly-signin-artwork-compact {
 	flex-basis: clamp(112px, 30vh, 320px);
@@ -138,23 +97,6 @@
 	--button-bg-pressed: transparent;
 }
 
-.onboarding-navigation .button[aria-current="page"] .onboarding-page-dot {
-	visibility: hidden;
-}
-
-.onboarding-navigation > .sliding-highlight[data-selection] {
-	background: none;
-
-	&::before {
-		position: absolute;
-		inset: 12px 4px;
-		border-radius: 9999px;
-		corner-shape: round;
-		background: var(--accent);
-		content: "";
-	}
-}
-
 /* Keep permission controls together; spare height belongs to the demo above. */
 .onboarding-layout[data-onboarding-stage="permissions"] .onboarding-stage-content {
 	flex: 0 1 auto;
@@ -206,7 +148,7 @@
 
 .onboarding-permission-granted {
 	border: 1px solid color-mix(in srgb, var(--success) 25%, transparent);
-	border-radius: 12px;
+	border-radius: var(--radius);
 	background: color-mix(in srgb, var(--success) 8%, transparent);
 }
 
@@ -492,47 +434,5 @@
 		/* Keep the same footer height when Upgrade moves Skip to the right. */
 		min-height: 92px;
 		align-content: flex-end;
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.onboarding-blob {
-		animation: none;
-	}
-}
-
-@keyframes onboarding-blob-one {
-	from {
-		transform: translate(-8%, -5%) scale(1);
-	}
-	50% {
-		transform: translate(10%, 2%) scale(1.06);
-	}
-	to {
-		transform: translate(3%, 12%) scale(1.02);
-	}
-}
-
-@keyframes onboarding-blob-two {
-	from {
-		transform: translate(6%, 8%) scale(1.04);
-	}
-	50% {
-		transform: translate(-10%, 2%) scale(1);
-	}
-	to {
-		transform: translate(-3%, -12%) scale(1.08);
-	}
-}
-
-@keyframes onboarding-blob-three {
-	from {
-		transform: translate(-6%, 8%) scale(0.96);
-	}
-	50% {
-		transform: translate(8%, 2%) scale(1.04);
-	}
-	to {
-		transform: translate(2%, -10%) scale(1);
 	}
 }

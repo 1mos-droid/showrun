@@ -63,7 +63,7 @@ export function PublishedVideoPreview({ url }: { url: string }) {
 						type="button"
 						size="icon"
 						aria-label={t("editor.cloud.playPreview", "Play video preview")}
-						className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#8fa8b9]/90 text-white shadow-none hover:bg-[#7c97aa]"
+						className="absolute left-1/2 top-1/2 size-14 -translate-x-1/2 -translate-y-1/2 rounded-md bg-[#8fa8b9]/90 text-white shadow-none hover:bg-[#7c97aa]"
 						onClick={() => {
 							void video.current?.play().catch(() => {
 								setError(

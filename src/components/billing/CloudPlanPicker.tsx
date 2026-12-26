@@ -397,7 +397,7 @@ export function CloudPlanPicker({
 					</PlanFeatures>
 					<Button
 						variant="primary"
-						className="split-upgrade-cta mt-auto h-auto min-h-10 w-full rounded-full whitespace-normal py-2 text-center"
+						className="split-upgrade-cta mt-auto h-auto min-h-10 w-full rounded-md whitespace-normal py-2 text-center"
 						isDisabled={
 							disabled ||
 							(!onPurchase && !onPreviewDesktop && !onRetryDesktop) ||

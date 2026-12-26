@@ -294,6 +294,5 @@
 		"durationSeconds": "Duur (seconden)",
 		"invalidDuration": "Voer een duur groter dan nul in.",
 		"changed": "De bibliotheek is gewijzigd. Controleer je selectie opnieuw."
-	},
-	"recordTileHint": "Scherm, venster of gebied"
+	}
 }

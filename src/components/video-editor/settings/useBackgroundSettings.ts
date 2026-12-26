@@ -17,7 +17,6 @@ import { commonsWallpaperKey } from "@/lib/commonsWallpapers";
 import { DESKTOP_WALLPAPER } from "@/lib/desktopWallpaper";
 import { withMediaDeadline } from "@/lib/exporter/mediaDeadline";
 import { type UnsplashWallpaper, unsplashWallpaperKey } from "@/lib/unsplashWallpapers";
-import { cn } from "@/lib/utils";
 import {
 	getWallpaperFeedTopics,
 	loadWallpaperInterests,
@@ -392,11 +391,6 @@ export function useBackgroundSettings(
 		return false;
 	};
 
-	const wallpaperTileClass = (isSelected: boolean) =>
-		cn(
-			"group relative aspect-[4/3] h-auto w-full min-w-0 overflow-hidden rounded-md p-1",
-			isSelected && "opacity-70",
-		);
 	const resetBackgroundSection = () => {
 		onBackgroundBlurChange?.(DEFAULT_EDITOR_PREFERENCES.backgroundBlur);
 
@@ -529,7 +523,6 @@ export function useBackgroundSettings(
 		selectedUnsplash: unsplashWallpapers.find((photo) => photo.imageUrl === selected),
 		selectedCommons: downloadedCommons.find((wallpaper) => wallpaper.path === selected),
 		selected,
-		wallpaperTileClass,
 		resetBackgroundSection,
 	};
 }

@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { RecordlyAccountMenu } from "@/components/auth/RecordlyAccountMenu";
 import { UpgradeButton } from "@/components/billing/UpgradeButton";
 import { Button } from "@/components/ui/button";
+import { RecordlyMark } from "@/components/ui/RecordlyMark";
 import { SlidingHighlight } from "@/components/ui/sliding-highlight";
 import { useI18n as useUiLocale } from "@/contexts/I18nContext";
 import { beginAppOperation, recordAppDiagnostic } from "@/lib/feedback/diagnostics";
@@ -51,13 +52,12 @@ export function Dashboard(props: DashboardProps) {
 								<div
 									className={`flex min-w-0 items-center gap-2 ${props.headerLeftControlsPaddingClass ?? ""}`}
 								>
-									<span className="truncate text-sm font-semibold">
-										{model.activeFolder?.name ??
-											(model.section === "settings"
-												? uiText("ui.settings")
-												: model.section === "shared"
-													? uiText("ui.sharedLinks")
-													: uiText("ui.home"))}
+									<span
+										aria-hidden="true"
+										className="flex items-center gap-2 text-[15px] font-semibold"
+									>
+										<RecordlyMark className="size-[18px] text-accent" />
+										Showrun
 									</span>
 									<InstallMcp />
 								</div>
@@ -103,7 +103,7 @@ export function Dashboard(props: DashboardProps) {
 							</AppFrameHeader>
 							<div className="flex min-h-0 flex-1">
 								<DashboardSidebar {...view} />
-								<Card className="app-frame-surface showrun-stage my-3 mr-3 flex min-h-0 min-w-0 flex-1 flex-col gap-0 overflow-hidden rounded-lg bg-surface p-0">
+								<Card className="app-frame-surface flex min-h-0 min-w-0 flex-1 flex-col gap-0 overflow-hidden rounded-none border-0 border-s border-separator bg-surface p-0 shadow-none">
 									{model.section !== "settings" && model.section !== "shared" && (
 										<>
 											<DashboardAnnouncements

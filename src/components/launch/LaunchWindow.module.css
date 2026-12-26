@@ -16,15 +16,12 @@
 	gap: 10px;
 	width: max-content;
 	max-width: 1200px;
-	background: linear-gradient(oklch(100% 0 0 / 0.045), transparent 45%), oklch(24% 0 0 / 0.97);
+	background: oklch(20% 0 0);
 	color: oklch(95% 0 0);
-	border: 1px solid oklch(100% 0 0 / 0.11);
-	border-radius: 10px;
-	padding: 7px 10px 7px 12px;
-	box-shadow:
-		0 1px 0 oklch(100% 0 0 / 0.06) inset,
-		0 10px 28px -10px oklch(0% 0 0 / 0.55),
-		0 0 0 1px oklch(0% 0 0 / 0.35);
+	border: 1px solid oklch(100% 0 0 / 0.14);
+	border-radius: var(--radius);
+	padding: 7px;
+	box-shadow: 0 8px 24px -8px oklch(0% 0 0 / 0.5);
 	overflow: visible;
 	position: relative;
 	transform-origin: center bottom;
@@ -82,7 +79,6 @@
 	width: auto;
 	gap: 9px;
 	padding: 0 14px 0 12px;
-	border-radius: 9px;
 	font-size: 13px;
 	font-weight: 600;
 }
@@ -118,14 +114,10 @@
 	background: oklch(100% 0 0 / 0.16);
 }
 
-/* Record is a rounded square with a ring, like a camera's record key. */
 .recordingControls .recordControl,
 .recordControl {
-	border-radius: 9px;
+	border-radius: var(--radius);
 	background: var(--showrun-tally);
-	box-shadow:
-		0 0 0 1px oklch(100% 0 0 / 0.18) inset,
-		0 0 0 3px oklch(63% 0.23 27 / 0.22);
 }
 .recordControl:hover {
 	background: color-mix(in oklab, var(--showrun-tally) 88%, white);
@@ -242,11 +234,7 @@
 }
 
 .recordingBar {
-	border-color: var(--separator);
-	border-radius: 999px;
-	corner-shape: round;
-	padding: 8px 14px;
-	box-shadow: 0 2px 8px rgb(0 0 0 / 0.1);
+	padding: 8px 10px;
 }
 
 .recordingBar[data-recording-state="paused"] {
@@ -292,7 +280,7 @@
 
 .menuCard::-webkit-scrollbar-thumb {
 	background: var(--launch-border-strong);
-	border-radius: 10px;
+	border-radius: var(--radius);
 }
 
 .ddLabel {
@@ -372,7 +360,7 @@
 	width: 100%;
 	padding: 12px;
 	border: 1px solid var(--launch-border-strong);
-	border-radius: 12px;
+	border-radius: var(--radius);
 	background: color-mix(in srgb, var(--launch-bar-bg) 94%, var(--launch-text));
 	color: var(--launch-text-muted);
 	font-size: 12px;

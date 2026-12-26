@@ -294,6 +294,5 @@
 		"durationSeconds": "Durée (secondes)",
 		"invalidDuration": "Saisissez une durée supérieure à zéro.",
 		"changed": "La bibliothèque a changé. Vérifiez à nouveau votre sélection."
-	},
-	"recordTileHint": "Écran, fenêtre ou zone"
+	}
 }

@@ -1,11 +1,10 @@
 /*
  * Showrun Studio: Showrun's own look.
  *
- * Recordly's interface is soft and rounded: squircle corners, the rounded
- * Open Runde face and cool grey surfaces. Showrun is a control room for
- * demo runs: neutral charcoal and paper surfaces, a cobalt accent, crisp
- * corners, visible hairlines, one sans family (Geist) with Geist Mono for
- * timecodes, and the logo's viewfinder brackets on anything that records.
+ * The app is a viewfinder. The logo's four corners frame whatever is selected
+ * and slide to the next choice, like a camera finding focus. Around them all is
+ * neutral, flat and square-cut. Blue means selected, red means recording, and
+ * buttons are ink, so the recording is the only thing with colour of its own.
  *
  * Unlayered and imported after index.css so it wins over HeroUI's theme.
  */
@@ -79,43 +78,41 @@
 	--app-font-mono:
 		"Geist Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
 
-	/* Crisp corners: Showrun reads as a tool, not a toy. */
-	--radius: 0.5rem;
-	--field-radius: 0.5rem;
+	--radius: 6px;
+	--field-radius: var(--radius);
 	--field-border-width: 1px;
 
 	/* Tally red for the record key and anything live. */
 	--showrun-tally: oklch(63% 0.23 27);
-	--showrun-viewfinder: color-mix(in oklab, var(--foreground) 55%, transparent);
 	--showrun-hairline: color-mix(in oklab, var(--foreground) 11%, transparent);
 }
 
-/* == Paper: the light theme == */
+/* == The light theme == */
 :root,
 .light,
 [data-theme="light"] {
-	--background: oklch(96.6% 0.007 75);
-	--foreground: oklch(22% 0.018 45);
-	--surface: oklch(99.4% 0.003 80);
-	--surface-secondary: oklch(94.6% 0.008 72);
-	--surface-tertiary: oklch(91.8% 0.009 70);
-	--overlay: oklch(99.4% 0.003 80);
-	--default: oklch(93% 0.009 70);
+	--background: oklch(97% 0 0);
+	--foreground: oklch(20% 0 0);
+	--surface: oklch(100% 0 0);
+	--surface-secondary: oklch(95.5% 0 0);
+	--surface-tertiary: oklch(93% 0 0);
+	--overlay: oklch(100% 0 0);
+	--default: oklch(94% 0 0);
 	--default-foreground: var(--foreground);
-	--muted: oklch(49% 0.016 50);
-	--field-background: oklch(99.4% 0.003 80);
+	--accent-soft-foreground: var(--foreground);
+	--muted: oklch(48% 0 0);
+	--field-background: oklch(100% 0 0);
 	--field-foreground: var(--foreground);
-	--field-border: oklch(22% 0.018 45 / 0.14);
-	--segment: oklch(99.4% 0.003 80);
+	--field-border: oklch(0% 0 0 / 0.16);
+	--segment: oklch(100% 0 0);
 	--segment-foreground: var(--foreground);
-	--border: oklch(22% 0.018 45 / 0.11);
-	--separator: oklch(22% 0.018 45 / 0.08);
-	--surface-shadow: 0 1px 0 oklch(22% 0.018 45 / 0.05), 0 0 0 1px oklch(22% 0.018 45 / 0.08);
-	--overlay-shadow:
-		0 0 0 1px oklch(22% 0.018 45 / 0.1), 0 12px 32px -12px oklch(22% 0.018 45 / 0.28);
+	--border: oklch(0% 0 0 / 0.12);
+	--separator: oklch(0% 0 0 / 0.09);
+	--surface-shadow: 0 0 0 1px oklch(0% 0 0 / 0.09);
+	--overlay-shadow: 0 0 0 1px oklch(0% 0 0 / 0.1), 0 12px 32px -12px oklch(0% 0 0 / 0.28);
 }
 
-/* == Control room: the dark theme ==
+/* == The dark theme ==
  * A soft, neutral charcoal: no warm tint, and lighter than near-black.
  */
 .dark,
@@ -128,6 +125,7 @@
 	--overlay: oklch(27.5% 0 0);
 	--default: oklch(31% 0 0);
 	--default-foreground: var(--foreground);
+	--accent-soft-foreground: var(--foreground);
 	--muted: oklch(72% 0 0);
 	--field-background: oklch(24% 0 0);
 	--field-foreground: var(--foreground);
@@ -157,7 +155,7 @@ body {
 	letter-spacing: -0.003em;
 }
 
-:is(h1, h2, .showrun-display) {
+:is(h1, h2) {
 	font-family: var(--app-font-display);
 	letter-spacing: -0.02em;
 }
@@ -169,71 +167,86 @@ body {
 	letter-spacing: 0;
 }
 
-/* Small uppercase labels: section heads in menus, settings and the sidebar.
-   Mono stays reserved for measurements; labels use the interface face. */
+/* Section heads in menus and the sidebar. */
 .showrun-label {
-	font-size: 11px;
-	font-weight: 600;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
+	font-size: 12px;
+	font-weight: 500;
 	color: var(--muted);
 }
 
-/* == Viewfinder corners ==
- * Four corner brackets, the mark of a camera's framing guides. Used on the
- * record tile, project thumbnails and the onboarding hero.
+/* == The focus frame ==
+ * An outline of which only the corners are left. It sits on whatever is
+ * selected, and on anything that records.
  */
 .showrun-viewfinder {
 	position: relative;
 	isolation: isolate;
 }
 .showrun-viewfinder::before,
-.showrun-viewfinder::after {
+.wallpaper-tile[data-selected="true"]::before,
+.sliding-highlight[data-selection] {
+	border: 1.5px solid var(--showrun-frame, var(--accent));
+	mask:
+		linear-gradient(#000 0 0) 0 0,
+		linear-gradient(#000 0 0) 100% 0,
+		linear-gradient(#000 0 0) 0 100%,
+		linear-gradient(#000 0 0) 100% 100%;
+	mask-size: var(--showrun-corner, 8px) var(--showrun-corner, 8px);
+	mask-repeat: no-repeat;
+}
+.showrun-viewfinder::before,
+.wallpaper-tile::before {
+	--showrun-corner: 14px;
 	content: "";
 	position: absolute;
 	inset: 10px;
+	border-radius: 3px;
 	pointer-events: none;
 	z-index: 1;
-	--vf-size: 14px;
-	--vf-line: 1.5px;
-	--vf-color: var(--showrun-viewfinder);
-	background:
-		linear-gradient(var(--vf-color), var(--vf-color)) top left / var(--vf-size) var(--vf-line),
-		linear-gradient(var(--vf-color), var(--vf-color)) top left / var(--vf-line) var(--vf-size),
-		linear-gradient(var(--vf-color), var(--vf-color)) top right / var(--vf-size) var(--vf-line),
-		linear-gradient(var(--vf-color), var(--vf-color)) top right / var(--vf-line) var(--vf-size),
-		linear-gradient(var(--vf-color), var(--vf-color)) bottom left / var(--vf-size)
-		var(--vf-line),
-		linear-gradient(var(--vf-color), var(--vf-color)) bottom left / var(--vf-line)
-		var(--vf-size),
-		linear-gradient(var(--vf-color), var(--vf-color)) bottom right / var(--vf-size)
-		var(--vf-line),
-		linear-gradient(var(--vf-color), var(--vf-color)) bottom right / var(--vf-line)
-		var(--vf-size);
-	background-repeat: no-repeat;
 	opacity: 0;
 	transition:
-		opacity 160ms ease-out,
+		opacity var(--ui-feedback),
 		inset 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.showrun-viewfinder::after {
-	display: none;
-}
-.showrun-viewfinder[data-viewfinder="always"]::before,
-.group:hover .showrun-viewfinder::before,
-.group:focus-visible .showrun-viewfinder::before,
-.showrun-viewfinder:hover::before {
+.showrun-viewfinder[data-viewfinder]::before,
+.showrun-viewfinder:is(:hover, :focus-visible)::before {
 	opacity: 1;
 	inset: 8px;
 }
+/* On pictures and coloured blocks the frame is white, with a thin shadow. */
+.showrun-viewfinder[data-viewfinder="small"]::before,
+.wallpaper-tile[data-selected="true"]::before {
+	--showrun-frame: currentcolor;
+	--showrun-corner: 7px;
+	inset: 3px;
+	opacity: 1;
+	color: #fff;
+	filter: drop-shadow(0 0 1px rgb(0 0 0 / 70%));
+}
 
-/* == Surfaces ==
- * Cards and panels sit on hairlines instead of soft drop shadows.
- */
-.card,
-[data-slot="card"] {
-	box-shadow: none;
-	border: 1px solid var(--showrun-hairline);
+/* == Buttons, switches and faders == */
+.button--primary {
+	--button-bg: var(--foreground);
+	--button-bg-hover: color-mix(in oklab, var(--foreground) 84%, var(--background));
+	--button-bg-pressed: var(--button-bg-hover);
+	--button-fg: var(--background);
+}
+.button--secondary {
+	--button-fg: var(--foreground);
+}
+.switch {
+	--switch-control-bg: color-mix(in oklab, var(--foreground) 18%, transparent);
+}
+.switch__thumb {
+	border-radius: calc(var(--radius) - 2px);
+}
+/* The handle of a slider is a slim bar, as on a mixing desk. */
+.slider .slider__thumb::after {
+	width: 4px !important;
+	height: 16px !important;
+	border-radius: 2px;
+	background: var(--foreground);
+	box-shadow: 0 0 0 3px var(--surface);
 }
 
 ::selection {
@@ -247,50 +260,23 @@ body {
  * A monitor waiting for a take, with framing corners and a record key.
  */
 .showrun-record-tile {
-	background:
-		radial-gradient(120% 90% at 50% 0%, oklch(100% 0 0 / 0.05), transparent 60%), oklch(24% 0 0);
-	color: oklch(82% 0 0);
-	border: 1px solid oklch(100% 0 0 / 0.06);
-	--showrun-viewfinder: oklch(100% 0 0 / 0.38);
-	transition:
-		background 180ms ease-out,
-		transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	--showrun-frame: oklch(100% 0 0 / 0.45);
+	background: oklch(20% 0 0);
+	transition: background var(--ui-feedback);
 }
-.showrun-record-tile .showrun-label {
-	color: oklch(74% 0 0);
-	letter-spacing: 0;
-	text-transform: none;
-	font-weight: 500;
-	font-size: 12px;
+.dark .showrun-record-tile {
+	background: oklch(17% 0 0);
 }
 .group:hover .showrun-record-tile {
-	background:
-		radial-gradient(120% 90% at 50% 0%, oklch(100% 0 0 / 0.08), transparent 60%), oklch(27% 0 0);
+	--showrun-frame: #fff;
 }
 .showrun-record-key {
 	display: grid;
 	place-items: center;
 	width: 52px;
 	height: 52px;
-	border-radius: 14px;
+	border-radius: 12px;
 	background: var(--showrun-tally);
-	box-shadow:
-		0 0 0 1px oklch(100% 0 0 / 0.2) inset,
-		0 6px 14px -6px oklch(0% 0 0 / 0.6);
-	transition:
-		box-shadow 220ms ease-out,
-		transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.group:hover .showrun-record-key {
-	transform: translateY(-1px);
-	box-shadow:
-		0 0 0 1px oklch(100% 0 0 / 0.25) inset,
-		0 10px 20px -8px oklch(0% 0 0 / 0.65);
-}
-@media (prefers-reduced-motion: reduce) {
-	.group:hover .showrun-record-key {
-		transform: none;
-	}
 }
 .showrun-record-key__dot {
 	width: 18px;
@@ -299,29 +285,7 @@ body {
 	background: #fff;
 }
 
-.showrun-live-key.button {
-	border: 1px solid oklch(100% 0 0 / 0.11);
-	background: oklch(100% 0 0 / 0.05);
-	color: oklch(90% 0 0);
-}
-.showrun-live-key.button:hover {
-	background: oklch(100% 0 0 / 0.12);
-	color: #fff;
-}
-
-/* == Home: stage, brand and empty state == */
-.showrun-stage {
-	border: 1px solid var(--showrun-hairline);
-	box-shadow: none;
-}
-
-.showrun-display {
-	font-family: var(--app-font-display);
-	letter-spacing: -0.025em;
-}
-
-/* The active page in the sidebar sits on the shared highlight with an
-   accent icon, as the settings navigation does. */
+/* The page that is open has a blue icon inside its frame. */
 aside[aria-label] [aria-current="page"] svg {
 	color: var(--accent);
 }

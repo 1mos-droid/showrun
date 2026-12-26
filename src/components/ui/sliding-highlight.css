@@ -42,7 +42,7 @@
 
 .sliding-highlight[data-selection] {
 	z-index: 1;
-	background: var(--sliding-selected-background, var(--accent-soft));
+	background: none;
 }
 
 .sliding-highlight-preview-layer {
@@ -71,11 +71,6 @@
 
 .sliding-highlight-neutral > .sliding-highlight[data-selection] {
 	z-index: -1;
-	background: color-mix(
-		in oklab,
-		var(--default) var(--sliding-selection-opacity, 50%),
-		transparent
-	);
 }
 
 .sliding-highlight-neutral[data-sliding-highlight-ready]
@@ -97,17 +92,6 @@
 		--toggle-button-bg-selected: transparent;
 		--toggle-button-bg-selected-hover: transparent;
 		--toggle-button-bg-selected-pressed: transparent;
-	}
-}
-
-.sliding-tabs-list {
-	--sliding-selected-background: color-mix(in oklab, var(--accent) 12%, transparent);
-}
-
-@media (hover: hover) {
-	.sliding-highlight-group:has(.tag[data-selected="true"][data-hovered="true"])
-		> .sliding-highlight[data-selection] {
-		background: var(--accent-soft-hover);
 	}
 }
 

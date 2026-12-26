@@ -15,8 +15,8 @@ export function EditorLoadingSkeleton() {
 		>
 			<span className="sr-only">{uiText("ui.loadingEditor2")}</span>
 			<LoadingFrameHeader />
-			<div aria-hidden="true" className="flex min-h-0 flex-1 flex-row-reverse pt-3">
-				<div className="flex min-h-0 shrink-0 pr-3">
+			<div aria-hidden="true" className="flex min-h-0 flex-1 flex-row-reverse">
+				<div className="flex min-h-0 shrink-0">
 					<div
 						data-loading-rail
 						className="flex w-16 shrink-0 flex-col items-center gap-2 py-2.5"
@@ -29,11 +29,11 @@ export function EditorLoadingSkeleton() {
 					</div>
 					<Card
 						data-loading-inspector
-						className="app-frame-surface min-h-0 w-[320px] shrink-0 gap-0 overflow-hidden rounded-3xl bg-surface p-0 shadow-sm"
+						className="app-frame-surface min-h-0 w-[320px] shrink-0 gap-0 overflow-hidden rounded-none border-0 border-s border-separator bg-surface p-0 shadow-none"
 					>
 						<div className="flex h-14 shrink-0 items-center justify-between px-5">
 							<Skeleton className="h-4 w-16" />
-							<Skeleton className="h-5 w-20 rounded-full" />
+							<Skeleton className="h-5 w-20 rounded-md" />
 						</div>
 						<div className="overflow-hidden px-5 pb-6 pt-1">
 							<div className="grid grid-cols-[36px_repeat(4,1fr)] gap-2">
@@ -49,7 +49,7 @@ export function EditorLoadingSkeleton() {
 							{Array.from({ length: 4 }, (_, i) => (
 								<div key={i} className="mb-5 flex flex-col gap-3">
 									<Skeleton className="h-3 w-20" />
-									<Skeleton className="my-[7px] h-1.5 w-full rounded-full" />
+									<Skeleton className="my-[7px] h-1.5 w-full rounded-md" />
 								</div>
 							))}
 						</div>
@@ -70,7 +70,7 @@ export function EditorLoadingSkeleton() {
 			</div>
 			<div aria-hidden="true" className="loading-playback">
 				<Skeleton className="loading-playback-tools h-9 w-48 rounded-lg" />
-				<Skeleton className="loading-playback-center h-9 w-48 rounded-full" />
+				<Skeleton className="loading-playback-center h-9 w-48 rounded-md" />
 				<Skeleton className="loading-playback-volume rounded-lg" />
 			</div>
 			<div aria-hidden="true" className="contents">

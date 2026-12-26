@@ -76,7 +76,7 @@ export function RecordingPermissionsDialog({
 							variant="ghost"
 							aria-label={appT("common.actions.close")}
 							onPress={onClose}
-							className="onboarding-window-close absolute right-2 top-2 z-40 size-8 min-w-0 rounded-full bg-background/80"
+							className="onboarding-window-close absolute right-2 top-2 z-40 size-8 min-w-0 rounded-md bg-background/80"
 						>
 							<X size={16} aria-hidden="true" />
 						</Button>

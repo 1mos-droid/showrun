@@ -91,7 +91,7 @@ html[data-theme="dark"] .account-settings {
 	margin: 0;
 	padding: 0 var(--settings-text-inset);
 	border: 0;
-	border-radius: 12px;
+	border-radius: var(--radius);
 	background: var(--settings-group-bg);
 	box-shadow: inset 0 0 0 1px var(--settings-group-ring);
 	list-style: none;
@@ -260,7 +260,7 @@ html[data-theme="dark"] .account-settings {
 /* Plan and usage cards sit in the same inset style as every other group. */
 .account-settings-cloud .card {
 	border: 0;
-	border-radius: 12px;
+	border-radius: var(--radius);
 	background: var(--settings-group-bg);
 	box-shadow: inset 0 0 0 1px var(--settings-group-ring);
 }

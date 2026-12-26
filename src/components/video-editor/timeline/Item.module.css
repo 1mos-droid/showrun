@@ -1,0 +1,214 @@
+/* One flat block in the colour of its kind. A selected block gets the focus frame. */
+.block {
+	position: relative;
+	border-radius: var(--radius);
+	color: #fff;
+	background: var(--block-fill);
+	transition: background-color var(--ui-feedback);
+}
+.block:hover {
+	background: color-mix(in srgb, var(--block-fill) 88%, white);
+}
+.zoom,
+.caption {
+	--block-fill: var(--accent);
+}
+.clip {
+	--block-fill: var(--default);
+}
+.trim {
+	--block-fill: #d63b3b;
+}
+.annotation {
+	--block-fill: #f5bd35;
+	color: #402904;
+}
+.speed {
+	--block-fill: #f59e0b;
+	color: #402904;
+}
+.audio {
+	--block-fill: #4ade80;
+	color: #10371e;
+}
+.embeddedCaption {
+	border-radius: 4px;
+}
+
+/* Pill resize handle — visible on hover */
+.zoomEndCap {
+	position: absolute;
+	top: 50%;
+	bottom: auto;
+	height: 70%;
+	width: 4px;
+	pointer-events: auto;
+	z-index: 2;
+	opacity: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	transform: translateY(-50%);
+	border-radius: 9999px;
+	corner-shape: round;
+	background: rgba(255, 255, 255, 0.88);
+	transition:
+		opacity var(--ui-feedback),
+		background var(--ui-feedback);
+}
+
+:global(:root:not(.dark)) .zoomEndCap {
+	background: rgba(0, 0, 0, 0.5);
+}
+:global(:root:not(.dark)) .zoomEndCap:hover {
+	background: rgba(0, 0, 0, 0.7);
+}
+
+.zoomEndCap:hover {
+	background: rgba(255, 255, 255, 1);
+}
+
+.block:hover .zoomEndCap {
+	opacity: 1;
+}
+
+.zoomEndCap.left {
+	left: 6px;
+	cursor: col-resize;
+}
+
+.zoomEndCap.right {
+	right: 6px;
+	cursor: col-resize;
+}
+
+@container timeline-zoom (width < 34px) {
+	.zoomEndCap.left {
+		left: 2px;
+	}
+	.zoomEndCap.right {
+		right: 2px;
+	}
+}
+
+/* Narrow blocks keep the speed direction without clipping the numeric label. */
+@container (max-width: 68px) {
+	.speedValue {
+		display: none;
+	}
+	.speedBadge {
+		gap: 0;
+		padding-inline: 2px;
+	}
+}
+
+/* Keep the duration readable over footage without blocking clip interactions. */
+.clipDuration {
+	position: absolute;
+	top: 4px;
+	left: 6px;
+	z-index: 20;
+	padding: 2px 6px;
+	border-radius: 4px;
+	background: rgb(0 0 0 / 70%);
+	color: white;
+	font-size: 11px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	line-height: 16px;
+	white-space: nowrap;
+	pointer-events: none;
+	visibility: hidden;
+}
+
+:global([data-variant="clip"]):hover .clipDuration,
+:global([data-variant="clip"]):focus-within .clipDuration,
+.selected .clipDuration {
+	visibility: visible;
+}
+
+.zoomEndCap.clipHandle {
+	opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.zoomEndCap.clipHandle.left:has(~ [data-clip-grab="start"]:hover),
+	.zoomEndCap.clipHandle.right:has(~ [data-clip-grab="end"]:hover) {
+		background: var(--accent);
+	}
+}
+
+/* Clip grips sit outside the filmstrip; the clip boundary is the trim target. */
+.zoomEndCap.clipHandle.left {
+	left: -9px;
+}
+.zoomEndCap.clipHandle.right {
+	right: -9px;
+}
+
+.blockLabel {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	padding-inline: min(12px, 12cqi);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 18px;
+	user-select: none;
+}
+
+.audioWaveform {
+	position: absolute;
+	inset-inline: 0;
+	bottom: 2px;
+	width: 100%;
+	height: 43%;
+	pointer-events: none;
+}
+
+.blockLabel.audioWaveformLabel {
+	bottom: calc(43% + 2px);
+	line-height: 1;
+}
+
+.blockLabel > svg {
+	flex: none;
+	width: min(15px, 60cqi);
+	height: auto;
+	scale: 1;
+}
+
+:global([data-timeline-row-expanded="false"]) .blockLabel > svg {
+	scale: calc(12 / 14);
+}
+
+.blockLabel > span {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+@container timeline-zoom (width < 68px) {
+	.blockLabel > span {
+		display: none;
+	}
+}
+
+@container timeline-zoom (width >= 100px) {
+	.blockLabel > span {
+		font-size: 14px;
+		scale: 1;
+	}
+	:global([data-timeline-row-expanded="false"]) .blockLabel > span {
+		scale: calc(12 / 14);
+	}
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+	.blockLabel > :is(svg, span) {
+		transition: scale var(--ui-spring);
+	}
+}

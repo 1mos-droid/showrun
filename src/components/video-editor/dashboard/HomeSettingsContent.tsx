@@ -21,7 +21,6 @@ export default function HomeSettingsContent({ accountUser, onShowOnboarding }: P
 	const settings = resolveSettingsPanelProps({
 		accountUser,
 		onShowOnboarding,
-		hideAppearance: true,
 		advanced: true,
 		...preferences,
 		selected: preferences.wallpaper,

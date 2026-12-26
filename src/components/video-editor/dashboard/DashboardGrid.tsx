@@ -332,8 +332,7 @@ export function DashboardGrid({
 									className="relative min-w-0 pb-[30px]"
 								>
 									<RecordNewButton tile busy={busy} run={run} />
-									{/* On the same monitor, between its corners. */}
-									<div className="pointer-events-none absolute inset-x-0 bottom-[74px] flex justify-center">
+									<div className="absolute end-0 bottom-[26px]">
 										<GoLiveButton busy={busy} run={run} />
 									</div>
 								</li>

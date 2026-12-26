@@ -12,14 +12,13 @@ import { type ReactNode, useState } from "react";
 import { Plus, X } from "@/components/ui/icons";
 import { useScopedT } from "@/contexts/I18nContext";
 import { loadEditorPreferences, saveEditorPreferences } from "./editorPreferences";
-import { WallpaperGlassGrid } from "./WallpaperGlassGrid";
+import { wallpaperGridLayout, wallpaperTileClassName } from "./wallpaperTiles";
 
 export function ColorBackgroundPicker({
 	value,
 	presets,
 	onChange,
 	onCustomChange,
-	tileClassName,
 	children,
 	onCreateGradient,
 }: {
@@ -28,7 +27,6 @@ export function ColorBackgroundPicker({
 	value: string;
 	presets: readonly string[];
 	onChange: (color: string) => void;
-	tileClassName: (selected: boolean) => string;
 	onCustomChange?: () => void;
 }) {
 	const te = useScopedT("editing");
@@ -45,7 +43,10 @@ export function ColorBackgroundPicker({
 	];
 	return (
 		<>
-			<WallpaperGlassGrid aria-label={te("backgroundColors", "Background colors")}>
+			<div
+				aria-label={te("backgroundColors", "Background colors")}
+				className={wallpaperGridLayout}
+			>
 				<ColorPicker value={draft} onChange={(color) => setDraft(color.toString("hex"))}>
 					<Button
 						variant="secondary"
@@ -68,7 +69,7 @@ export function ColorBackgroundPicker({
 								isIconOnly
 								variant="secondary"
 								aria-label={te("closeColorPicker", "Close color picker")}
-								className="absolute -right-2 -top-2 z-10 size-6 min-w-0 rounded-full p-0"
+								className="absolute -right-2 -top-2 z-10 size-6 min-w-0 rounded-md p-0"
 								onPress={() => setOpen(false)}
 							>
 								<X className="size-3.5" />
@@ -123,17 +124,17 @@ export function ColorBackgroundPicker({
 					</ColorPicker.Popover>
 				</ColorPicker>
 				{colors.map((color) => (
-					<div key={color} className="group relative min-w-0">
+					<div key={color} className="group relative flex min-w-0">
 						<ToggleButton
 							aria-label={te("backgroundColorValue", "Background color {{color}}", {
 								color: color.toUpperCase(),
 							})}
 							isSelected={value.toLowerCase() === color}
 							onChange={() => onChange(color)}
-							className={`wallpaper-tile ${tileClassName(value.toLowerCase() === color)}`}
+							className={wallpaperTileClassName}
 						>
 							<span
-								className="wallpaper-swatch absolute inset-0 rounded-[inherit]"
+								className="absolute inset-0 rounded-[inherit]"
 								style={{ background: color }}
 							/>
 						</ToggleButton>
@@ -146,7 +147,7 @@ export function ColorBackgroundPicker({
 									"Remove custom color {{color}}",
 									{ color: color.toUpperCase() },
 								)}
-								className="absolute right-0.5 top-0.5 z-10 size-5 min-w-0 rounded-full bg-overlay p-0 text-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
+								className="absolute right-0.5 top-0.5 z-10 size-5 min-w-0 rounded-md bg-overlay p-0 text-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
 								onPress={() => {
 									const next = custom.filter(
 										(item) => item.toLowerCase() !== color,
@@ -163,7 +164,7 @@ export function ColorBackgroundPicker({
 					</div>
 				))}
 				{children}
-			</WallpaperGlassGrid>
+			</div>
 		</>
 	);
 }

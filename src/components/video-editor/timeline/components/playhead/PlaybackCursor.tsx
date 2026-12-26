@@ -143,7 +143,7 @@ export default function PlaybackCursor({
 					top,
 				}}
 			>
-				<div className="absolute left-1/2 -translate-x-1/2 size-4 rounded-full bg-foreground" />
+				<div className="absolute left-1/2 -translate-x-1/2 size-4 rounded-md bg-foreground" />
 				<div className="absolute top-2 bottom-0 w-px bg-foreground" />
 			</div>
 		);
@@ -158,7 +158,7 @@ export default function PlaybackCursor({
 				className="absolute inset-0 z-50 pointer-events-none"
 			>
 				<div
-					className="absolute top-2 bottom-0 w-px bg-red-500"
+					className="absolute top-2 bottom-0 w-px bg-foreground"
 					style={{ [sideProperty]: sidebarWidth + offset }}
 				>
 					<button
@@ -177,7 +177,7 @@ export default function PlaybackCursor({
 							setIsDragging(true);
 						}}
 						className={cn(
-							"absolute -top-2 h-4 rounded-full bg-red-500 text-white cursor-ew-resize pointer-events-auto overflow-hidden",
+							"absolute -top-2 h-4 rounded-md bg-foreground text-background cursor-ew-resize pointer-events-auto overflow-hidden",
 							!isFocused && !isDragging && "motion-width-transform",
 							"focus-visible:ring-2 focus-visible:ring-accent",
 						)}

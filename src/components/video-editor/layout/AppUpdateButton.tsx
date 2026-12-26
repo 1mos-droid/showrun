@@ -110,7 +110,7 @@ export function AppUpdateButton() {
 			<PopoverTrigger>
 				<span className="contents" title={label}>
 					<Button
-						variant="destructive"
+						variant="secondary"
 						size="sm"
 						className={`app-update-button editor-header-icon-button ${styles.trigger}`}
 						aria-label={label}

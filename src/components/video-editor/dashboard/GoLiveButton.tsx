@@ -23,7 +23,7 @@ export function GoLiveButton({
 					await orderLive({ do: "start" });
 				})
 			}
-			className="showrun-live-key pointer-events-auto gap-2 rounded-lg text-[13px]"
+			className="h-7 gap-2 px-2 text-[13px]"
 		>
 			<span aria-hidden="true" className="size-2 rounded-full bg-[var(--showrun-tally)]" />
 			{t("goLive")}

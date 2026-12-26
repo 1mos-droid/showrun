@@ -43,7 +43,7 @@
 
 .source-selector-scroll::-webkit-scrollbar-thumb {
 	background: rgba(107, 107, 120, 0.2);
-	border-radius: 20px;
+	border-radius: var(--radius);
 	transition: background 0.2s ease;
 }
 
