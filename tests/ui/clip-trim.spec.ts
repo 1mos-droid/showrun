@@ -106,7 +106,7 @@ test("the expanded playhead pill stays attached at both timeline edges", async (
 		await expect(zero).toHaveCSS("clip-path", "none");
 		await expect(end).toHaveCSS("clip-path", "none");
 		expect(pill.y).toBeCloseTo(rulerBounds.y, 0);
-		expect(firstTick.y - rulerBounds.y).toBeCloseTo(8, 0);
+		expect(firstTick.y - rulerBounds.y).toBeCloseTo(4, 0);
 		expect(zeroBounds.y - rulerBounds.y).toBeCloseTo(14, 0);
 	};
 

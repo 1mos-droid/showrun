@@ -418,12 +418,12 @@ productionTest("account logout clears the session", async ({ page }) => {
 	const logout = page.waitForRequest((request) => request.url().includes("/auth/v1/logout"));
 	await menu.getByRole("button", { name: "Log out" }).click();
 	await logout;
-	await expect(
-		page
-			.getByRole("dialog", { name: "Welcome to Showrun" })
-			.getByRole("button", { name: "Email me a code", exact: true }),
-	).toBeVisible();
 	await expect(menu).not.toBeVisible();
+	await expect
+		.poll(() =>
+			page.evaluate(() => Object.keys(localStorage).filter((key) => /auth-token$/.test(key))),
+		)
+		.toEqual([]);
 });
 
 test("editor Settings opens in a popup and preserves the editor", async ({ page }) => {

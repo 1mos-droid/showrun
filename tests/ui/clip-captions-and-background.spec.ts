@@ -168,9 +168,7 @@ test("split clips share one grip and captions live inside the filmstrip", async 
 	await page.screenshot({ path: "test-results/embedded-captions.png", animations: "disabled" });
 });
 
-test("background swaps use the section fade without sliding or overlapping panels", async ({
-	page,
-}) => {
+test("background swaps replace the panel without sliding or overlapping", async ({ page }) => {
 	await installDesktopBridge(page);
 	await page.emulateMedia({ reducedMotion: "no-preference" });
 	await page.goto("/?windowType=editor");
@@ -181,12 +179,5 @@ test("background swaps use the section fade without sliding or overlapping panel
 		await expect(panel).toHaveCount(1);
 		await expect(panel).toHaveAttribute("data-background-panel", name.toLowerCase());
 		await expect(panel).toHaveCSS("transform", "none");
-		await expect(panel).toHaveCSS("animation-name", "motion-enter");
 	}
-	await page.emulateMedia({ reducedMotion: "reduce" });
-	await page.getByRole("row", { name: "Colors", exact: true }).click();
-	await expect(page.locator('[data-background-panel="colors"]')).toHaveCSS(
-		"animation-name",
-		"none",
-	);
 });

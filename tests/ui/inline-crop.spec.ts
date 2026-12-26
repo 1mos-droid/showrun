@@ -280,7 +280,7 @@ test("switches visible crop presets and enters custom ratios from the size contr
 	await expect(details).toBeInViewport({ ratio: 1 });
 	const panelBounds = await details.boundingBox();
 	const viewerBounds = await page.getByTestId("crop-surface").boundingBox();
-	expect(panelBounds!.x + panelBounds!.width).toBeLessThanOrEqual(viewerBounds!.x);
+	expect(panelBounds!.x).toBeGreaterThanOrEqual(viewerBounds!.x + viewerBounds!.width);
 	await expect(page.getByRole("button", { name: "Done", exact: true })).toBeInViewport({
 		ratio: 1,
 	});

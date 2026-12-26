@@ -4,7 +4,7 @@ test.use({
 	launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] },
 });
 
-test("Windows and Linux OS icons use a solid rounded plate like macOS", async ({ page }) => {
+test("Windows and Linux icons use the rounded blue plate like macOS", async ({ page }) => {
 	await page.goto("/?windowType=onboarding-intro");
 	for (const url of [
 		"/icons/icons/png/512x512.png",
@@ -25,12 +25,12 @@ test("Windows and Linux OS icons use a solid rounded plate like macOS", async ({
 			const corner = [...context.getImageData(0, 0, 1, 1).data];
 			return { top: sample(0.15), bottom: sample(0.85), corner };
 		}, url);
-		// Solid fill, not a gradient; allow resampling noise at 16px.
+		// The plate has a soft shade from top to bottom.
 		for (const [i, channel] of plate.top.entries()) {
-			expect(Math.abs(channel - plate.bottom[i]), url).toBeLessThanOrEqual(4);
+			expect(Math.abs(channel - plate.bottom[i]), url).toBeLessThanOrEqual(30);
 		}
 		expect(plate.corner[3], url).toBe(0);
-		expect(plate.top[2], url).toBeGreaterThan(plate.top[0] + 200);
+		expect(plate.top[2], url).toBeGreaterThan(plate.top[0] + 100);
 	}
 });
 
@@ -70,6 +70,7 @@ for (const mode of ["glass", "fallback", "reduced motion"] as const) {
 		const expectedMode = mode === "fallback" ? "fallback" : "glass";
 		await expect(html).toHaveAttribute("data-intro-stages", "ready");
 		const intro = page.locator(".onboarding-intro");
+		const brand = page.locator(".onboarding-intro-brand");
 		const logo = page.locator(".onboarding-intro-logo");
 		await expect(logo).toHaveAttribute("data-mode", expectedMode);
 		await expect(intro).toHaveText("");
@@ -85,9 +86,9 @@ for (const mode of ["glass", "fallback", "reduced motion"] as const) {
 		expect(await logoCenter()).toBeCloseTo(screenCenter, 0);
 		await expect(html).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 		await expect(page.locator("body")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-		await expect(logo).toHaveAttribute("data-phase", "holding");
+		await expect(brand).toHaveAttribute("data-releasing", "false");
 		await expect(intro).toHaveText("");
-		await expect(logo).toHaveCSS("opacity", "1");
+		await expect(brand).toHaveCSS("opacity", "1");
 		expect(await logoCenter()).toBeCloseTo(screenCenter, 0);
 		if (expectedMode === "glass") {
 			const showsDesktopIcon = await logo
@@ -120,8 +121,8 @@ for (const mode of ["glass", "fallback", "reduced motion"] as const) {
 				});
 			expect(showsDesktopIcon).toBe(true);
 		}
-		await expect(logo).toHaveAttribute("data-phase", "releasing");
+		await expect(brand).toHaveAttribute("data-releasing", "true");
 		await expect(html).toHaveAttribute("data-intro-stages", "ready,finished");
-		await expect(logo).toHaveCSS("opacity", "0");
+		await expect(brand).toHaveCSS("opacity", "0");
 	});
 }

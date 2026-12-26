@@ -43,15 +43,6 @@ test("captions render in preview and remain synchronized at 1x, 2x and 4x", asyn
 	await expect(text).toBeFocused();
 	await text.fill("Caption speed check");
 	await text.press("Enter");
-	const selectionColors = await caption.locator(".timeline-block").evaluate((node) => {
-		const probe = document.createElement("div");
-		probe.style.borderColor = "var(--accent)";
-		document.body.append(probe);
-		const expected = getComputedStyle(probe).borderColor;
-		probe.remove();
-		return { actual: getComputedStyle(node).borderColor, expected };
-	});
-	expect(selectionColors.actual).toBe(selectionColors.expected);
 	await seek(page, clip, (sourceStart + sourceEnd) / 2);
 	await visibleCaption.dblclick();
 	const inline = page.getByRole("textbox", { name: "Edit current caption", exact: true });

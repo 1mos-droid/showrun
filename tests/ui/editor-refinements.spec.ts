@@ -39,7 +39,7 @@ test("clip filmstrip decodes different source frames and zoom blocks use the ava
 	const ruler = page.getByTestId("timeline-ruler");
 	await expect(ruler).toHaveCSS("opacity", "0");
 	await page.locator('[data-timeline-row="row-clip"]').hover();
-	await expect(ruler).toHaveCSS("transition-duration", "0.25s");
+	await expect(ruler).toHaveCSS("transition-duration", /0\.25s$/);
 	await expect(ruler).toHaveCSS("opacity", "1");
 	await expect(ruler.getByText(/^0:00(?:\.0+)?$/)).toBeVisible();
 	await expect(ruler.getByText(/^\d+:\d{2}/).nth(1)).toBeVisible();

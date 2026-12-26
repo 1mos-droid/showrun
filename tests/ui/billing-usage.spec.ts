@@ -399,28 +399,29 @@ test("fresh usage and pricing survive repeated focus events without more cloud r
 		.toBe(2);
 });
 
-test("opening pricing uses preloaded results without waiting on new billing reads", async ({
-	page,
-}) => {
-	await openUsage(page);
-	await page.evaluate(() => {
-		window.billingUsageTest.releaseStatus(2);
-		window.billingUsageTest.releaseCatalog();
-	});
-	await expect(page.getByTestId("usage-loading")).toHaveText("false");
-	await expect(page.getByRole("button", { name: /40% off/ })).toBeVisible();
-	await page.evaluate(() => {
-		window.billingUsageTest.state.holdStatus = true;
-	});
-	await page.getByRole("button", { name: "Open test pricing", exact: true }).click();
-	const dialog = page.getByRole("dialog", { name: "Showrun Cloud" });
-	await expect(
-		dialog.getByRole("button", { name: "Continue to checkout", exact: true }),
-	).toBeEnabled();
-	await expect(dialog.getByText("Loading pricing…", { exact: true })).toHaveCount(0);
-	expect(await page.evaluate(() => window.billingUsageTest.state.statusCalls)).toBe(1);
-	expect(await page.evaluate(() => window.billingUsageTest.state.catalogCalls)).toBe(1);
-});
+productionTest(
+	"opening pricing uses preloaded results without waiting on new billing reads",
+	async ({ page }) => {
+		await openUsage(page);
+		await page.evaluate(() => {
+			window.billingUsageTest.releaseStatus(2);
+			window.billingUsageTest.releaseCatalog();
+		});
+		await expect(page.getByTestId("usage-loading")).toHaveText("false");
+		await expect(page.getByRole("button", { name: /40% off/ })).toBeVisible();
+		await page.evaluate(() => {
+			window.billingUsageTest.state.holdStatus = true;
+		});
+		await page.getByRole("button", { name: "Open test pricing", exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "Showrun Cloud" });
+		await expect(
+			dialog.getByRole("button", { name: "Continue to checkout", exact: true }),
+		).toBeEnabled();
+		await expect(dialog.getByText("Loading pricing…", { exact: true })).toHaveCount(0);
+		expect(await page.evaluate(() => window.billingUsageTest.state.statusCalls)).toBe(1);
+		expect(await page.evaluate(() => window.billingUsageTest.state.catalogCalls)).toBe(1);
+	},
+);
 
 test("an account change hides cached usage and rejects the old account's late response", async ({
 	page,

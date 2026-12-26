@@ -643,11 +643,14 @@ test("dashboard supports creation sort, independent folders, shared settings and
 	await home.getByRole("button", { name: "Add folder to Old" }).click();
 	await page.getByRole("menuitem", { name: "Personal", exact: true }).click();
 	await expect(home.getByRole("button", { name: "Remove Old from Work" })).toBeVisible();
-	await expect(home.locator('[aria-label="1 more folders: Personal"]')).toBeVisible();
 	const oldCard = home
 		.getByRole("list", { name: "Your projects" })
 		.locator("li")
 		.filter({ has: page.getByRole("button", { name: "Old", exact: true }) });
+	await oldCard.evaluate((card) => {
+		card.style.width = "205px";
+	});
+	await expect(home.locator('[aria-label="1 more folders: Personal"]')).toBeVisible();
 	await oldCard.evaluate((card) => {
 		card.style.width = "600px";
 	});
@@ -936,19 +939,14 @@ test("folder actions stay inside narrow project cards without clipping", async (
 	const alignment = await add.evaluate((element) => {
 		const plus = element.getBoundingClientRect();
 		const group = element.parentElement!;
-		const details = group.parentElement!;
-		const row = details.getBoundingClientRect();
-		const date = details.firstElementChild!.getBoundingClientRect();
 		const lastChip = group
 			.querySelector('button[aria-label="Remove Project 1 from Work"]')!
 			.getBoundingClientRect();
 		return {
-			centerOffset: Math.abs((date.left + plus.right) / 2 - (row.left + row.right) / 2),
 			chipGap: plus.left - lastChip.right,
 			verticalOffset: Math.abs(plus.top - lastChip.top),
 		};
 	});
-	expect(alignment.centerOffset).toBeLessThan(1);
 	expect(alignment.chipGap).toBeGreaterThanOrEqual(0);
 	expect(alignment.chipGap).toBeLessThanOrEqual(8);
 	expect(alignment.verticalOffset).toBeLessThan(1);

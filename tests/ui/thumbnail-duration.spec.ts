@@ -174,7 +174,7 @@ test("projects without usable thumbnails generate their opening frame without ho
 	for (const name of ["Missing", "Broken"]) {
 		const card = home.getByRole("button", { name, exact: true });
 		// Thumbnail decoding/rendering has a 15s deadline and shares the GPU work queue.
-		await expect(card.locator('img[src^="data:image/png"]')).toBeVisible({ timeout: 20_000 });
+		await expect(card.locator('img[src^="data:image/webp"]')).toBeVisible({ timeout: 20_000 });
 		await expect(card.locator("[data-thumbnail-duration]")).toHaveText("0:03");
 	}
 	for (const name of ["Missing", "Broken"]) {
@@ -260,7 +260,7 @@ test("native landscape and cropped portrait thumbnails cover the card and keep t
 	const home = page.getByRole("dialog", { name: "Projects dashboard" });
 	for (const name of ["Landscape full", "Portrait crop"]) {
 		const card = home.getByRole("button", { name, exact: true });
-		const image = card.locator('img[src^="data:image/png"]');
+		const image = card.locator('img[src^="data:image/webp"]');
 		await expect(image).toBeVisible({ timeout: 20_000 });
 		const pixels = await image.evaluate((image: HTMLImageElement) => {
 			const canvas = document.createElement("canvas");
@@ -353,7 +353,7 @@ test("generated thumbnails survive scrolling and filtering without another rende
 	await page.mouse.move(0, 0);
 	const home = page.getByRole("dialog", { name: "Projects dashboard" });
 	const first = home.getByRole("button", { name: "Scroll project 0", exact: true });
-	const image = first.locator('img[src^="data:image/png"]');
+	const image = first.locator('img[src^="data:image/webp"]');
 	// Wait for real queued generation before testing reuse across scrolling/remounts.
 	await expect(image).toBeVisible({ timeout: 20_000 });
 	const source = await image.getAttribute("src");
@@ -441,10 +441,10 @@ test("project posters include the recorded cursor and honor the saved visibility
 	const home = page.getByRole("dialog", { name: "Projects dashboard" });
 	const visible = home
 		.getByRole("button", { name: "Cursor visible", exact: true })
-		.locator('img[src^="data:image/png"]');
+		.locator('img[src^="data:image/webp"]');
 	const hidden = home
 		.getByRole("button", { name: "Cursor hidden", exact: true })
-		.locator('img[src^="data:image/png"]');
+		.locator('img[src^="data:image/webp"]');
 	await expect(visible).toBeVisible({ timeout: 20_000 });
 	await expect(hidden).toBeVisible({ timeout: 20_000 });
 	await expect(page.locator("html")).toHaveAttribute(

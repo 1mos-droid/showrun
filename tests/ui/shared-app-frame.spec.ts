@@ -82,7 +82,6 @@ for (const width of [1440, 800]) {
 			}),
 		).toEqual(editorSurface);
 		await expect(home.getByLabel("Library navigation")).toBeVisible();
-		await expect(home.getByText("Currently editing", { exact: true })).toHaveCount(1);
 		await expect(
 			home.getByRole("button", { name: "Untitled Project", exact: true }),
 		).toHaveAttribute("aria-current", "true");

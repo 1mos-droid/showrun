@@ -48,7 +48,7 @@ test("filmstrips have persistent handles, conditional speed badges and centered 
 	await page.goto("/?windowType=editor");
 	const clip = page.locator('[data-timeline-item][data-variant="clip"]');
 	await expect(clip.locator("img").first()).toBeVisible({ timeout: 20000 });
-	await expect(clip).toHaveText("");
+	await expect(clip.locator("[data-clip-duration]")).toBeHidden();
 	await page.mouse.move(1000, 300);
 	for (const side of ["left", "right"]) {
 		await expect(clip.getByTitle(`Resize ${side}`)).toHaveCSS("opacity", "1");
@@ -94,7 +94,7 @@ test("filmstrips have persistent handles, conditional speed badges and centered 
 	const speed = page.getByRole("slider", { name: "Speed", exact: true });
 	await speed.focus();
 	await page.keyboard.press("ArrowRight");
-	await expect(clip).toHaveText("1.25x");
+	await expect(clip).toContainText("1.25x");
 	await page.keyboard.press("ArrowLeft");
-	await expect(clip).toHaveText("");
+	await expect(clip).not.toContainText("x");
 });

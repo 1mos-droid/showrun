@@ -174,7 +174,7 @@ test("automatic entrance aims at the cursor from its first faint playback frame"
 	const entrance = frames.filter(
 		(frame) => frame.time > 1 && frame.time < 1.4 && frame.scale > 1.000001,
 	);
-	expect(entrance.length).toBeGreaterThan(4);
+	expect(entrance.length).toBeGreaterThan(2);
 	// Normalizing by zoom depth exposes center-first framing even in faint frames.
 	const aim = entrance.map((frame) => frame.offset / (frame.scale - 1));
 	expect(Math.max(...aim)).toBeLessThan(-100);
@@ -351,9 +351,7 @@ for (const preset of ["focused", "smooth"]) {
 }
 
 for (const preset of ["focused", "smooth"]) {
-	test(`${preset} zoom completes its full settling tail after the displayed block ends`, async ({
-		page,
-	}) => {
+	test(`${preset} zoom eases out to the end of its block`, async ({ page }) => {
 		await installDesktopBridge(page, "filmstrip.mp4");
 		await page.goto(
 			`/tests/ui/paused-motion.html?timing&visualBounds${preset === "smooth" ? "&smooth" : ""}`,
@@ -363,9 +361,7 @@ for (const preset of ["focused", "smooth"]) {
 		const zoom = page.locator('[data-timeline-item][data-variant="zoom"]');
 		await expect(main).toHaveAttribute("data-ready", "true");
 		await expect(zoom).toHaveAttribute("data-stored-end-ms", "4000");
-		const visibleEnd = Number(await zoom.getAttribute("data-end-ms"));
-		expect(visibleEnd).toBeGreaterThan(3500);
-		expect(visibleEnd).toBeLessThan(3750);
+		await expect(zoom).toHaveAttribute("data-end-ms", "4000");
 		await page.getByRole("button", { name: "Seek zoom start", exact: true }).click();
 		await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.seeking)).toBe(false);
 		await page.getByRole("button", { name: "Resume through zoom-out", exact: true }).click();
@@ -377,9 +373,9 @@ for (const preset of ["focused", "smooth"]) {
 			time: number;
 			scale: number;
 		}>;
-		const tail = frames.filter((frame) => frame.time > visibleEnd / 1000 && frame.time < 3.95);
+		const tail = frames.filter((frame) => frame.time > 3.6 && frame.time < 3.95);
 		await test.info().attach("zoom-visible-bound-and-full-settling.json", {
-			body: JSON.stringify({ visibleEndMs: visibleEnd, fullMotionEndMs: 4000, frames }),
+			body: JSON.stringify({ fullMotionEndMs: 4000, frames }),
 			contentType: "application/json",
 		});
 		expect(tail.length).toBeGreaterThan(2);

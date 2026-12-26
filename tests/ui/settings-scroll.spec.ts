@@ -12,7 +12,7 @@ test("editor sections open at the top after scrolling another section", async ({
 	await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(50);
 	await page.getByRole("radio", { name: "Cursor", exact: true }).click();
 	await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBe(0);
-	await expect(page.getByText("Cursor Size", { exact: true })).toBeInViewport();
+	await expect(page.getByRole("slider", { name: "Cursor Size", exact: true })).toBeInViewport();
 	await page.getByRole("radio", { name: "Scene", exact: true }).click();
 	await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBe(0);
 	await expect(page.getByRole("button", { name: "Add wallpaper", exact: true })).toBeInViewport();

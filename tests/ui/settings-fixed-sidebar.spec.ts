@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
+import { productionTest } from "./production";
 
 for (const height of [720, 600, 480, 360]) {
 	test(`settings sidebar needs no scrolling at ${height}px tall`, async ({ page }) => {
@@ -241,27 +242,30 @@ for (const { width, height, theme, signedIn } of [
 	});
 }
 
-test("Japanese library keeps a single Upgrade action and localizes feedback consent", async ({
-	page,
-}) => {
-	test.setTimeout(60000);
-	await page.setViewportSize({ width: 1000, height: 600 });
-	await page.emulateMedia({ reducedMotion: "reduce" });
-	await installDesktopBridge(page);
-	await page.addInitScript(() => localStorage.setItem("recordly.locale", "ja"));
-	await page.goto("/?windowType=editor");
-	await page.getByRole("button", { name: "ホーム", exact: true }).click();
-	const home = page.getByRole("dialog", { name: "プロジェクト一覧", exact: true });
-	const header = home.locator(".app-frame-header");
-	const upgrade = home.getByRole("button", { name: "アップグレード", exact: true });
-	await expect(upgrade).toHaveCount(1);
-	await expect(upgrade).toBeInViewport({ ratio: 1 });
-	await expect(header.getByRole("button", { name: "アップグレード", exact: true })).toBeVisible();
-	await home.getByRole("button", { name: "フィードバック", exact: true }).click();
-	const feedback = page.getByRole("dialog", { name: "フィードバックを送信", exact: true });
-	await expect(
-		feedback.getByText("フィードバックへの返信を希望する（メールアドレスを共有）", {
-			exact: true,
-		}),
-	).toBeInViewport({ ratio: 1 });
-});
+productionTest(
+	"Japanese library keeps a single Upgrade action and localizes feedback consent",
+	async ({ page }) => {
+		test.setTimeout(60000);
+		await page.setViewportSize({ width: 1000, height: 600 });
+		await page.emulateMedia({ reducedMotion: "reduce" });
+		await installDesktopBridge(page);
+		await page.addInitScript(() => localStorage.setItem("recordly.locale", "ja"));
+		await page.goto("/?windowType=editor");
+		await page.getByRole("button", { name: "ホーム", exact: true }).click();
+		const home = page.getByRole("dialog", { name: "プロジェクト一覧", exact: true });
+		const header = home.locator(".app-frame-header");
+		const upgrade = home.getByRole("button", { name: "アップグレード", exact: true });
+		await expect(upgrade).toHaveCount(1);
+		await expect(upgrade).toBeInViewport({ ratio: 1 });
+		await expect(
+			header.getByRole("button", { name: "アップグレード", exact: true }),
+		).toBeVisible();
+		await home.getByRole("button", { name: "フィードバック", exact: true }).click();
+		const feedback = page.getByRole("dialog", { name: "フィードバックを送信", exact: true });
+		await expect(
+			feedback.getByText("フィードバックへの返信を希望する（メールアドレスを共有）", {
+				exact: true,
+			}),
+		).toBeInViewport({ ratio: 1 });
+	},
+);

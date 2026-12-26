@@ -87,7 +87,7 @@ test("Clips supports selection, remove all, undo and real timeline drag insertio
 				.evaluate((image: HTMLImageElement) => image.naturalWidth),
 		)
 		.toBeGreaterThan(0);
-	expect((await panel.boundingBox())!.x).toBeLessThan(100);
+	expect((await panel.boundingBox())!.x).toBeGreaterThan(1000);
 	await panel.getByLabel("Select first.mp4").click();
 	await expect(panel.getByLabel("Select first.mp4")).toHaveAttribute("aria-pressed", "true");
 	await panel.getByRole("button", { name: "Move selected videos to Trash", exact: true }).click();
@@ -323,17 +323,12 @@ test("generating captions leaves the current media session intact and shows the 
 	});
 	await page.getByRole("radio", { name: "Captions", exact: true }).click();
 	await page.getByRole("button", { name: "Generate Captions", exact: true }).click();
-	await expect(
-		page.getByRole("button", { name: "Edit current caption", exact: true }),
-	).toHaveText("Generated caption is visible");
+	// The words appear as they are spoken.
 	const preview = page.getByRole("button", { name: "Edit current caption", exact: true });
+	await expect(preview).toHaveText("Generated");
 	await expect(preview.getByText("Generated", { exact: true })).toHaveCSS(
 		"color",
 		"rgb(255, 255, 255)",
-	);
-	await expect(preview.getByText("caption", { exact: true })).toHaveCSS(
-		"color",
-		"rgb(163, 163, 163)",
 	);
 	await expect(page.locator("html")).not.toHaveAttribute("data-session-reset", "true");
 	await expect(page.locator("html")).toHaveAttribute("data-caption-engine", "parakeet");
@@ -346,6 +341,7 @@ test("generating captions leaves the current media session intact and shows the 
 				.evaluate((node: HTMLVideoElement) => node.currentTime),
 		)
 		.toBeGreaterThan(0.1);
+	await expect(preview).toHaveText("Generated caption is visible");
 	await expect(page.getByText(/Failed to load video/)).toHaveCount(0);
 });
 
