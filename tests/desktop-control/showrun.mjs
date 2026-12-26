@@ -47,6 +47,7 @@ export async function startShowrun(dir) {
 	for (const stream of [child.stdout, child.stderr])
 		stream.on("data", (data) => log.push(String(data)));
 	return {
+		app,
 		profile,
 		log: () => log.join(""),
 		stop: () => stopProgram(child),

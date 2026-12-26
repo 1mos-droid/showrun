@@ -13,7 +13,14 @@ for (const savedRoundness of [undefined, 0, 69, 100]) {
 					const getAppSetting = window.electronAPI.getAppSetting;
 					window.electronAPI.getAppSetting = (key) =>
 						key === "recordly.editor.preferences.v2"
-							? { webcam: { shape: "squircle", roundness, previewFrame: "standard" } }
+							? {
+									webcam: {
+										shape: "squircle",
+										roundness,
+										roundnessVersion: 1,
+										previewFrame: "standard",
+									},
+								}
 							: getAppSetting(key);
 				}
 				window.electronAPI.getCurrentRecordingSession = async () => ({

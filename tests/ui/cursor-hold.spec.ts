@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 for (const effect of ["echo", "spotlight", "burst"] as const)
-	test(`preview and canvas export ${effect === "burst" ? "burst from the original click point" : `keep held ${effect} on the moving cursor until release`}`, async ({
+	test(`preview and canvas export ${effect === "burst" ? "burst from the original click point" : `show ${effect} at the press and again when a long hold ends`}`, async ({
 		page,
 	}) => {
 		await page.route("**/cursor-hold-audit.html", (route) =>
@@ -88,7 +88,7 @@ for (const effect of ["echo", "spotlight", "burst"] as const)
 			const results = [];
 			for (const time of effect === "burst"
 				? [30, 90, 180, 350, 90]
-				: [2000, 3000, 5000, 2000]) {
+				: [90, 2000, 4100, 5000, 90]) {
 				overlay.update(samples, time, viewport, true, true);
 				app.render();
 				const preview = document.createElement("canvas");
@@ -114,12 +114,11 @@ for (const effect of ["echo", "spotlight", "burst"] as const)
 		}, effect);
 		for (const frame of frames)
 			for (const result of [frame.preview, frame.exported]) {
-				if (frame.time === 5000 || (effect === "burst" && frame.time === 350))
-					expect(result.count).toBe(0);
+				if ([350, 2000, 5000].includes(frame.time)) expect(result.count).toBe(0);
 				else {
 					expect(result.count, JSON.stringify(frames)).toBeGreaterThan(10);
 					expect(result.x, JSON.stringify(frames)).toBeCloseTo(
-						effect === "burst" ? 160 : frame.time === 2000 ? 400 : 520,
+						frame.time === 4100 ? 640 : 160,
 						-1,
 					);
 				}

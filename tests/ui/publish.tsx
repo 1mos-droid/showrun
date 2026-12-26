@@ -5,6 +5,7 @@ import { EditorExportMenu } from "@/components/video-editor/layout/EditorExportM
 import { I18nProvider, useI18n } from "@/contexts/I18nContext";
 import { ShortcutsProvider } from "@/contexts/ShortcutsContext";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 import { CloudShareButton } from "@/components/video-editor/cloud/CloudShareButton";
 import { removeProjectShareLinksByUrl } from "@/components/video-editor/cloud/projectShareLinks";
 import { loadEditorPreferences } from "@/components/video-editor/editorPreferences";

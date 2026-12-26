@@ -44,7 +44,6 @@ const accountCategory = ACCOUNTS_AVAILABLE ? (["account"] as const) : [];
 export const appSettingsKeys = [
 	"accountUser",
 	"onShowOnboarding",
-	"hideAppearance",
 	"advanced",
 	"connectZooms",
 	"onConnectZoomsChange",
@@ -61,7 +60,6 @@ export function AppSettings(props: Props) {
 	const {
 		accountUser,
 		onShowOnboarding,
-		hideAppearance,
 		advanced,
 		connectZooms,
 		onConnectZoomsChange,
@@ -111,31 +109,22 @@ export function AppSettings(props: Props) {
 				/>
 			</SettingsCategory>
 			<SettingsCategory category="general">
-				{!hideAppearance && (
-					<SettingsRow title={t("editor.theme.appearance", "Appearance")} stacked>
-						<ChoiceGroup
-							type="single"
-							aria-label={t("editor.theme.appearance", "Appearance")}
-							value={themePreference}
-							onValueChange={(value) => {
-								if (value === "light" || value === "dark" || value === "system")
-									setThemePreference(value);
-							}}
-							fullWidth
-							size="sm"
-						>
-							<ChoiceItem value="light" className="flex-1">
-								{t("editor.theme.light", "Light")}
-							</ChoiceItem>
-							<ChoiceItem value="dark" className="flex-1">
-								{t("editor.theme.dark", "Dark")}
-							</ChoiceItem>
-							<ChoiceItem value="system" className="flex-1">
-								{t("editor.theme.system", "System")}
-							</ChoiceItem>
-						</ChoiceGroup>
-					</SettingsRow>
-				)}
+				<SettingsRow title={t("editor.theme.appearance", "Appearance")}>
+					<ChoiceGroup
+						type="single"
+						aria-label={t("editor.theme.appearance", "Appearance")}
+						value={themePreference}
+						onValueChange={(value) => {
+							if (value === "light" || value === "dark" || value === "system")
+								setThemePreference(value);
+						}}
+						size="sm"
+					>
+						<ChoiceItem value="light">{t("editor.theme.light", "Light")}</ChoiceItem>
+						<ChoiceItem value="dark">{t("editor.theme.dark", "Dark")}</ChoiceItem>
+						<ChoiceItem value="system">{t("editor.theme.system", "System")}</ChoiceItem>
+					</ChoiceGroup>
+				</SettingsRow>
 
 				<HeroSelect
 					variant="secondary"

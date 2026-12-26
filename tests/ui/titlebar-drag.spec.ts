@@ -1,5 +1,6 @@
 import { expect, type Locator, test } from "@playwright/test";
 import { installDesktopBridge } from "./bridge";
+import { productionTest } from "./production";
 
 async function expectDraggableGap(header: Locator, after: Locator, before: Locator) {
 	const left = await after.boundingBox();
@@ -36,42 +37,45 @@ async function expectDraggableGap(header: Locator, after: Locator, before: Locat
 }
 
 for (const width of [1440, 800]) {
-	test(`empty title bar space stays draggable at button height (${width}px)`, async ({
-		page,
-	}) => {
-		await page.setViewportSize({ width, height: 1000 });
-		await installDesktopBridge(page);
-		await page.goto("/?windowType=editor");
-		const editor = page.locator(".editor-header");
-		const renameProject = editor.getByRole("button", { name: "Rename project", exact: true });
-		await expect(renameProject).toBeVisible({ timeout: 30000 });
-		await expectDraggableGap(
-			editor,
-			editor.getByRole("button", { name: "Home", exact: true }),
-			renameProject,
-		);
-		if (width === 1440) {
+	productionTest(
+		`empty title bar space stays draggable at button height (${width}px)`,
+		async ({ page }) => {
+			await page.setViewportSize({ width, height: 1000 });
+			await installDesktopBridge(page);
+			await page.goto("/?windowType=editor");
+			const editor = page.locator(".editor-header");
+			const renameProject = editor.getByRole("button", {
+				name: "Rename project",
+				exact: true,
+			});
+			await expect(renameProject).toBeVisible({ timeout: 30000 });
 			await expectDraggableGap(
 				editor,
+				editor.getByRole("button", { name: "Home", exact: true }),
 				renameProject,
-				editor.getByRole("button", { name: /^Upgrade(?:,|$)/ }),
 			);
-		}
-		await renameProject.click();
-		await expect(editor.getByRole("textbox", { name: "Project name", exact: true })).toHaveCSS(
-			"-webkit-app-region",
-			"no-drag",
-		);
-		await page.keyboard.press("Escape");
-		await editor.getByRole("button", { name: "Home", exact: true }).click();
-		const home = page.getByRole("dialog", { name: "Projects dashboard", exact: true });
-		await expect(home).toBeVisible();
-		await expect(home).not.toHaveAttribute("data-entering");
-		const header = home.locator(".app-frame-header");
-		await expectDraggableGap(
-			header,
-			header.getByText("Library", { exact: true }),
-			header.getByRole("button", { name: /^Upgrade(?:,|$)/ }),
-		);
-	});
+			if (width === 1440) {
+				await expectDraggableGap(
+					editor,
+					renameProject,
+					editor.getByRole("button", { name: /^Upgrade(?:,|$)/ }),
+				);
+			}
+			await renameProject.click();
+			await expect(
+				editor.getByRole("textbox", { name: "Project name", exact: true }),
+			).toHaveCSS("-webkit-app-region", "no-drag");
+			await page.keyboard.press("Escape");
+			await editor.getByRole("button", { name: "Home", exact: true }).click();
+			const home = page.getByRole("dialog", { name: "Projects dashboard", exact: true });
+			await expect(home).toBeVisible();
+			await expect(home).not.toHaveAttribute("data-entering");
+			const header = home.locator(".app-frame-header");
+			await expectDraggableGap(
+				header,
+				header.getByText("Showrun", { exact: true }),
+				header.getByRole("button", { name: /^Upgrade(?:,|$)/ }),
+			);
+		},
+	);
 }

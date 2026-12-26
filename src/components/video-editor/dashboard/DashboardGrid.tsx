@@ -12,6 +12,7 @@ import { SharedRecordings } from "../cloud/SharedRecordings";
 import { errorSourceName, projectLoadError } from "../project/projectLoadError";
 import { useScrollFade } from "../settings/useScrollFade";
 import { DashboardSettings } from "./DashboardSettings";
+import { GoLiveButton } from "./GoLiveButton";
 import { LibrarySkeleton } from "./LibrarySkeleton";
 import { libraryGridClassName } from "./libraryView";
 import { ProjectCard } from "./ProjectCard";
@@ -328,9 +329,12 @@ export function DashboardGrid({
 									key={libraryItemKey(null)}
 									{...itemProps}
 									data-record-new-tile
-									className="min-w-0 pb-[30px]"
+									className="relative min-w-0 pb-[30px]"
 								>
 									<RecordNewButton tile busy={busy} run={run} />
+									<div className="absolute end-0 bottom-[26px]">
+										<GoLiveButton busy={busy} run={run} />
+									</div>
 								</li>
 							)
 						}

@@ -300,7 +300,10 @@ export default function TimelineCanvas({
 				overflow: "visible",
 			}}
 			className="select-none bg-editor-bg relative cursor-pointer group group/timeline flex flex-col"
-			onPointerDownCapture={() => onHoverSeek?.(null)}
+			// Elsewhere the press seeks; going back first would flash the old picture.
+			onPointerDownCapture={(e) => {
+				if ((e.target as Element).closest("[data-timeline-item]")) onHoverSeek?.(null);
+			}}
 			onMouseDown={handleTimelineMouseDown}
 			onClick={handleTimelineClick}
 			onMouseEnter={handleTimelineMouseEnter}

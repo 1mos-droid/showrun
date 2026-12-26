@@ -3,6 +3,7 @@ import path from "node:path";
 import { app } from "electron";
 import { isOver } from "../../src/shared/shootAgain";
 import { type ServeParts, serveHiddenScreen } from "../hiddenScreen/serve";
+import { checkLive, type LiveCheckParts } from "../live/liveCheck";
 import { type Command, HELP, readCommandLine, readProjectFile } from "./commandLine";
 import { checkNeededFiles } from "./neededFiles";
 import {
@@ -20,7 +21,10 @@ import { createTerminal, type Terminal } from "./terminal";
 // recording needs.
 
 /** A command that needs the app to run. */
-export type AppCommand = Extract<Command, { do: "shoot" | "render" | "hiddenScreen" }>;
+export type AppCommand = Extract<
+	Command,
+	{ do: "shoot" | "render" | "hiddenScreen" | "liveCheck" }
+>;
 
 const [WORKED, FAILED, WRONG_USE] = [0, 1, 2];
 
@@ -67,7 +71,12 @@ export function takeCommand(): AppCommand | null {
 	return command;
 }
 
-type CommandParts = { shoot: ShootParts; editor: EditorParts; hiddenScreen: ServeParts };
+type CommandParts = {
+	shoot: ShootParts;
+	editor: EditorParts;
+	hiddenScreen: ServeParts;
+	liveCheck: LiveCheckParts;
+};
 
 /**
  * Electron takes these signals when the app gets ready, also from listeners that
@@ -106,10 +115,11 @@ export async function runCommand(command: AppCommand, parts: CommandParts): Prom
 
 async function carryOut(
 	command: AppCommand,
-	{ shoot, editor, hiddenScreen }: CommandParts,
+	{ shoot, editor, hiddenScreen, liveCheck }: CommandParts,
 	terminal: Terminal,
 ): Promise<void> {
 	if (command.do === "hiddenScreen") return serveHiddenScreen(hiddenScreen);
+	if (command.do === "liveCheck") return checkLive(liveCheck, terminal);
 	if (command.do === "render") {
 		const projectPath = await checkProject(command.project, command.outputs);
 		const base = path.resolve(command.folder ?? ".");

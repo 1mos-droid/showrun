@@ -62,7 +62,7 @@ export function ProjectFolderChips({
 			})}
 			title={folder.name}
 			onClick={measuring ? undefined : () => onRemove(folder.id)}
-			className="h-6 min-w-0 max-w-28 shrink gap-1.5 rounded-full bg-default/40 px-2.5 text-[11px]"
+			className="h-6 min-w-0 max-w-28 shrink gap-1.5 rounded-md bg-default/40 px-2.5 text-[11px]"
 		>
 			<FolderSimple
 				weight="fill"

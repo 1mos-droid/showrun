@@ -85,7 +85,6 @@ it.each(
 		value: "#ffffff",
 		presets: [],
 		onChange: vi.fn(),
-		tileClassName: () => "",
 		open: true,
 	});
 	const elements = gradientNodes(tree);

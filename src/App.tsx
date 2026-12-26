@@ -30,6 +30,14 @@ const QuestionWindow = lazy(() =>
 		default: module.QuestionWindow,
 	})),
 );
+const LiveWindow = lazy(() =>
+	import("./components/live/LiveWindow").then((module) => ({ default: module.LiveWindow })),
+);
+const TimeCodeWindow = lazy(() =>
+	import("./components/live/TimeCodeWindow").then((module) => ({
+		default: module.TimeCodeWindow,
+	})),
+);
 type HomeModule = typeof import("./components/video-editor/dashboard/HomeWindow");
 type HomeLoad =
 	| { status: "loading" }
@@ -213,6 +221,12 @@ export default function App() {
 			break;
 		case "shoot-again":
 			content = <QuestionWindow />;
+			break;
+		case "live":
+			content = <LiveWindow />;
+			break;
+		case "live-time-code":
+			content = <TimeCodeWindow />;
 			break;
 		case "onboarding":
 			content = <OnboardingWindow />;

@@ -45,11 +45,6 @@ export function OnboardingLayout({
 			data-onboarding-carousel={carousel ? "true" : undefined}
 			className="onboarding-layout flex h-full min-h-0 flex-col"
 		>
-			<div className="onboarding-ambience" aria-hidden="true">
-				<span className="onboarding-blob onboarding-blob-one" />
-				<span className="onboarding-blob onboarding-blob-two" />
-				<span className="onboarding-blob onboarding-blob-three" />
-			</div>
 			<motion.div
 				data-onboarding-artwork
 				layout={reduceMotion || carousel ? false : "size"}
@@ -90,7 +85,7 @@ export function OnboardingLayout({
 							aria-current={stage === key ? "page" : undefined}
 							isDisabled={key === "permissions" && !canViewPermissions}
 							onPress={() => onStageChange?.(key)}
-							className="size-8 min-w-0 rounded-full p-0"
+							className="size-8 min-w-0 rounded-md p-0"
 						>
 							<span
 								aria-hidden="true"

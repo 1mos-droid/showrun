@@ -6,8 +6,8 @@ import { OWN_SCREEN_VARIABLES, type ScreenSize } from "./virtualScreen";
 // The hidden screen for agents: a tool to open it, a tool to close it, and the
 // rule for which calls go there in between.
 
-const OPEN = "open_hidden_screen";
-const CLOSE = "close_hidden_screen";
+export const OPEN = "open_hidden_screen";
+export const CLOSE = "close_hidden_screen";
 
 export const LOST = `The hidden screen has ended, with the apps on it, and this did nothing. Call ${OPEN} for a new one, or ${CLOSE} to go back to the user's own screen.`;
 

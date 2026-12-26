@@ -1,7 +1,7 @@
 import { useScopedT } from "@/contexts/I18nContext";
 import { annotationTools } from "../annotationTools";
 import type { AnnotationType } from "../types";
-import styles from "./ItemGlass.module.css";
+import styles from "./Item.module.css";
 
 export function AnnotationLabel({
 	type,

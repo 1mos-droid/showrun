@@ -1,6 +1,7 @@
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from "react";
 import { useMemo, useRef } from "react";
 import type { useI18n } from "@/contexts/I18nContext";
+import type { BlurredArea } from "@/shared/blurredAreas";
 import type { AspectRatio } from "@/utils/aspectRatioUtils";
 import { useAutoCaptionController } from "../captions/useAutoCaptionController";
 import { loadEditorPreferences } from "../editorPreferences";
@@ -68,7 +69,11 @@ type Input = {
 	autoFullTrackClipEndMsRef: MutableRefObject<number | null>;
 	applySessionPresentation: (
 		session:
-			| { hideOverlayCursorByDefault?: boolean; nativeCaptureUnavailable?: boolean }
+			| {
+					hideOverlayCursorByDefault?: boolean;
+					nativeCaptureUnavailable?: boolean;
+					blurredAreas?: BlurredArea[];
+			  }
 			| null
 			| undefined,
 	) => void;

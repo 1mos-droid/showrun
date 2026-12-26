@@ -177,6 +177,15 @@ describe("UnchangedFrames", () => {
 		expect(app.render).toHaveBeenCalledTimes(3);
 	});
 
+	it("draws the same again when someone needs a new drawing", async () => {
+		const { frames, show } = setUp();
+		await show(frame(1));
+		expect(await show(frame(1))).toBe(true);
+		frames.drawNext();
+		expect(await show(frame(1))).toBe(false);
+		expect(await show(frame(1))).toBe(true);
+	});
+
 	it("draws again when a blur comes, moves or goes", async () => {
 		const { show } = setUp();
 		await show(frame(1));

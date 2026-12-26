@@ -48,7 +48,7 @@
 
 .split-upgrade-modal.plan-comparison {
 	width: min(760px, calc(100vw - 2rem));
-	border-radius: 28px;
+	border-radius: var(--radius);
 	padding: 24px;
 	max-width: none;
 }
@@ -64,7 +64,7 @@
 	display: flex;
 	flex-direction: column;
 	background: color-mix(in srgb, var(--foreground) 5%, var(--surface));
-	border-radius: 20px;
+	border-radius: var(--radius);
 	padding: 0 2px 2px;
 	min-width: 0;
 }
@@ -89,7 +89,7 @@
 	flex: 1;
 	flex-direction: column;
 	background: var(--surface);
-	border-radius: 18px;
+	border-radius: var(--radius);
 	box-shadow:
 		0 0 0 1px color-mix(in srgb, var(--foreground) 8%, transparent),
 		0 1px 2px #0000000a;
@@ -113,7 +113,7 @@
 	--sliding-selected-background: var(--surface);
 	background: var(--default);
 	padding: 3px;
-	border-radius: 12px;
+	border-radius: var(--radius);
 }
 .plan-title .sliding-highlight[data-selection] {
 	z-index: -1;
@@ -127,7 +127,7 @@
 	--toggle-button-bg-hover: color-mix(in srgb, var(--foreground) 5%, transparent);
 	--toggle-button-bg-pressed: var(--toggle-button-bg-hover);
 	color: var(--foreground);
-	border-radius: 9px;
+	border-radius: var(--radius);
 
 	font-size: 12px;
 	gap: 4px;
@@ -222,7 +222,7 @@
 	}
 	.split-upgrade-modal.plan-comparison {
 		max-width: 26rem;
-		border-radius: 24px;
+		border-radius: var(--radius);
 		padding: 16px;
 	}
 	.plan-title {
@@ -318,7 +318,7 @@
 	border: 0;
 	background-color: color-mix(in srgb, var(--foreground) 10%, var(--surface));
 	height: 5px;
-	border-radius: 99px;
+	border-radius: var(--radius);
 }
 .device-selector .slider__fill {
 	border-radius: inherit;

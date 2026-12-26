@@ -21,8 +21,8 @@ test("desktop image is the first choice after add, selected by default, with the
 	const gallery = page.locator('[data-background-scroller="image"]');
 	await expect(gallery).toHaveCSS("mask-image", "none");
 	const galleryBounds = (await gallery.boundingBox())!;
-	const fifthRowTile = (await tiles.nth(24).boundingBox())!;
-	expect(fifthRowTile.y + fifthRowTile.height).toBeLessThanOrEqual(
+	const thirdRowTile = (await tiles.nth(14).boundingBox())!;
+	expect(thirdRowTile.y + thirdRowTile.height).toBeLessThanOrEqual(
 		galleryBounds.y + galleryBounds.height - 4 + 0.5,
 	);
 	await expect(

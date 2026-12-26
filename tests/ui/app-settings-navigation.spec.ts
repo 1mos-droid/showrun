@@ -24,7 +24,9 @@ test("Editor Settings opens General with wireframe previews and preserves the th
 		"Account",
 		...(process.env.RECORDLY_TEST_PRODUCTION === "1" ? [] : ["Dev"]),
 	]);
-	await expect(settings.getByRole("radio")).toHaveCount(3);
+	await expect(settings.getByRole("grid", { name: "Appearance" }).getByRole("row")).toHaveCount(
+		3,
+	);
 	await expect(
 		settings.getByRole("switch", { name: "Experimental updates", exact: true }),
 	).toHaveCount(1);
@@ -40,10 +42,13 @@ test("Editor Settings opens General with wireframe previews and preserves the th
 		"aria-selected",
 		"true",
 	);
-	await expect(settings.getByRole("radiogroup", { name: "Appearance" })).toBeVisible();
+	await expect(settings.getByRole("grid", { name: "Appearance" })).toBeVisible();
 	await page.setViewportSize({ width: 420, height: 800 });
 	await settings.getByRole("tab", { name: "General", exact: true }).click();
-	await expect(settings.getByRole("radio", { name: "Dark", exact: true })).toBeChecked();
+	await expect(settings.getByRole("row", { name: "Dark", exact: true })).toHaveAttribute(
+		"aria-selected",
+		"true",
+	);
 	const panel = settings.getByRole("tabpanel");
 	expect(await panel.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
 	await settings.screenshot({
@@ -206,9 +211,9 @@ test("Appearance and permission states use the selected application language", a
 	await page.goto("/?windowType=editor");
 	await page.getByRole("button", { name: "설정", exact: true }).click();
 	const settings = page.getByRole("dialog", { name: "설정", exact: true });
-	await expect(settings.getByRole("radio", { name: "시스템", exact: true })).toHaveCount(1);
-	await expect(settings.getByRole("radio", { name: "라이트", exact: true })).toHaveCount(1);
-	await expect(settings.getByRole("radio", { name: "다크", exact: true })).toHaveCount(1);
+	await expect(settings.getByRole("row", { name: "시스템", exact: true })).toHaveCount(1);
+	await expect(settings.getByRole("row", { name: "라이트", exact: true })).toHaveCount(1);
+	await expect(settings.getByRole("row", { name: "다크", exact: true })).toHaveCount(1);
 	await settings.getByRole("tab", { name: "녹화", exact: true }).click();
 	await expect(settings.getByText("마이크", { exact: true })).toBeVisible();
 	await expect(settings.getByText("카메라", { exact: true })).toBeVisible();

@@ -122,7 +122,7 @@ export function EditorSidebar({
 			? stepsPanel
 			: undefined);
 	return (
-		<div className="col-start-2 row-start-1 flex min-h-0 pr-3">
+		<div className="col-start-2 row-start-1 flex min-h-0">
 			<nav
 				aria-label={t("settings.sections.title", "Editor tools")}
 				className="relative z-10 flex w-16 shrink-0 flex-col items-center gap-3 overflow-y-auto py-2.5"
@@ -184,7 +184,7 @@ export function EditorSidebar({
 				aria-label={panelContent ? uiText("ui.clips") : undefined}
 				className="editor-inspector [--text-sm:0.8125rem] [--text-base:0.8125rem] flex w-[320px] min-h-0 flex-col"
 			>
-				<Card className="app-frame-surface min-h-0 flex-1 gap-0 overflow-hidden rounded-3xl bg-surface p-0 shadow-sm">
+				<Card className="app-frame-surface min-h-0 flex-1 gap-0 overflow-hidden rounded-none border-0 border-s border-separator bg-surface p-0 shadow-none">
 					{content ?? (
 						<>
 							<header className="flex min-h-14 shrink-0 items-center justify-between gap-3 px-5 py-3">

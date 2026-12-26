@@ -23,7 +23,6 @@ import type { SettingsPanelProps } from "./settingsPanelProps";
 
 const defaults = {
 	accountUser: () => null,
-	hideAppearance: () => false,
 	advanced: () => false,
 	panelMode: () => "editor",
 	hasClipAudioOverrides: () => false,

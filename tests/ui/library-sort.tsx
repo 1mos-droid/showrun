@@ -5,6 +5,7 @@ import { useDashboardModel } from "@/components/video-editor/dashboard/useDashbo
 import type { ProjectLibraryEntry } from "@/components/video-editor/ProjectBrowserDialog";
 import { I18nProvider } from "@/contexts/I18nContext";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 const names = ["Short voice", "Long silent", "Medium audio", "Unavailable"];
 const entries: ProjectLibraryEntry[] = names.map((name, index) => ({

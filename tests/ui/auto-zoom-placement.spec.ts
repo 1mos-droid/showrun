@@ -9,6 +9,8 @@ const { zoomInEnd, zoomOutStart } = getZoomRegionTiming({ startMs: 0, endMs: 0 }
 const leadInMs = Math.ceil(zoomInEnd);
 const exitMs = Math.ceil(-zoomOutStart);
 const holdMs = focused.zoomInDurationMs;
+/** The camera may still be on its way when the click comes. */
+const LATER_MS = 500;
 
 for (const scenario of [
 	{
@@ -17,8 +19,8 @@ for (const scenario of [
 			{ timeMs: 3000, cx: 0.5, cy: 0.5, interactionType: "click" },
 			{ timeMs: 3080, cx: 0.5, cy: 0.5, interactionType: "mouseup" },
 		],
-		start: 3000 - leadInMs,
-		end: 3000 + holdMs + exitMs,
+		start: 3000 - leadInMs + LATER_MS,
+		end: 3000 + holdMs + exitMs + LATER_MS,
 	},
 	{
 		name: "strongest click in a group",
@@ -26,8 +28,8 @@ for (const scenario of [
 			{ timeMs: 2000, cx: 0.3, cy: 0.5, interactionType: "click" },
 			{ timeMs: 3000, cx: 0.7, cy: 0.5, interactionType: "double-click" },
 		],
-		start: 2000 - leadInMs,
-		end: 3000 + holdMs + exitMs,
+		start: 2000 - leadInMs + LATER_MS,
+		end: 3000 + holdMs + exitMs + LATER_MS,
 	},
 	{
 		name: "recording boundary fallback",
@@ -128,7 +130,9 @@ test("auto zooms explain missing telemetry without adding a zoom", async ({ page
 	await installDesktopBridge(page, "filmstrip.mp4");
 	await page.goto("/?windowType=editor");
 	const apply = page.getByRole("button", { name: "Apply auto zooms", exact: true });
-	await expect(page.getByRole("button", { name: "Add Zoom (Z)", exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Add Zoom (Z)", exact: true })).toBeVisible({
+		timeout: 20000,
+	});
 	await expect(apply).toHaveCount(0);
 	await page.getByRole("button", { name: "Suggest Zooms from Cursor", exact: true }).click();
 	await expect(page.getByText("No cursor telemetry available", { exact: true })).toBeVisible();
@@ -142,8 +146,9 @@ for (const scenario of [
 		speed: 1,
 		duration: 3000,
 		click: 3500,
-		start: 1500 - leadInMs,
-		end: 1500 + holdMs + exitMs,
+		// It may start later only until the zoom reaches the end of the clip.
+		start: 3000 - leadInMs - holdMs - exitMs,
+		end: 3000,
 	},
 	{ name: "sped up", speed: 2, duration: 2000, click: 4000, start: 0, end: 2000 },
 ]) {

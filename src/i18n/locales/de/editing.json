@@ -165,7 +165,6 @@
 	"captionModelDeleteFailed": "Untertitelmodell konnte nicht entfernt werden",
 	"downloadCaptionModelFirst": "Zuerst das ausgewählte Untertitelmodell herunterladen",
 	"mask": "Maske",
-	"annotationTools": "Anmerkungswerkzeuge",
 	"selectedClips": "{{count}} Clips ausgewählt",
 	"mergeSelectedClips": "Ausgewählte Clips zusammenführen",
 	"mergeClipsUnavailable": "Zum Zusammenführen muss das Material zusammenhängend sein und dieselbe Geschwindigkeit und dieselben Audioeinstellungen haben.",

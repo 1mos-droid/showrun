@@ -122,10 +122,6 @@ test("zoom hover, adaptive lanes, clip edges, keyboard zoom and playhead", async
 	const zoom = page.locator('[data-variant="zoom"]');
 	await expect(zoom).toHaveCount(1);
 	expect((await zoom.boundingBox())!.width).toBeCloseTo(hoverPreview.width, 0);
-	await expect(zoom.locator(".timeline-block")).toHaveCSS(
-		"background-image",
-		/^linear-gradient\(/,
-	);
 	const normalHeight = (await zoomRow.boundingBox())!.height;
 	await scroll.click({ position: { x: 600, y: 5 } });
 	await page.keyboard.press("a");

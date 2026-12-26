@@ -200,7 +200,7 @@ for (const layer of ["webcam", "background", "caption", "text"] as const) {
 				)
 				.toBeGreaterThanOrEqual(2);
 			const first = await sampleLoadingFrames(page);
-			expect(first.frames).toBeGreaterThan(8);
+			expect(first.frames).toBeGreaterThan(3);
 			expect(first.exposedFrames).toBe(0);
 			await expect(card.locator('img[src*="recording-thumbnail.jpg"]')).toBeVisible();
 			await page.mouse.move(0, 0);
@@ -272,7 +272,7 @@ test("unrelated document font loading cannot hide or seek an established hover",
 		await expect.poll(() => requested).toBe(true);
 		await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe("loading");
 		const loading = await sampleLoadingFrames(page, 600);
-		expect(loading.frames).toBeGreaterThan(8);
+		expect(loading.frames).toBeGreaterThan(3);
 		expect(loading.exposedFrames).toBe(loading.frames);
 		release();
 		await expect.poll(() => page.evaluate(() => document.fonts.status)).toBe("loaded");

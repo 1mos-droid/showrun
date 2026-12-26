@@ -69,6 +69,10 @@ describe("readCommandLine", () => {
 		expect(read("version")?.do).toBe("version");
 	});
 
+	it("knows the check of live mode, which its help doesn't mention", () => {
+		expect(read("live-check")).toEqual({ do: "liveCheck", isVerbose: false });
+	});
+
 	it.each([
 		["shoot", "Which script?"],
 		["render demo.showrun", "Which project, and which files?"],

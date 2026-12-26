@@ -4,6 +4,7 @@ import { AnnotationOverlay } from "@/components/video-editor/AnnotationOverlay";
 import { type AnnotationRegion, DEFAULT_ANNOTATION_STYLE } from "@/components/video-editor/types";
 import { I18nProvider } from "@/contexts/I18nContext";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 function RedactionPreview() {
 	const [selected, setSelected] = useState(false);

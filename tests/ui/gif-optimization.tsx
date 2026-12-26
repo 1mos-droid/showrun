@@ -6,6 +6,7 @@ import { GifOptimizeSizeControl } from "@/components/video-editor/GifOptimizeSiz
 import { I18nProvider } from "@/contexts/I18nContext";
 import { type GifOptimizationSummary, optimizeGif } from "@/lib/exporter/gifOptimization";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 const workerScript = new URL("gif.js/dist/gif.worker.js", import.meta.url).toString();
 function Fixture() {

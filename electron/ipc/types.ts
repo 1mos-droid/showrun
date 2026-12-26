@@ -1,3 +1,4 @@
+import type { BlurredArea } from "../../src/shared/blurredAreas";
 import type { CursorVisualType } from "../../src/shared/cursorVisualTypes";
 
 export type { CursorVisualType };
@@ -101,6 +102,8 @@ export type RecordingSessionData = {
 	captureSourceKind?: "screen" | "window";
 	/** The built-in phone a take was recorded on, which the editor dresses it for. */
 	phoneDevice?: string;
+	/** What was blurred while a take was live, so that it stays hidden in the editor. */
+	blurredAreas?: BlurredArea[];
 };
 
 export type PauseSegment = {
@@ -116,6 +119,7 @@ export type RecordingSessionManifest = {
 	captureSourceKind?: RecordingSessionData["captureSourceKind"];
 	hideOverlayCursorByDefault?: boolean;
 	phoneDevice?: string;
+	blurredAreas?: BlurredArea[];
 };
 
 export type ProjectLibraryEntry = {

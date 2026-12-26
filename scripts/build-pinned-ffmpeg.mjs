@@ -105,6 +105,11 @@ async function inspectBinary(binary, tools, platform) {
 	) {
 		throw new Error(`Compiled license check failed for ${path.basename(binary)}.`);
 	}
+	if (platform === "linux" && path.basename(binary) === "ffmpeg") {
+		const devices = await run(binary, ["-hide_banner", "-devices"], { env: tools.env });
+		if (!/^\s*D?E\s+(?:\S+,)?v4l2\b/m.test(devices))
+			throw new Error("This FFmpeg can't write to a camera, which live mode needs.");
+	}
 	const output = await run(tools.objdump, ["-p", binary], { env: tools.env });
 	const pattern = platform === "win32" ? /DLL Name:\s*(\S+)/gi : /^\s*NEEDED\s+(\S+)/gm;
 	const libraries = [...new Set([...output.matchAll(pattern)].map((match) => match[1]))].sort();

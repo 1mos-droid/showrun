@@ -44,6 +44,10 @@ export default defineConfig({
 		baseURL,
 		viewport: { width: 1440, height: 1000 },
 		trace: "retain-on-failure",
+		// The same pretend camera and microphone on every computer.
+		launchOptions: {
+			args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+		},
 	},
 	// Auth/permission recovery tests exercise production gates; design previews
 	// use the normal development renderer. Neither starts Electron.

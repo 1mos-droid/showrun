@@ -148,6 +148,7 @@ export async function writeLook(
 		videoPath: copy,
 		captureSourceKind: session?.captureSourceKind,
 		hideOverlayCursorByDefault: session?.hideOverlayCursorByDefault,
+		blurredAreas: session?.blurredAreas,
 	});
 
 	const { history: __, ...kept } = structuredClone(project);

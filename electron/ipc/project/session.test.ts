@@ -86,3 +86,19 @@ it("remembers the built-in phone a take was recorded on, and only Showrun's own"
 	);
 	expect(await resolveRecordingSession(videoPath)).not.toHaveProperty("phoneDevice");
 });
+
+it("remembers what was blurred while a take was live, and only what is a part of it", async () => {
+	const area = { x: 0.1, y: 0.2, width: 0.3, height: 0.4 };
+	await persistRecordingSessionManifest({ videoPath, blurredAreas: [area] });
+	expect(await resolveRecordingSession(videoPath)).toMatchObject({ blurredAreas: [area] });
+	await fs.writeFile(
+		getRecordingSessionManifestPath(videoPath),
+		JSON.stringify({
+			version: 2,
+			videoFileName: "recording-1.mp4",
+			captureSourceKind: "window",
+			blurredAreas: [null, { ...area, x: 7 }, { ...area, width: "all" }],
+		}),
+	);
+	expect(await resolveRecordingSession(videoPath)).not.toHaveProperty("blurredAreas");
+});

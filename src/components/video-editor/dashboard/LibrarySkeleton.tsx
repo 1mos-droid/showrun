@@ -17,14 +17,11 @@ export function LibrarySkeleton({ home }: { home?: boolean } = {}) {
 				<div key={key}>
 					<Skeleton animationType="none" className="aspect-[4/3] w-full rounded-xl" />
 					<div className="pt-3">
-						<Skeleton
-							animationType="none"
-							className={`h-5 w-3/4 rounded ${home ? "mx-auto" : ""}`}
-						/>
+						<Skeleton animationType="none" className="h-5 w-3/4 rounded" />
 						{!home && (
 							<Skeleton
 								animationType="none"
-								className="mt-1.5 h-6 w-1/2 rounded-full"
+								className="mt-1.5 h-6 w-1/2 rounded-md"
 							/>
 						)}
 						{home && <div aria-hidden="true" className="mt-1.5 h-6" />}

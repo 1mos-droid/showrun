@@ -65,7 +65,7 @@ export function DashboardAnnouncements({
 						<ArrowLeft className="size-4" />
 					</Button>
 					<div
-						className="flex gap-2 rounded-full bg-black/30 px-2 py-0.5"
+						className="flex gap-2 rounded-md bg-black/30 px-2 py-0.5"
 						aria-label={uiText("ui.chooseAnnouncement")}
 					>
 						{banners.map((banner, slide) => (

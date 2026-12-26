@@ -6,13 +6,16 @@ import { app, shell } from "electron";
 import { withIdleSession } from "../../instanceSession";
 
 const CACHE_NAME = /^Showrun-Previews-[a-f0-9]{64}$/i;
-function canonical(root: string) {
+function canonical(root: string, realpath: (file: string) => string = realpathSync) {
 	try {
-		return realpathSync(root);
+		return realpath(root);
 	} catch {
 		return path.resolve(root);
 	}
 }
+
+/** The same whichever of its names is used. Folders on Windows can have a short one too. */
+const place = (folder: string) => canonical(folder, realpathSync.native);
 
 // Older builds allow broad reads below userData and temp. Give each
 // exclusively reserved Chromium session a private sibling of the profile.
@@ -43,14 +46,12 @@ export function isPreviewCacheFile(file: string) {
 	const directory = path.dirname(file);
 	const name = path.basename(directory);
 	if (CACHE_NAME.test(name))
-		return (
-			canonical(path.dirname(directory)) === path.dirname(canonical(app.getPath("userData")))
-		);
+		return place(path.dirname(directory)) === path.dirname(place(app.getPath("userData")));
 	if (name.toLowerCase() !== "preview-proxies") return false;
-	const session = canonical(path.dirname(directory));
-	if (session === canonical(app.getPath("sessionData"))) return true;
+	const session = place(path.dirname(directory));
+	if (session === place(app.getPath("sessionData"))) return true;
 	const relative = path
-		.relative(canonical(app.getPath("userData")), session)
+		.relative(place(app.getPath("userData")), session)
 		.split(path.sep)
 		.join("/");
 	return /^(?:session|instance-sessions\/slot-\d+)?$/i.test(relative);

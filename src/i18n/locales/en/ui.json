@@ -294,6 +294,5 @@
 		"durationSeconds": "Duration (seconds)",
 		"invalidDuration": "Enter a duration greater than zero.",
 		"changed": "The library changed. Review your selection again."
-	},
-	"recordTileHint": "Screen, window or area"
+	}
 }

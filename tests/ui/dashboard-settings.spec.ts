@@ -338,10 +338,13 @@ test("Settings uses compact themes and keyboard tabs, and persists appearance", 
 		"aria-selected",
 		"true",
 	);
-	const appearance = home.getByRole("radiogroup", { name: "Appearance" });
-	await expect(appearance.getByRole("radio")).toHaveCount(3);
+	const appearance = home.getByRole("grid", { name: "Appearance" });
+	await expect(appearance.getByRole("row")).toHaveCount(3);
 	await appearance.getByText("Light", { exact: true }).click();
-	await expect(appearance.getByRole("radio", { name: "Light", exact: true })).toBeChecked();
+	await expect(appearance.getByRole("row", { name: "Light", exact: true })).toHaveAttribute(
+		"aria-selected",
+		"true",
+	);
 	await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 	await sections.getByRole("tab", { name: "General", exact: true }).focus();
 	await page.keyboard.press("ArrowDown");
@@ -362,7 +365,10 @@ test("Settings uses compact themes and keyboard tabs, and persists appearance", 
 		.getByRole("dialog", { name: "Account menu", exact: true })
 		.getByRole("button", { name: "Settings", exact: true })
 		.click();
-	await expect(home.getByRole("radio", { name: "Light", exact: true })).toBeChecked();
+	await expect(home.getByRole("row", { name: "Light", exact: true })).toHaveAttribute(
+		"aria-selected",
+		"true",
+	);
 });
 
 test("library header account panel edits profile and opens Settings", async ({ page }) => {
@@ -412,12 +418,12 @@ productionTest("account logout clears the session", async ({ page }) => {
 	const logout = page.waitForRequest((request) => request.url().includes("/auth/v1/logout"));
 	await menu.getByRole("button", { name: "Log out" }).click();
 	await logout;
-	await expect(
-		page
-			.getByRole("dialog", { name: "Welcome to Showrun" })
-			.getByRole("button", { name: "Email me a code", exact: true }),
-	).toBeVisible();
 	await expect(menu).not.toBeVisible();
+	await expect
+		.poll(() =>
+			page.evaluate(() => Object.keys(localStorage).filter((key) => /auth-token$/.test(key))),
+		)
+		.toEqual([]);
 });
 
 test("editor Settings opens in a popup and preserves the editor", async ({ page }) => {
@@ -527,7 +533,7 @@ productionTest(accountPopupTitle, async ({ page }) => {
 		const settings = page.getByRole("dialog", { name: "Settings", exact: true });
 		await settings.getByRole("tab", { name: "General", exact: true }).click();
 		await settings
-			.getByRole("radiogroup", { name: "Appearance" })
+			.getByRole("grid", { name: "Appearance" })
 			.getByText(theme === "light" ? "Light" : "Dark", { exact: true })
 			.click();
 		await page.keyboard.press("Escape");
@@ -615,7 +621,7 @@ test("settings retains account drafts, groups preferences, and limits developer 
 	await expect(settings.getByRole("button", { name: "Show onboarding" })).toHaveCount(0);
 	await settings.getByRole("tab", { name: "General", exact: true }).click();
 	await settings
-		.getByRole("radiogroup", { name: "Appearance" })
+		.getByRole("grid", { name: "Appearance" })
 		.getByText("Dark", { exact: true })
 		.click();
 	await settings.getByRole("tab", { name: "Account", exact: true }).click();

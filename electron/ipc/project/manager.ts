@@ -80,13 +80,25 @@ export function isPathInsideDirectory(candidatePath: string, directoryPath: stri
 	);
 }
 
+/**
+ * The folder itself, and where it really is. It can be reached through a link,
+ * like a ~/.config on another disk, or through a short name on Windows.
+ */
+function bothNamesOf(directoryPath: string) {
+	try {
+		return [directoryPath, realpathSync.native(directoryPath)];
+	} catch {
+		return [directoryPath];
+	}
+}
+
 export function isAllowedLocalReadPath(candidatePath: string) {
 	const allowedPrefixes = [
 		RECORDINGS_DIR,
 		USER_DATA_PATH,
 		getAssetRootPath(),
 		app.getPath("temp"),
-	];
+	].flatMap(bothNamesOf);
 	const normalizedCandidatePath = normalizePath(candidatePath);
 
 	// Canonicalize so a symlink placed under an allowed prefix can't smuggle in a

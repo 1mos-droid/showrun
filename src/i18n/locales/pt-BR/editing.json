@@ -165,7 +165,6 @@
 	"captionModelDeleteFailed": "Não foi possível remover o modelo de legendas",
 	"downloadCaptionModelFirst": "Baixe primeiro o modelo de legendas selecionado",
 	"mask": "Máscara",
-	"annotationTools": "Ferramentas de anotação",
 	"selectedClips": "{{count}} clipes selecionados",
 	"mergeSelectedClips": "Mesclar clipes selecionados",
 	"mergeClipsUnavailable": "A mesclagem exige gravações contínuas com a mesma velocidade e as mesmas configurações de áudio.",

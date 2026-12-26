@@ -8,6 +8,7 @@ async function installAutoZoomBridge(page: Page) {
 			success: true,
 			samples: [
 				{ timeMs: 0, cx: 0.2, cy: 0.5, interactionType: "move" },
+				{ timeMs: 3000, cx: 0.5, cy: 0.5, interactionType: "click" },
 				{ timeMs: 6000, cx: 0.8, cy: 0.5, interactionType: "move" },
 			],
 		});
@@ -48,12 +49,8 @@ test("empty zoom row seeks and scrubs without adding zooms", async ({ page }) =>
 
 	// The button handles its own click without moving the playhead.
 	await apply.click();
-	await expect(
-		page.getByText("No clear interaction moments found", { exact: true }),
-	).toBeVisible();
+	await expect(page.locator('[data-variant="zoom"]')).toHaveCount(1);
 	await expectPlayheadAt(firstX);
-	await expect(page.locator('[data-variant="zoom"]')).toHaveCount(0);
-	await expect(apply).toBeVisible({ timeout: 20000 });
 });
 
 test("dismissing the inline auto-zoom prompt restores manual hover placement", async ({ page }) => {

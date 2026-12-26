@@ -781,7 +781,7 @@ const TimelineEditor = forwardRef<TimelineEditorHandle, TimelineEditorProps>(
 						<Button
 							variant="destructive-soft"
 							size="sm"
-							className="h-7 gap-1.5 rounded-full px-3 text-xs"
+							className="h-7 gap-1.5 rounded-md px-3 text-xs"
 							onClick={deleteSelectedZoom}
 						>
 							<Trash className="h-3 w-3" aria-hidden="true" />
@@ -793,7 +793,7 @@ const TimelineEditor = forwardRef<TimelineEditorHandle, TimelineEditorProps>(
 					ref={timelineContainerRef}
 					data-testid="timeline-scroll"
 					style={{ outline: "none", boxShadow: "none" }}
-					className="timeline-scroll flex-1 min-h-0 overflow-x-hidden overflow-y-auto bg-transparent relative px-(--timeline-inline-padding) [--timeline-inline-padding:calc(var(--spacing)*3)]"
+					className="timeline-scroll flex-1 min-h-0 overflow-x-hidden overflow-y-auto bg-transparent relative px-(--timeline-inline-padding) [--timeline-inline-padding:calc(var(--spacing)*4)]"
 					tabIndex={0}
 					onFocus={() => {
 						isTimelineFocusedRef.current = true;

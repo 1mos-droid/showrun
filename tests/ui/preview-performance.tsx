@@ -13,6 +13,7 @@ import {
 import { I18nProvider } from "@/contexts/I18nContext";
 import { FrameRenderer } from "@/lib/exporter/modernFrameRenderer";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 const captionSettings = { ...DEFAULT_AUTO_CAPTION_SETTINGS, enabled: true };
 const captions = [

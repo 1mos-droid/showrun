@@ -54,7 +54,9 @@ test("wireframe stays visible while the editor module loads, then gives way to t
 	await expect(page.locator(".boot-shell")).toHaveCount(0);
 	await expect(page.getByRole("status", { name: "Loading editor" })).toBeVisible();
 	release();
-	await expect(page.getByRole("button", { name: "Home", exact: true })).toBeVisible();
+	await expect(page.getByRole("button", { name: "Home", exact: true })).toBeVisible({
+		timeout: 20000,
+	});
 	await expect(page.getByRole("status", { name: "Loading editor" })).toHaveCount(0);
 });
 

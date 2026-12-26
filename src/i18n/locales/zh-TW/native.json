@@ -104,5 +104,14 @@
 	"replacementRecording": "錄製檔案",
 	"relinkRecordingInvalid": "請選擇可讀取的影片錄製檔案。",
 	"relinkRecordingTooShort": "此錄製檔案太短，無法套用已儲存的編輯。",
-	"relinkProjectChanged": "尋找錄製檔案期間專案已變更。請重試。"
+	"relinkProjectChanged": "尋找錄製檔案期間專案已變更。請重試。",
+	"liveEnded": "直播視窗意外關閉。請重新開始直播以繼續。",
+	"liveWhileRecording": "請先完成錄製。",
+	"stopLive": "停止直播模式",
+	"live": "直播",
+	"cameraSetup": "你的電腦需要先有虛擬攝影機",
+	"cameraSetupAbout": "只要 Linux 有虛擬攝影機，Showrun 就能把畫面送給它，供通話和 OBS 選擇。請在終端機中執行以下指令，然後重新開啟攝影機。Showrun 不會自行變更你的系統。",
+	"copyCommands": "複製指令",
+	"cameraEnded": "攝影機已停止。",
+	"cameraBusy": "另一個程式正在使用攝影機「{{name}}」"
 }

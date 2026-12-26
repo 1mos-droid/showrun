@@ -20,18 +20,15 @@ export function RecordNewButton({
 				variant="ghost"
 				disabled={busy}
 				onPress={record}
-				className="group h-auto w-full min-w-0 flex-col gap-3 rounded-lg p-0 hover:bg-transparent"
+				className="group h-auto w-full min-w-0 flex-col items-start gap-3 rounded-lg p-0 hover:bg-transparent"
 			>
 				<span
 					aria-hidden="true"
 					data-viewfinder="always"
-					className="showrun-viewfinder showrun-record-tile flex aspect-[4/3] w-full shrink-0 flex-col items-center justify-center gap-3 rounded-lg"
+					className="showrun-viewfinder showrun-record-tile grid aspect-[4/3] w-full shrink-0 place-items-center rounded-lg"
 				>
 					<span className="showrun-record-key">
 						<span className="showrun-record-key__dot" />
-					</span>
-					<span className="showrun-label">
-						{uiText("ui.recordTileHint", "Screen, window or area")}
 					</span>
 				</span>
 				<span className="max-w-full truncate text-sm font-medium leading-5" title={label}>

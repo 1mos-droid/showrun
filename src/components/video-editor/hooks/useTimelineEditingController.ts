@@ -4,6 +4,7 @@ import { toast } from "@/components/ui/toast";
 import type { useI18n } from "@/contexts/I18nContext";
 import type { useShortcuts } from "@/contexts/ShortcutsContext";
 import { translate } from "@/i18n/runtime";
+import type { BlurredArea } from "@/shared/blurredAreas";
 import { useVideoEditorAudio } from "../audio/useVideoEditorAudio";
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useTimelineState } from "../state/useTimelineState";
@@ -46,6 +47,7 @@ type Input = {
 	clipInitializedRef: MutableRefObject<boolean>;
 	autoFullTrackClipIdRef: MutableRefObject<string | null>;
 	autoFullTrackClipEndMsRef: MutableRefObject<number | null>;
+	blurredAreasRef: MutableRefObject<readonly BlurredArea[]>;
 	handleUndo: () => void;
 	handleRedo: () => void;
 };
@@ -90,6 +92,7 @@ export function useTimelineEditingController(input: Input) {
 		initializedRef: input.clipInitializedRef,
 		autoFullTrackIdRef: input.autoFullTrackClipIdRef,
 		autoFullTrackEndRef: input.autoFullTrackClipEndMsRef,
+		blurredAreasRef: input.blurredAreasRef,
 	});
 	const audio = useVideoEditorAudio({
 		currentSourcePath: input.currentSourcePath,

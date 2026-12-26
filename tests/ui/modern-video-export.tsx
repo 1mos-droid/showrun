@@ -374,6 +374,9 @@ async function exportVideo(scenario: ExportScenario) {
 		borderRadius: 0,
 		cropRegion: { x: 0, y: 0, width: 1, height: 1 },
 		showCursor: false,
+		// Pointer pictures are only loaded for a recording that has a pointer.
+		cursorTelemetry:
+			location.search === "?cursor" ? [{ timeMs: 0, cx: 0.5, cy: 0.5 }] : undefined,
 		onProgress: (update) => {
 			progress.push(update);
 			diagnostics?.progress(update);

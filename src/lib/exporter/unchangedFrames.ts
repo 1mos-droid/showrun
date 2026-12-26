@@ -134,6 +134,7 @@ export class UnchangedFrames {
 	private repeats = 0;
 	private blurs = "";
 	private drawnBlurs = "";
+	private shownFrame: VideoFrame | undefined;
 	private shown: Uint8Array = new Uint8Array();
 	private next: Uint8Array = new Uint8Array();
 	private readonly scene = new SceneMemory();
@@ -142,12 +143,23 @@ export class UnchangedFrames {
 		this.isOn = isSoftwareRenderer(app);
 	}
 
+	/** Someone needs a picture that has just been drawn, whether it looks new or not. */
+	drawNext() {
+		this.repeats = MOST_REPEATS;
+	}
+
 	/**
 	 * Whether the picture of the recording that is shown already looks like this one,
 	 * with the blurs in the same places.
 	 */
 	async isShown(frame: VideoFrame, blurs: string): Promise<boolean> {
-		if (!this.isOn) return false;
+		// In a live picture the pointer moves on over the same frame.
+		if (frame === this.shownFrame && blurs === this.blurs) return true;
+		this.shownFrame = frame;
+		if (!this.isOn) {
+			this.blurs = blurs;
+			return false;
+		}
 		try {
 			const size = frame.allocationSize();
 			if (this.next.length !== size) this.next = new Uint8Array(size);
@@ -155,6 +167,7 @@ export class UnchangedFrames {
 		} catch {
 			// A frame that only a graphics card can read.
 			this.isOn = false;
+			this.blurs = blurs;
 			return false;
 		}
 		const isShown =

@@ -22,7 +22,6 @@ import {
 } from "../cloud/projectShareLinks";
 import type { ProjectLibraryEntry } from "../ProjectBrowserDialog";
 import { ProjectFolderChips } from "./ProjectFolderChips";
-import { ProjectPreviewGlass } from "./ProjectPreviewGlass";
 import { ProjectThumbnail } from "./ProjectThumbnail";
 import { PROJECT_DRAG_TYPE } from "./projectDrag";
 import { RawThumbnail } from "./RawRecordings";
@@ -166,7 +165,7 @@ export function ProjectCard({
 					openEntry(entry, event.detail > 0 && !webUrl ? event.currentTarget : undefined);
 				}}
 				aria-pressed={selecting ? selected.includes(entry.path) : undefined}
-				className={`project-preview-glass showrun-viewfinder relative block h-auto w-full min-w-0 rounded-xl p-0 transition-none focus-visible:ring-2 focus-visible:ring-accent ${dragging ? "opacity-50" : ""}`}
+				className={`showrun-viewfinder relative block h-auto w-full min-w-0 rounded-xl p-0 transition-none focus-visible:ring-2 focus-visible:ring-accent ${dragging ? "opacity-50" : ""}`}
 			>
 				<div
 					className="w-full rounded-[inherit]"
@@ -208,7 +207,6 @@ export function ProjectCard({
 							durationTarget={centerTitle ? durationTarget : undefined}
 						/>
 					)}
-					<ProjectPreviewGlass />
 					{opening && (
 						<div
 							aria-hidden="true"
@@ -274,7 +272,7 @@ export function ProjectCard({
 								selecting ? toggleSelected(entry.path) : openEntry(entry)
 							}
 							title={entry.name}
-							className={`block w-full rounded-sm text-sm font-medium leading-5 text-foreground disabled:opacity-50 ${centerTitle ? "px-8 text-center" : "pr-9 text-left"}`}
+							className={`block w-full rounded-sm text-sm font-medium leading-5 text-foreground disabled:opacity-50 pe-9 text-start`}
 						>
 							<span
 								className={
@@ -288,7 +286,7 @@ export function ProjectCard({
 					<div
 						data-project-details
 						data-project-reveal
-						className={`mt-1.5 flex min-w-0 items-center gap-x-2 ${!webUrl ? "h-6 justify-center" : "min-h-6 flex-wrap gap-y-1"}`}
+						className={`mt-1.5 flex min-w-0 items-center gap-x-2 ${!webUrl ? "h-6" : "min-h-6 flex-wrap gap-y-1"}`}
 					>
 						<motion.p
 							{...metadataLayout}
@@ -317,7 +315,7 @@ export function ProjectCard({
 									name: entry.name,
 								})}
 								onClick={() => setShowShareLink(true)}
-								className={`inline-flex min-w-0 items-center gap-1 rounded-full px-2 py-1 text-xs focus-visible:outline-2 focus-visible:outline-accent ${staleShare ? "bg-warning/10 text-foreground" : "bg-default/50 text-foreground"}`}
+								className={`inline-flex min-w-0 items-center gap-1 rounded-md px-2 py-1 text-xs focus-visible:outline-2 focus-visible:outline-accent ${staleShare ? "bg-warning/10 text-foreground" : "bg-default/50 text-foreground"}`}
 								title={
 									staleShare
 										? uiText("ui.theSharedLinkContainsAnOlderVersionPublish")

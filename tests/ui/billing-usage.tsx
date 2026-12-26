@@ -10,6 +10,7 @@ import { notifyShareCapacityChanged } from "@/components/video-editor/cloud/shar
 import { I18nProvider } from "@/contexts/I18nContext";
 import { recordlyAuth } from "@/lib/auth/recordlyAuth";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 function Controls() {
 	const { refresh, loading, user, status, openPricing } = useBilling();

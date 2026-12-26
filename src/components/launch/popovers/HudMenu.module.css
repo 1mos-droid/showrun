@@ -13,7 +13,7 @@
 	gap: 6px;
 	max-height: 96px;
 	padding: 8px;
-	border-radius: 10px;
+	border-radius: var(--radius);
 	border: 1px solid var(--launch-border);
 	background: var(--launch-surface);
 	box-shadow: var(--launch-bar-shadow);

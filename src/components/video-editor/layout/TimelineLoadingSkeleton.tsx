@@ -20,7 +20,7 @@ export function TimelineLoadingSkeleton({
 			<div aria-hidden="true" className="loading-track">
 				<Skeleton className="loading-track-ruler rounded" />
 				<Skeleton className="loading-track-clip rounded-lg" />
-				<Skeleton className="loading-track-head rounded-full" />
+				<Skeleton className="loading-track-head rounded-md" />
 				<Skeleton className="loading-track-line" />
 			</div>
 		</div>

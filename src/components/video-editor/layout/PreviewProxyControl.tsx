@@ -253,7 +253,7 @@ export function PreviewProxyControl(props: Props) {
 					<LayersMinimalisticIcon className="size-4" />
 					<span className="font-medium">{label}</span>
 					{badge && (
-						<span className="w-10 rounded-full bg-accent/10 text-center text-[11px] font-medium tabular-nums">
+						<span className="w-10 rounded-md bg-accent/10 text-center text-[11px] font-medium tabular-nums">
 							{badge}
 						</span>
 					)}

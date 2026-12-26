@@ -104,5 +104,14 @@
 	"replacementRecording": "Opname",
 	"relinkRecordingInvalid": "Kies een leesbare video-opname.",
 	"relinkRecordingTooShort": "Deze opname is te kort voor de opgeslagen bewerkingen.",
-	"relinkProjectChanged": "Het project is gewijzigd tijdens het zoeken naar de opname. Probeer het opnieuw."
+	"relinkProjectChanged": "Het project is gewijzigd tijdens het zoeken naar de opname. Probeer het opnieuw.",
+	"liveEnded": "Het Live-venster is onverwacht gesloten. Ga opnieuw live om verder te gaan.",
+	"liveWhileRecording": "Rond eerst de opname af.",
+	"stopLive": "Live-modus stoppen",
+	"live": "Live",
+	"cameraSetup": "Je computer heeft eerst een virtuele camera nodig",
+	"cameraSetupAbout": "Showrun kan een camera voeden die gesprekken en OBS kunnen kiezen, zodra Linux er een heeft. Voer deze opdrachten uit in een terminal en zet de camera dan weer aan. Showrun verandert zelf niets aan je systeem.",
+	"copyCommands": "Opdrachten kopiëren",
+	"cameraEnded": "De camera is gestopt.",
+	"cameraBusy": "Een ander programma gebruikt de camera ‘{{name}}’"
 }

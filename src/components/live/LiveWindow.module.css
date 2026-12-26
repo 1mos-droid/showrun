@@ -1,0 +1,63 @@
+.window {
+	position: fixed;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	overflow: hidden;
+	background: #0b0b0d;
+	/* Without a title bar, the picture itself moves the window. */
+	-webkit-app-region: drag;
+}
+
+.picture {
+	display: contents;
+}
+
+/* As large as the window allows, whatever shape a tiling desktop gives it. */
+.picture canvas {
+	grid-area: 1 / 1;
+	width: min(100vw, 100vh * 16 / 9);
+	height: min(100vh, 100vw * 9 / 16);
+}
+
+/* Charcoal in every theme, like the recording bar that it points to. */
+.hint {
+	grid-area: 1 / 1;
+	/* The recording bar can lie over the lower part of this window. */
+	align-self: start;
+	margin-top: 24px;
+	padding: 10px 16px;
+	border: 1px solid oklch(100% 0 0 / 0.11);
+	border-radius: 8px;
+	background: oklch(24% 0 0 / 0.94);
+	color: oklch(95% 0 0);
+	font-size: 14px;
+	line-height: 1.6;
+	text-align: center;
+}
+
+/* Everything under the pointer has to stay in sight while someone draws. */
+p.hint {
+	z-index: 1;
+	margin-top: 8px;
+	pointer-events: none;
+}
+
+.blurLayer {
+	position: fixed;
+	overflow: hidden;
+	cursor: crosshair;
+	touch-action: none;
+	-webkit-app-region: no-drag;
+}
+
+.blurBox {
+	position: absolute;
+	border: 1.5px dashed white;
+	outline: 1px solid oklch(0% 0 0 / 0.55);
+	cursor: pointer;
+	pointer-events: none;
+}
+.blurBox[data-new] {
+	background: oklch(100% 0 0 / 0.18);
+}

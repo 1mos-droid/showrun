@@ -3,6 +3,7 @@ import { CloudShareButton } from "@/components/video-editor/cloud/CloudShareButt
 import { SharedRecordings } from "@/components/video-editor/cloud/SharedRecordings";
 import { I18nProvider } from "@/contexts/I18nContext";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 import { fixturePlusStatus } from "./fixturePlusStatus";
 
 // Local fixture: no account, recording, network request, or real deletion.

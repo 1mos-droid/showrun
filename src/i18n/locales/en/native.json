@@ -104,5 +104,14 @@
 	"replacementRecording": "Recording",
 	"relinkRecordingInvalid": "Choose a readable video recording.",
 	"relinkRecordingTooShort": "This recording is too short for the saved edits.",
-	"relinkProjectChanged": "The project changed while locating its recording. Try again."
+	"relinkProjectChanged": "The project changed while locating its recording. Try again.",
+	"liveEnded": "The Live window ended unexpectedly. Go live again to go on.",
+	"liveWhileRecording": "Finish the recording first.",
+	"stopLive": "Stop live mode",
+	"live": "Live",
+	"cameraSetup": "Your computer needs a virtual camera first",
+	"cameraSetupAbout": "Showrun can feed a camera that calls and OBS can choose, once Linux has one. Run these commands in a terminal, then turn the camera on again. Showrun doesn't change your system itself.",
+	"copyCommands": "Copy the commands",
+	"cameraEnded": "The camera has stopped.",
+	"cameraBusy": "Another program is using the camera “{{name}}”"
 }

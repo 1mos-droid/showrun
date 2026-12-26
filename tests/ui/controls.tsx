@@ -34,6 +34,7 @@ import { SliderControl } from "@/components/video-editor/SliderControl";
 import { I18nProvider } from "@/contexts/I18nContext";
 import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 function Controls() {
 	const [enabled, setEnabled] = useState(false),
 		[selection, setSelection] = useState("mp4"),

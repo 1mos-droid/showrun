@@ -197,9 +197,7 @@ for (const width of [1440, 760, 700, 420, 320]) {
 					}
 				}
 				const heights = await panel
-					.locator(
-						".button:visible:not(.theme-preview *), .theme-appearance-option:visible",
-					)
+					.locator(".button:visible")
 					.evaluateAll((buttons) =>
 						buttons.map((button) => button.getBoundingClientRect().height),
 					);

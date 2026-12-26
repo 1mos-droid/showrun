@@ -113,6 +113,29 @@ export async function installDesktopBridge(
 					}),
 					releaseRecordingStartup: (_token: string) => undefined,
 					setRecordingState: async (_recording: boolean) => undefined,
+					live: {
+						order: async () => ({
+							phase: "off",
+							sourceName: "",
+							shares: 0,
+							isSourceGone: false,
+							isHeld: false,
+							isBlurring: false,
+							onAirSinceMs: null,
+							options: {
+								savesTake: true,
+								isForObs: false,
+								usesCamera: false,
+								isQuiet: true,
+							},
+							offersCamera: true,
+							camera: null,
+							notifications: "off",
+							isWholeScreen: false,
+							keys: {},
+						}),
+						onStatus: () => () => undefined,
+					},
 					finishRecordingStartup: async () => undefined,
 					showProjectDashboard: async () => {
 						document.documentElement.dataset.dashboardOpened = "true";

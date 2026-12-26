@@ -54,9 +54,22 @@ export function createClipPlayback({
 				])
 			: null;
 	let playRequest = 0;
+	// Chromium sometimes never finishes a seek that replaces a running one, so let
+	// it land first, then go to the newest place.
+	let nextSeek: number | null = null;
+	const isSeeking = () => video.seeking || nextSeek !== null;
+	const seekSource = (target: number) => {
+		const there = Math.abs(video.currentTime - target) <= 1e-8;
+		nextSeek = video.seeking && !there ? target : null;
+		if (!video.seeking && !there) video.currentTime = target;
+	};
+	const landed = () => {
+		if (nextSeek !== null) seekSource(nextSeek);
+	};
+	video.addEventListener("seeked", landed);
 	const duration = () => getTimelineDurationMs(getClips(), 0);
 	const readSourceTime = () => {
-		if (!activeClip || video.seeking) return;
+		if (!activeClip || isSeeking()) return;
 		timeMs = video.ended
 			? activeClip.endMs
 			: Math.min(
@@ -131,16 +144,16 @@ export function createClipPlayback({
 				);
 				// Assigning currentTime even to its current value starts another
 				// asynchronous seek in Chromium (especially disruptive at zero).
-				if (Math.abs(video.currentTime - target) > 1e-8) {
+				if (Math.abs((nextSeek ?? video.currentTime) - target) > 1e-8) {
 					onSourceSeek?.(playing && !seek ? "cut" : "seek");
 					if (playing) {
 						playRequest++;
 						video.pause();
 					}
-					video.currentTime = target;
+					seekSource(target);
 				}
 			}
-			if (playing && (startSource || seek || mappingChanged) && !video.seeking) playSource();
+			if (playing && (startSource || seek || mappingChanged) && !isSeeking()) playSource();
 		} else {
 			playRequest++;
 			video.pause();
@@ -163,7 +176,7 @@ export function createClipPlayback({
 		if (timeMs >= duration()) {
 			pause();
 		} else {
-			if (activeClip && !video.seeking && video.paused) playSource();
+			if (activeClip && !isSeeking() && video.paused) playSource();
 			request = requestAnimationFrame(tick);
 		}
 	};
@@ -172,7 +185,7 @@ export function createClipPlayback({
 	function flushHover() {
 		waitingForFrame = false;
 		if (hoverTarget === null || playing) return;
-		if (!video.seeking) {
+		if (!isSeeking()) {
 			pinnedMs ??= timeMs;
 			const next = Math.max(0, Math.min(duration(), hoverTarget * 1000));
 			hoverTarget = null;
@@ -180,7 +193,7 @@ export function createClipPlayback({
 			timeMs = next;
 			sync(true);
 		}
-		if (video.seeking) {
+		if (isSeeking()) {
 			waitingForFrame = true;
 			video.addEventListener("seeked", flushHover, { once: true });
 		}
@@ -248,6 +261,7 @@ export function createClipPlayback({
 		},
 		dispose() {
 			endHover(false);
+			video.removeEventListener("seeked", landed);
 			pause();
 		},
 	};

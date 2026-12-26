@@ -284,6 +284,43 @@ it.each([
 	}
 });
 
+it("knows what was blurred in a live take before it shows its file", async () => {
+	const blurredAreas = [{ x: 0, y: 0, width: 0.5, height: 0.5 }];
+	const asked: string[] = [];
+	vi.stubGlobal("window", {
+		electronAPI: {
+			loadCurrentProjectFile: vi.fn().mockResolvedValue({ success: false }),
+			getCurrentRecordingSession: vi.fn(async () => {
+				asked.push("session");
+				return { success: true, session: { videoPath: "/live.webm", blurredAreas } };
+			}),
+		},
+	});
+	const loading = vi.fn();
+	const applySessionPresentation = vi.fn();
+	useInitialEditorSource({
+		importedMediaPath: "/live.webm",
+		project: {
+			setLoading: loading,
+			setError: vi.fn(),
+			setVideoPath: () => asked.push("video"),
+			setVideoSourcePath: vi.fn(),
+			setCurrentProjectPath: vi.fn(),
+			setLastSavedSnapshot: vi.fn(),
+		},
+		appearance: { setWebcam: vi.fn(), webcam: { sourcePath: null } },
+		timeline: {},
+		smokeConfig: { enabled: false },
+		devConfig: {},
+		resetSourceScopedEditorState: vi.fn(),
+		applySessionPresentation,
+	} as unknown as Parameters<typeof useInitialEditorSource>[0]);
+	hooks.effects[0]();
+	await vi.waitFor(() => expect(loading).toHaveBeenCalledWith(false));
+	expect(applySessionPresentation).toHaveBeenCalledExactlyOnceWith({ blurredAreas });
+	expect(asked).toEqual(["session", "video"]);
+});
+
 it("leaves renderer state and active transcription untouched when the native session changed", async () => {
 	const commitCheckpointMedia = vi.fn(() => false);
 	vi.stubGlobal("window", {

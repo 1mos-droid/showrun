@@ -17,14 +17,26 @@ import {
 
 let stopTracking: (() => void) | null = null;
 let frameLookup = 0;
+let onWindowClosed: (() => void) | null = null;
+
+/** Tells when the window that is shared on Hyprland was closed. One listener at a time. */
+export function listenToClosedShare(listener: (() => void) | null) {
+	onWindowClosed = listener;
+}
 
 export function startPortalShareTracking() {
 	stopPortalShareTracking();
 	const share = portalShare;
 	if (!share) return;
-	stopTracking = trackHyprlandShare(share, (rect) => {
-		if (portalShare === share) setPortalShareRect(rect);
-	});
+	stopTracking = trackHyprlandShare(
+		share,
+		(rect) => {
+			if (portalShare === share) setPortalShareRect(rect);
+		},
+		() => {
+			if (portalShare === share) onWindowClosed?.();
+		},
+	);
 }
 
 export function stopPortalShareTracking() {

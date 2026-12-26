@@ -32,7 +32,7 @@ import { formatPlayheadTime } from "./core/time";
 import type { AudioPeaksData } from "./core/timelineTypes";
 import { getZoomDisplaySpan, getZoomResizeSpan } from "./core/zoomPresentation";
 import { getSiblingSpans, resolveDragEnd, resolveResizeEnd } from "./dnd/engine";
-import glassStyles from "./ItemGlass.module.css";
+import styles from "./Item.module.css";
 
 interface ItemProps {
 	clipPresentation?: ClipPresentation[];
@@ -401,7 +401,6 @@ export default function Item({
 	const isClip = variant === "clip";
 	const isSpeed = variant === "speed";
 	const isAudio = variant === "audio";
-	const isCaption = variant === "caption";
 	const audioSummary = isAudio
 		? `${typeof children === "string" ? children : te("clip", "Clip")} · ${timeLabel}`
 		: undefined;
@@ -409,20 +408,6 @@ export default function Item({
 	const rawClipSpeedLabel = isClip ? formatClipSpeedLabel(speedValue ?? 1) : null;
 	const clipSpeedLabel = rawClipSpeedLabel ? `${formatNumber(speedValue ?? 1)}x` : null;
 	const SpeedIcon = (speedValue ?? 1) < 1 ? GiTortoise : (speedValue ?? 1) > 1 ? GiRabbit : Gauge;
-
-	const glassClass = isZoom
-		? glassStyles.glassBlue
-		: isTrim
-			? glassStyles.glassRed
-			: isClip
-				? glassStyles.glassCyan
-				: isSpeed
-					? glassStyles.glassAmber
-					: isAudio
-						? glassStyles.glassDarkGreen
-						: isCaption
-							? glassStyles.glassCaption
-							: glassStyles.glassYellow;
 
 	const handleSelect = (event: React.PointerEvent) => {
 		if (event.button !== 0 || (event.ctrlKey && navigator.platform.startsWith("Mac"))) return;
@@ -487,12 +472,14 @@ export default function Item({
 			>
 				<div
 					className={cn(
-						glassClass,
+						styles.block,
+						styles[variant],
 						"timeline-block w-full flex items-center justify-center gap-1.5 relative",
-						isSelected && glassStyles.selected,
-						embedded && glassStyles.embeddedCaption,
+						isSelected && "showrun-viewfinder",
+						embedded && styles.embeddedCaption,
 						isClip ? "overflow-visible" : "overflow-hidden",
 					)}
+					data-viewfinder="small"
 					style={{
 						height: "85%",
 						minHeight: embedded ? 18 : 22,
@@ -515,9 +502,9 @@ export default function Item({
 					{(!isClip || showStartTrimMarker) && (
 						<div
 							className={cn(
-								glassStyles.zoomEndCap,
-								glassStyles.left,
-								isClip && glassStyles.clipHandle,
+								styles.zoomEndCap,
+								styles.left,
+								isClip && styles.clipHandle,
 							)}
 							style={{
 								cursor: "col-resize",
@@ -533,11 +520,7 @@ export default function Item({
 						/>
 					)}
 					<div
-						className={cn(
-							glassStyles.zoomEndCap,
-							glassStyles.right,
-							isClip && glassStyles.clipHandle,
-						)}
+						className={cn(styles.zoomEndCap, styles.right, isClip && styles.clipHandle)}
 						style={{
 							cursor: "col-resize",
 							pointerEvents: isClip ? "none" : "auto",
@@ -585,7 +568,7 @@ export default function Item({
 							timelineEndMs={displaySpan.end}
 							gain={waveformGain}
 							normalize={waveformNormalize}
-							className={glassStyles.audioWaveform}
+							className={styles.audioWaveform}
 							strokeColor="#246339"
 						/>
 					)}
@@ -596,7 +579,7 @@ export default function Item({
 						</div>
 					)}
 					{isClip && (
-						<span data-clip-duration className={glassStyles.clipDuration}>
+						<span data-clip-duration className={styles.clipDuration}>
 							{durationLabel}
 						</span>
 					)}
@@ -610,8 +593,8 @@ export default function Item({
 					) : isAudio ? (
 						<div
 							className={cn(
-								glassStyles.blockLabel,
-								audioPeaks && glassStyles.audioWaveformLabel,
+								styles.blockLabel,
+								audioPeaks && styles.audioWaveformLabel,
 							)}
 							title={audioSummary}
 						>
@@ -627,11 +610,9 @@ export default function Item({
 										: `${typeof children === "string" ? children : te("clip", "Clip")} · ${timeLabel}`
 								}
 								className={cn(
-									"relative z-10 flex max-w-full items-center justify-center gap-1 px-1 text-[11px] font-medium text-black/70 dark:text-white/90 select-none overflow-hidden",
-									(isClip || isSpeed) && glassStyles.speedBadge,
-									isClip &&
-										"rounded bg-black/65 px-2 py-1 text-white dark:text-white",
-									(isZoom || embedded) && "text-white dark:text-white",
+									"relative z-10 flex max-w-full items-center justify-center gap-1 px-1 text-[11px] font-medium select-none overflow-hidden",
+									(isClip || isSpeed) && styles.speedBadge,
+									isClip && "rounded bg-black/65 px-2 py-1 text-white",
 									embedded && "w-full justify-start px-2",
 								)}
 							>
@@ -642,17 +623,14 @@ export default function Item({
 											className="speed-icon size-3.5 shrink-0"
 										/>
 										<span
-											className={cn(
-												"whitespace-nowrap",
-												glassStyles.speedValue,
-											)}
+											className={cn("whitespace-nowrap", styles.speedValue)}
 										>
 											{clipSpeedLabel}
 										</span>
 									</>
 								) : isZoom ? (
 									<span className="zoom-description flex min-w-0 items-center justify-center gap-1 leading-none">
-										<span className="zoom-title max-w-full truncate text-xs font-medium text-white/25">
+										<span className="zoom-title max-w-full truncate text-xs font-medium opacity-70">
 											{zoomTitle}
 										</span>
 										<span className="zoom-details flex min-w-0 max-w-full items-center gap-1 text-sm font-normal leading-none">
@@ -688,10 +666,7 @@ export default function Item({
 											<MessageSquare className="size-3 shrink-0" />
 										)}
 										<span
-											className={cn(
-												"truncate",
-												isSpeed && glassStyles.speedValue,
-											)}
+											className={cn("truncate", isSpeed && styles.speedValue)}
 										>
 											{isTrim
 												? te("trim", "Trim")

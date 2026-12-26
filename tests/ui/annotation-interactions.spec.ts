@@ -1,26 +1,8 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { installDesktopBridge } from "./bridge";
+import { addAnnotation as add, openFilm } from "./annotations";
 
-test.beforeEach(async ({ page }) => {
-	await installDesktopBridge(page, "filmstrip.mp4");
-	await page.goto("/?windowType=editor");
-	await expect(
-		page
-			.getByRole("toolbar", { name: "Annotation tools" })
-			.getByRole("button", { name: "Text", exact: true }),
-	).toBeEnabled({ timeout: 20000 });
-	await expect(page.locator("[data-preview-overlay]")).toBeVisible({ timeout: 20000 });
-});
+test.beforeEach(({ page }) => openFilm(page));
 
-async function add(page: Page, tool = "Text") {
-	await page
-		.getByRole("toolbar", { name: "Annotation tools" })
-		.getByRole("button", { name: tool, exact: true })
-		.click();
-	const item = page.locator("[data-annotation-id]").last();
-	await expect(item).toBeVisible();
-	return item;
-}
 async function drag(page: Page, locator: Locator, dx: number, dy: number) {
 	const box = (await locator.boundingBox())!;
 	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
@@ -192,6 +174,7 @@ test("font-size panel scales the authored box around its top center and undoes o
 		.getByRole("button", { name: "32 Select option", exact: true })
 		.click();
 	await page.getByRole("option", { name: /^64(?:px)?$/ }).click();
+	await page.mouse.move(0, 0);
 	await expect
 		.poll(async () => (await item.boundingBox())!.width)
 		.toBeGreaterThan(before.width * 1.9);

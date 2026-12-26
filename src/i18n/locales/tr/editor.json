@@ -92,8 +92,6 @@
 		"skipBack": "Geri Atla",
 		"skipForward": "İleri Atla",
 		"muteUnmute": "Sesi Kapat/Aç",
-		"volume": "Önizleme sesi",
-		"seek": "Oynatma konumu",
 		"proxy": {
 			"label": "Proxy",
 			"source": "Orijinal",
@@ -166,38 +164,6 @@
 		"modern": "Modern",
 		"clean": "Sade"
 	},
-	"format": {
-		"mp4Video": "MP4 Videosu",
-		"mp4Description": "Yüksek kaliteli video dosyası",
-		"gifAnimation": "GIF Animasyonu",
-		"gifDescription": "Paylaşım için hareketli görsel",
-		"title": "Dışa aktarma biçimi"
-	},
-	"gifOptions": {
-		"frameRate": "Kare Hızı",
-		"outputSize": "Çıktı Boyutu",
-		"outputDimensions": "Çıktı: {{width}} × {{height}}px",
-		"loopAnimation": "Sürekli Döngü",
-		"loopDescription": "GIF sürekli oynatılacaktır"
-	},
-	"tutorial": {
-		"howTrimmingWorks": "Kırpma nasıl çalışır",
-		"title": "Kırpma Nasıl Çalışır",
-		"understanding": "Videonuzun istenmeyen bölümlerini nasıl keseceğinizi öğrenin.",
-		"descriptionP1": "Kırpma aracı, videonuzdan çıkarmak istediğiniz bölümleri",
-		"descriptionRemove": "kaldırarak",
-		"descriptionP2": "çalışır.",
-		"descriptionP3": "Kırmızı kırpma bölümünün kapsadığı herhangi bir zaman dilimi, dışa aktardığınızda kesilip atılacaktır.",
-		"visualExample": "Görsel Örnek",
-		"removed": "KALDIRILDI",
-		"kept": "Korundu",
-		"finalVideo": "Son Video",
-		"part": "Bölüm {{number}}",
-		"addTrimStep": "1. Kırpma Ekle",
-		"addTrimDesc": "Kaldırılacak bir bölümü işaretlemek için T tuşuna basın veya makas simgesine tıklayın.",
-		"adjustStep": "2. Ayarla",
-		"adjustDesc": "Tam olarak kesmek istediğiniz alanı kapsayacak şekilde kırmızı bölgenin kenarlarını sürükleyin."
-	},
 	"feedback": {
 		"trigger": "Geri Bildirim",
 		"title": "Geri bildirim ve iletişim",
@@ -206,17 +172,6 @@
 		"xLabel": "X",
 		"reportIssue": "Sorun bildir / geri bildirim gönder",
 		"openFailed": "Bağlantı açılamadı."
-	},
-	"keyboardShortcuts": {
-		"trigger": "Kısayollar",
-		"title": "Klavye Kısayolları",
-		"description": "Zaman çizelgesi ve düzenleyici kontrolleri için hızlı referans.",
-		"customizeTooltip": "Kısayolları özelleştir",
-		"customize": "Özelleştir",
-		"panTimeline": "Zaman Çizelgesini Kaydır",
-		"zoomTimeline": "Zaman Çizelgesini Yakınlaştır",
-		"cycleAnnotations": "Açıklamalar Arasında Geç",
-		"tab": "Sekme"
 	},
 	"actions": {
 		"saveAgain": "Tekrar Kaydet",

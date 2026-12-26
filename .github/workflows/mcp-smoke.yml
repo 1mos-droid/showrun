@@ -54,6 +54,16 @@ jobs:
       - name: Build the app
         if: ${{ !cancelled() }}
         run: npx vite build --config vite.config.ts && npm run normalize:electron-main-cjs
+      - name: Go live with a real app
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          SHOWRUN_DESKTOP_CONTROL_TEST: "1"
+          SHOWRUN_DESKTOP_CONTROL_OUT: desktop-control-results
+        run: |
+          run=(node --test tests/desktop-control/live.native.test.mjs)
+          if [[ "$RUNNER_OS" == "Linux" ]]; then run=(tests/desktop-control/on-hidden-screen.sh "${run[@]}"); fi
+          "${run[@]}"
       - name: Shoot a demo again
         if: ${{ !cancelled() }}
         shell: bash

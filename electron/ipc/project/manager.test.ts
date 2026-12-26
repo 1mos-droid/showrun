@@ -462,6 +462,23 @@ describe("local media path policy", () => {
 		await expect(resolveApprovedLocalMediaPath(symlinkInsideUserData)).resolves.toBeNull();
 	});
 
+	it("reads its own files when its folder is reached through a link", async () => {
+		const elsewhere = path.join(tempRoot, "OtherDisk");
+		await fs.rm(userDataPath, { recursive: true });
+		await fs.mkdir(elsewhere);
+		await fs.symlink(elsewhere, userDataPath, "junction");
+		await fs.writeFile(path.join(elsewhere, "take.mp4"), "media");
+		await fs.writeFile(path.join(tempRoot, "beside.mp4"), "secret");
+
+		const { isAllowedLocalReadPath, resolveApprovedLocalMediaPath } = await import("./manager");
+		const file = path.join(userDataPath, "take.mp4");
+		expect(isAllowedLocalReadPath(file)).toBe(true);
+		await expect(resolveApprovedLocalMediaPath(file)).resolves.toBe(
+			path.join(elsewhere, "take.mp4"),
+		);
+		expect(isAllowedLocalReadPath(path.join(tempRoot, "beside.mp4"))).toBe(false);
+	});
+
 	it("rejects cached source-only posters so the renderer can include saved padding", async () => {
 		const png = Buffer.alloc(24);
 		Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(png);

@@ -35,6 +35,8 @@ export function ChoiceGroup({
 			aria-label={props["aria-label"]}
 			selectionMode="single"
 			disallowEmptySelection={!allowDeselect}
+			// Otherwise the group keeps the key to itself, and no dialog around it closes.
+			escapeKeyBehavior="none"
 			selectedKeys={value ? [value] : []}
 			onSelectionChange={(keys) => {
 				if (keys !== "all") {

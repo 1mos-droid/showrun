@@ -1,5 +1,19 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
+
+/** Where the heading stands once it has slid in. */
+async function restingY(heading: Locator) {
+	await expect
+		.poll(() =>
+			heading.evaluate(
+				(element) =>
+					new DOMMatrixReadOnly(getComputedStyle(element.closest("[style]")!).transform)
+						.isIdentity,
+			),
+		)
+		.toBe(true);
+	return (await heading.boundingBox())!.y;
+}
 
 for (const [width, height] of [
 	[760, 760],
@@ -37,7 +51,7 @@ for (const [width, height] of [
 				)
 				.toBe(true);
 			await expect(tour.getByPlaceholder("you@example.com")).toBeVisible();
-			const initialHeading = (await tour.getByRole("heading", { level: 2 }).boundingBox())!;
+			const initialHeading = await restingY(tour.getByRole("heading", { level: 2 }));
 			if (reducedMotion === "no-preference")
 				await tour.screenshot({ path: test.info().outputPath("account.png") });
 			const initialFrame = await artwork.evaluate((element) => {
@@ -99,10 +113,8 @@ for (const [width, height] of [
 			).toBeEnabled();
 			const loadedHeight = await artwork.evaluate((element) => element.clientHeight);
 			expect(Math.abs(loadedHeight - loadingHeight)).toBeLessThanOrEqual(1);
-			const permissionHeading = (await tour
-				.getByRole("heading", { level: 2 })
-				.boundingBox())!;
-			expect(Math.abs(permissionHeading.y - initialHeading.y)).toBeLessThanOrEqual(1);
+			const permissionHeading = await restingY(tour.getByRole("heading", { level: 2 }));
+			expect(Math.abs(permissionHeading - initialHeading)).toBeLessThanOrEqual(1);
 			if (reducedMotion === "no-preference") {
 				await tour.screenshot({ path: test.info().outputPath(`permissions-${width}.png`) });
 			}

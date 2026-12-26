@@ -9,6 +9,7 @@ import { I18nProvider } from "@/contexts/I18nContext";
 import { type CloudBillingInterval, parseCloudBillingCatalog } from "@/types/cloudBilling";
 import "@/lib/uiMotion";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 const catalog = parseCloudBillingCatalog({
 	success: true,

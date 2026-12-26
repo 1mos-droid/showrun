@@ -117,13 +117,13 @@ test("a wallpaper image that never responds falls back and leaves a support diag
 test("an unresponsive cursor image does not hold export at zero frames", async ({ page }) => {
 	test.setTimeout(40_000);
 	let cursorRequested = false;
-	await page.route("**/cursors/macos/ibeamstroke-1__50-50.svg", () => {
+	await page.route("**/cursors/tahoe/notallowed-1__23-0.svg", () => {
 		cursorRequested = true;
 	});
 	await page.route("**/tests/ui/wasm/web-demuxer.wasm", (route) =>
 		route.fulfill({ path: "public/wasm/web-demuxer.wasm", contentType: "application/wasm" }),
 	);
-	await page.goto("/tests/ui/modern-video-export.html");
+	await page.goto("/tests/ui/modern-video-export.html?cursor");
 	await page.getByRole("button", { name: "Export real MP4", exact: true }).click();
 	const report = page.locator("#result");
 	await expect.poll(() => cursorRequested).toBe(true);

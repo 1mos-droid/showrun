@@ -26,7 +26,6 @@ export interface SettingsPanelProps {
 	accountUser?: User | null;
 	wallpaperAccess?: { token?: string; onSignIn: () => void };
 	onShowOnboarding?: () => void;
-	hideAppearance?: boolean;
 	advanced?: boolean;
 	panelMode?: "editor" | "background";
 	wallpaperGalleryEnabled?: boolean;

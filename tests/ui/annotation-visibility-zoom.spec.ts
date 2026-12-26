@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { addAnnotation } from "./annotations";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
 test("preview zoom keeps rendering while a modern MP4 export is active", async ({ page }) => {
@@ -96,10 +97,7 @@ test("new text and masks stay inside the visible preview during a corner-focused
 	await page.mouse.click(clip.x + clip.width * 0.5, row.y - 8);
 	await expect(page.getByTestId("playhead-cap")).toHaveAttribute("aria-label", "Playhead 3.0s");
 	for (const [index, tool] of ["Text", "Mask"].entries()) {
-		await page
-			.getByRole("toolbar", { name: "Annotation tools" })
-			.getByRole("button", { name: tool, exact: true })
-			.click();
+		await addAnnotation(page, tool);
 		const item = page.locator("[data-annotation-id]").nth(index);
 		await expect(item).toBeVisible();
 		const frame = (await page.locator(".editor-preview-frame").boundingBox())!;

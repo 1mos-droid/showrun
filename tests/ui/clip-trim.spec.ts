@@ -65,6 +65,17 @@ test("the ghost head curves below the playhead without shifting the hover time",
 	}
 });
 
+test("quick clicks on the timeline all reach the preview", async ({ page }) => {
+	const box = (await clip(page).locator(".timeline-block").boundingBox())!;
+	const video = page.locator('video[aria-hidden="true"]');
+	for (const at of [0.5, 0.3, 0.7, 0.2, 0.4]) {
+		await page.mouse.click(box.x + box.width * at, box.y - 8);
+		await page.mouse.move(0, 0);
+		await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.seeking)).toBe(false);
+		expect(await playheadMs(page)).toBeCloseTo(6000 * at, -2);
+	}
+});
+
 test("the expanded playhead pill stays attached at both timeline edges", async ({ page }) => {
 	const cap = page.getByTestId("playhead-cap");
 	const line = page.getByTestId("timeline-playhead").locator(":scope > div");
@@ -106,8 +117,8 @@ test("the expanded playhead pill stays attached at both timeline edges", async (
 		await expect(zero).toHaveCSS("clip-path", "none");
 		await expect(end).toHaveCSS("clip-path", "none");
 		expect(pill.y).toBeCloseTo(rulerBounds.y, 0);
-		expect(firstTick.y - rulerBounds.y).toBeCloseTo(8, 0);
-		expect(zeroBounds.y - rulerBounds.y).toBeCloseTo(14, 0);
+		expect(firstTick.y - rulerBounds.y).toBeCloseTo(4, 0);
+		expect(zeroBounds.y - rulerBounds.y).toBeCloseTo(10, 0);
 	};
 
 	await expect(cap).toHaveAttribute("aria-label", "Playhead 0.0s");

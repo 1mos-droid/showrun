@@ -760,7 +760,7 @@ export function RecordlySignInDialog({
 								variant="ghost"
 								aria-label={ot("closeWindow")}
 								onPress={onWindowClose}
-								className="onboarding-window-close absolute end-2 top-2 z-40 size-8 min-w-0 rounded-full bg-background/80"
+								className="onboarding-window-close absolute end-2 top-2 z-40 size-8 min-w-0 rounded-md bg-background/80"
 							>
 								<X size={16} aria-hidden="true" />
 							</Button>
@@ -770,7 +770,7 @@ export function RecordlySignInDialog({
 									aria-label={t("common.actions.close")}
 									className={
 										onboarding
-											? "end-2 top-2 z-40 size-8 min-w-0 rounded-full bg-background/80"
+											? "end-2 top-2 z-40 size-8 min-w-0 rounded-md bg-background/80"
 											: "z-20"
 									}
 								/>

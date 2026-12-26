@@ -987,8 +987,14 @@ interface Window {
 				preserveProjectPath?: boolean;
 				hideOverlayCursorByDefault?: boolean;
 				captureSourceKind?: "screen" | "window";
+				/** What was blurred while the take was live. */
+				blurredAreas?: import("../src/shared/blurredAreas").BlurredArea[];
 			},
-		) => Promise<{ success: boolean; webcamPath: string | null }>;
+		) => Promise<{
+			success: boolean;
+			webcamPath: string | null;
+			blurredAreas?: import("../src/shared/blurredAreas").BlurredArea[];
+		}>;
 		setCurrentRecordingSession: (
 			session: {
 				videoPath: string;
@@ -1009,6 +1015,8 @@ interface Window {
 				captureSourceKind?: "screen" | "window";
 				/** The built-in phone the take was recorded on. */
 				phoneDevice?: string;
+				/** What was blurred while the take was live. */
+				blurredAreas?: import("../src/shared/blurredAreas").BlurredArea[];
 			};
 		}>;
 		getCurrentVideoPath: () => Promise<{ success: boolean; path?: string }>;
@@ -1291,6 +1299,7 @@ interface Window {
 			enabled?: boolean,
 		) => Promise<import("../src/shared/desktopControl").DesktopControlStatus>;
 		shootAgain?: import("../src/shared/shootAgain").ShootAgainApi;
+		live: import("../src/shared/live").LiveApi;
 		takeSteps?: import("../src/shared/takeSteps").TakeStepsApi;
 		exportFolder?: import("../src/shared/exportFolder").ExportFolderApi;
 		agentSettings?: (

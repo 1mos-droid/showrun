@@ -16,6 +16,7 @@ import { useScopedT } from "../../contexts/I18nContext";
 import { useMicrophoneDevices } from "../../hooks/useMicrophoneDevices";
 import { useScreenRecorder } from "../../hooks/useScreenRecorder";
 import { useVideoDevices } from "../../hooks/useVideoDevices";
+import { orderLive, useLive } from "../live/useLive";
 import { Button } from "../ui/button";
 import { CountdownDelayIcon } from "./CountdownDelayIcon";
 import { HudInteractionContext } from "./contexts/HudInteractionContext";
@@ -32,6 +33,7 @@ import { useRecordingTimer } from "./hooks/useRecordingTimer";
 import { useWebcamPreviewOverlay } from "./hooks/useWebcamPreviewOverlay";
 import { getHudInteractiveBounds } from "./hudMousePassthrough";
 import styles from "./LaunchWindow.module.css";
+import { LiveControls } from "./LiveControls";
 import { MarqueeText } from "./MarqueeText";
 import { CountdownPopover } from "./popovers/CountdownPopover";
 import {
@@ -91,6 +93,8 @@ function LaunchWindowContent() {
 	const captureT = useScopedT("capture");
 	const { openId } = useLaunchPopoverCoordinator();
 	const [discarding, setDiscarding] = useState(false);
+	const live = useLive();
+	const isLive = live.phase !== "off";
 
 	const {
 		recording,
@@ -208,7 +212,8 @@ function LaunchWindowContent() {
 		dragX11Window,
 	});
 
-	const useRecordingShape = dragX11Window && (recording || restarting || finalizing);
+	const useRecordingShape =
+		dragX11Window && (recording || restarting || finalizing || live.phase === "onAir");
 	useEffect(() => {
 		let lastReportKey: string | null = null;
 		let pendingFrame: number | null = null;
@@ -278,7 +283,7 @@ function LaunchWindowContent() {
 	const pickerPending = useRef(false);
 	const [isPickerPending, setIsPickerPending] = useState(false);
 	const [sourceReady, setSourceReady] = useState(false);
-	const handlePickOnScreen = useCallback(async () => {
+	const pickOnScreen = useCallback(async () => {
 		if (pickerPending.current || recording || finalizing) return false;
 		pickerPending.current = true;
 		setIsPickerPending(true);
@@ -289,11 +294,8 @@ function LaunchWindowContent() {
 			const result = await window.electronAPI.pickCaptureTarget();
 			const source = result.success && !result.canceled ? result.source : undefined;
 			if (source) syncSelectedSource(source);
-			if (result.message && !result.canceled) {
-				if (result.success) toast.info(result.message);
-				else toast.error(result.message);
-			}
-			return Boolean(source);
+			if (result.message && !result.canceled && !result.success) toast.error(result.message);
+			return source && result;
 		} catch {
 			toast.error(captureT("pickerError"));
 			return false;
@@ -312,6 +314,27 @@ function LaunchWindowContent() {
 		beginInteractiveHudAction,
 		syncSelectedSource,
 	]);
+	const handlePickOnScreen = async () => {
+		const picked = await pickOnScreen();
+		if (picked && picked.message) toast.info(picked.message);
+		return Boolean(picked);
+	};
+
+	const shareLive = useCallback(async () => {
+		const isPicked = await pickOnScreen();
+		// Nobody has seen anything yet, so without a choice it ends here.
+		if (isPicked) await orderLive({ do: "share" });
+		else if ((await orderLive({ do: "status" })).phase === "choosing")
+			await orderLive({ do: "stop" });
+	}, [pickOnScreen]);
+	const isChoosingLive = live.phase === "choosing";
+	const choosingLive = useRef(false);
+	useEffect(() => {
+		if (isChoosingLive === choosingLive.current) return;
+		choosingLive.current = isChoosingLive;
+		if (isChoosingLive) void shareLive();
+	}, [isChoosingLive, shareLive]);
+
 	const recordAfterPickingSource = async () => {
 		if (!(await handlePickOnScreen())) return;
 		const recordingPlatform =
@@ -575,9 +598,16 @@ function LaunchWindowContent() {
 
 	const useNativeHudBarDrag =
 		!dragX11Window && (platform === "linux" || hudOverlayMousePassthroughSupported === false);
+	const hudState = isLive
+		? live.phase
+		: finalizing && !restarting
+			? "finalizing"
+			: recording || restarting
+				? "recording"
+				: "idle";
 	const finishHudTransition = useHudStateTransition(
 		hudBarRef,
-		finalizing && !restarting ? "finalizing" : recording || restarting ? "recording" : "idle",
+		hudState,
 		showRecordingWebcamPreview,
 	);
 
@@ -596,6 +626,7 @@ function LaunchWindowContent() {
 				data-hud-surface
 				onPointerDownCapture={finishHudTransition}
 				data-hud-dragging={isHudDragging}
+				data-recording-state={paused ? "paused" : hudState}
 				className={`${styles.bar} ${styles.recordingBar} ${useNativeHudBarDrag ? styles.electronDrag : ""} launch-theme dark pointer-events-auto`}
 				onPointerDown={
 					showRecordingWebcamPreview || useNativeHudBarDrag
@@ -620,6 +651,12 @@ function LaunchWindowContent() {
 								<Spinner size="sm" />
 								{captureT("finishingRecording", "Finishing recording…")}
 							</div>
+						) : isLive ? (
+							<LiveControls
+								status={live}
+								isChoosing={isPickerPending}
+								onChoose={() => void shareLive()}
+							/>
 						) : recording || restarting ? (
 							recordingControls
 						) : (

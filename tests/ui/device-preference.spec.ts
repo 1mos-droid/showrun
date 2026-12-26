@@ -13,6 +13,11 @@ for (const webcamEnabled of [true, false]) {
 			const writes: string[] = [];
 			Object.assign(window, { __testCameraWrites: writes });
 			window.electronAPI.getEditorMode = async () => true;
+			window.electronAPI.getMediaPermissionStatus = async () => ({
+				success: true,
+				microphone: "granted",
+				camera: "granted",
+			});
 			window.electronAPI.getRecordingPreferences = async () => ({
 				success: true,
 				microphoneEnabled: false,
@@ -43,16 +48,14 @@ for (const webcamEnabled of [true, false]) {
 			});
 		});
 		await page.goto("/?windowType=hud-overlay");
-		await page
-			.getByRole("button", {
-				name: "Camera settings",
-				exact: true,
-			})
-			.click();
+		const settings = page.getByRole("button", { name: "Camera settings", exact: true });
+		await settings.click();
 		const camera = page.getByRole("button", { name: "Saved external camera", exact: true });
 		await expect(camera).toBeVisible();
-		if (webcamEnabled) await expect(camera).toHaveAttribute("aria-pressed", "true");
-		else await camera.click();
+		if (!webcamEnabled) {
+			await camera.click();
+			await settings.click();
+		}
 		await expect(camera).toHaveAttribute("aria-pressed", "true");
 		await expect(
 			page.getByRole("button", { name: "Built-in camera", exact: true }),

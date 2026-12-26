@@ -8,7 +8,8 @@ import { isWebcamCompanionRecordingPath } from "./storagePath";
 
 export const MAX_RECORDING_CHUNK_BYTES = 8 * 1024 * 1024;
 const MAX_PENDING_BYTES = 32 * 1024 * 1024;
-const MAX_OWNER_STREAMS = 4;
+/** Live mode keeps a file open for every window it showed, until someone stops it. */
+const MAX_OWNER_STREAMS = 16;
 
 type RecordingFileStream = {
 	cursor?: { samples: CursorTelemetryPoint[]; seal: () => void };

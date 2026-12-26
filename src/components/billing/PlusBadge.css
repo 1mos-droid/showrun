@@ -57,7 +57,7 @@
 .plus-badge.plus-badge--button {
 	height: 36px;
 	padding: 0 14px;
-	border-radius: 12px;
+	border-radius: var(--radius);
 	font-size: 13px;
 }
 
@@ -79,8 +79,7 @@
 	left: 50%;
 	transform: translateX(-50%);
 	border: 1.5px solid var(--background, #fff);
-	border-radius: 999px;
-	corner-shape: round;
+	border-radius: var(--radius);
 	font-size: 8px;
 	pointer-events: none;
 }

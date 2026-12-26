@@ -7,6 +7,7 @@ import { useDashboardModel } from "@/components/video-editor/dashboard/useDashbo
 import type { ProjectLibraryEntry } from "@/components/video-editor/ProjectBrowserDialog";
 import { I18nProvider } from "@/contexts/I18nContext";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 const thumbnail = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="120"><rect width="160" height="120" fill="#007aff"/><rect x="20" y="20" width="120" height="80" rx="8" fill="#ffffff"/></svg>')}`;
 const day = 86400000;

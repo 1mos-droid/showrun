@@ -17,7 +17,7 @@ prod(updatePlacementTitle, async ({ page }) => {
 			.boundingBox();
 		const button = header.getByRole("button", { name: "Update available", exact: true });
 		await expect(button).toBeVisible();
-		await expect(button).toHaveClass(/button--danger/);
+		await expect(button).toHaveClass(/button--secondary/);
 		const bounds = await button.boundingBox();
 		const frame = await header.boundingBox();
 		expect(bounds!.x).toBeGreaterThanOrEqual(preceding!.x + preceding!.width);
@@ -40,7 +40,7 @@ prod(updatePlacementTitle, async ({ page }) => {
 		exact: true,
 	});
 	const upgrade = homeHeader.getByRole("button", { name: "Upgrade", exact: true });
-	await expect(homeUpdate).toHaveClass(/button--danger/);
+	await expect(homeUpdate).toHaveClass(/button--secondary/);
 	const updateBox = (await homeUpdate.boundingBox())!;
 	const upgradeBox = (await upgrade.boundingBox())!;
 	expect(updateBox.x + updateBox.width).toBeLessThanOrEqual(upgradeBox.x);

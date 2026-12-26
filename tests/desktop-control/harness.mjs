@@ -93,10 +93,15 @@ export async function startTaskbook(dir, settings = {}) {
 	throw new Error("Taskbook's window never came up");
 }
 
-/** Runs one of the bundled Electron programs to its end. */
-export async function runElectron(file, env, { profile, timeout }) {
-	await run(electron, [`--user-data-dir=${profile}`, file, ...flags], {
-		env: electronEnv(env),
-		timeout,
-	});
+/** How to start one of the bundled Electron programs. */
+export const electronProgram = (file, env, profile) => ({
+	command: electron,
+	args: [`--user-data-dir=${profile}`, file, ...flags],
+	env: electronEnv(env),
+});
+
+/** Runs one of them to its end. */
+export async function runElectron(file, extra, { profile, timeout }) {
+	const { command, args, env } = electronProgram(file, extra, profile);
+	await run(command, args, { env, timeout });
 }

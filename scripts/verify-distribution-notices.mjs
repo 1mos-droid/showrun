@@ -53,7 +53,6 @@ export function verifyPackagedDistributionNotices(resourcesDir, binaryPath) {
 		"assets/fonts/geist/OFL.txt",
 		"assets/fonts/geist-mono/OFL.txt",
 		"assets/fonts/inter/OFL.txt",
-		"assets/fonts/open-runde/LICENSE.txt",
 		"assets/mcp/NOTICES.txt",
 		"assets/fonts/tiktok-sans/OFL.txt",
 		"native/sherpa-onnx/LICENSE",

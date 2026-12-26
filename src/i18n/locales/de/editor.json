@@ -92,8 +92,6 @@
 		"skipBack": "Zurück springen",
 		"skipForward": "Vorwärts springen",
 		"muteUnmute": "Stummschalten/Stummschaltung aufheben",
-		"volume": "Vorschaulautstärke",
-		"seek": "Wiedergabeposition",
 		"proxy": {
 			"label": "Proxy",
 			"source": "Original",
@@ -166,38 +164,6 @@
 		"modern": "Modern",
 		"clean": "Klar"
 	},
-	"format": {
-		"mp4Video": "MP4-Video",
-		"mp4Description": "Hochwertige Videodatei",
-		"gifAnimation": "GIF-Animation",
-		"gifDescription": "Animiertes Bild zum Teilen",
-		"title": "Exportformat"
-	},
-	"gifOptions": {
-		"frameRate": "Bildfrequenz",
-		"outputSize": "Ausgabegröße",
-		"outputDimensions": "Ausgabe: {{width}} × {{height}}px",
-		"loopAnimation": "Animation wiederholen",
-		"loopDescription": "GIF wird kontinuierlich abgespielt"
-	},
-	"tutorial": {
-		"howTrimmingWorks": "So funktioniert das Zuschneiden",
-		"title": "So funktioniert das Zuschneiden",
-		"understanding": "So schneiden Sie unerwünschte Teile aus Ihrem Video heraus.",
-		"descriptionP1": "Das Trimm-Werkzeug funktioniert, indem Sie die Segmente definieren, die Sie",
-		"descriptionRemove": "entfernen",
-		"descriptionP2": "aus Ihrem Video",
-		"descriptionP3": "Jeder Teil der Zeitleiste, der von einem roten Trimm-Segment abgedeckt ist, wird beim Exportieren herausgeschnitten.",
-		"visualExample": "Visuelles Beispiel",
-		"removed": "ENTFERNT",
-		"kept": "Beibehalten",
-		"finalVideo": "Endgültiges Video",
-		"part": "Teil {{number}}",
-		"addTrimStep": "1. Trimmen hinzufügen",
-		"addTrimDesc": "Drücken Sie T oder klicken Sie auf das Scheren-Symbol, um einen Abschnitt zum Entfernen zu markieren.",
-		"adjustStep": "2. Anpassen",
-		"adjustDesc": "Ziehen Sie die Ränder des roten Bereichs, um genau den Bereich abzudecken, den Sie herausschneiden möchten."
-	},
 	"feedback": {
 		"trigger": "Feedback",
 		"title": "Feedback & Kontakt",
@@ -206,17 +172,6 @@
 		"xLabel": "X",
 		"reportIssue": "Problem melden / Feedback senden",
 		"openFailed": "Link konnte nicht geöffnet werden."
-	},
-	"keyboardShortcuts": {
-		"trigger": "Tastenkombinationen",
-		"title": "Tastenkombinationen",
-		"description": "Kurzanleitung für die Steuerelemente der Zeitleiste und des Editors.",
-		"customizeTooltip": "Tastenkombinationen anpassen",
-		"customize": "Anpassen",
-		"panTimeline": "Zeitleiste verschieben",
-		"zoomTimeline": "Zeitleiste zoomen",
-		"cycleAnnotations": "Anmerkungen durchlaufen",
-		"tab": "Registerkarte"
 	},
 	"actions": {
 		"saveAgain": "Erneut speichern",

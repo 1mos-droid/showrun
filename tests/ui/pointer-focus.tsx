@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { installPointerFocusGuard } from "@/lib/pointerFocus";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 if (!new URLSearchParams(location.search).has("baseline")) installPointerFocusGuard();
 

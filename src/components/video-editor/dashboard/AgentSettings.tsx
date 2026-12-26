@@ -13,8 +13,8 @@ import { agentClients as clients } from "@/shared/agentClients";
 import type { AgentAction, AgentClient, AgentStatus, Scope } from "@/shared/editorAgent";
 import { AgentPermissions } from "./AgentPermissions";
 import { AgentPicker } from "./AgentPicker";
-import { DesktopControlCard } from "./DesktopControlCard";
 import { notifyAgentSetup, publishAgentChange, subscribeAgentForm } from "./agentSetup";
+import { DesktopControlCard } from "./DesktopControlCard";
 import { type ConfigFormat, formatConnection, formats } from "./mcpConfig";
 
 export function AgentSettings({ inDialog = false }: { inDialog?: boolean }) {

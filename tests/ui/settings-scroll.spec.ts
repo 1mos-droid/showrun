@@ -12,7 +12,7 @@ test("editor sections open at the top after scrolling another section", async ({
 	await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBeGreaterThan(50);
 	await page.getByRole("radio", { name: "Cursor", exact: true }).click();
 	await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBe(0);
-	await expect(page.getByText("Cursor Size", { exact: true })).toBeInViewport();
+	await expect(page.getByRole("grid", { name: "Cursor Style", exact: true })).toBeInViewport();
 	await page.getByRole("radio", { name: "Scene", exact: true }).click();
 	await expect.poll(() => scroller.evaluate((element) => element.scrollTop)).toBe(0);
 	await expect(page.getByRole("button", { name: "Add wallpaper", exact: true })).toBeInViewport();
@@ -28,6 +28,7 @@ for (const width of [1200, 420]) {
 		page,
 	}) => {
 		await page.setViewportSize({ width, height: 720 });
+		await page.emulateMedia({ reducedMotion: "reduce" });
 		await installDesktopBridge(page);
 		await page.goto("/?windowType=editor");
 		await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -53,7 +54,7 @@ for (const width of [1200, 420]) {
 		await settings.getByRole("tab", { name: "General", exact: true }).click();
 		await expect.poll(() => panel.evaluate((element) => element.scrollTop)).toBe(0);
 		await expect(
-			settings.getByRole("radiogroup", { name: "Appearance", exact: true }),
+			settings.getByRole("grid", { name: "Appearance", exact: true }),
 		).toBeInViewport();
 	});
 }

@@ -10,7 +10,6 @@ import { SettingsRow } from "../SettingsRow";
 import { SettingsCategory, type SettingsSection, SettingsSections } from "../SettingsSections";
 import { AgentSettings } from "./AgentSettings";
 import { AppUpdateSettings } from "./AppUpdateSettings";
-import { ThemeAppearancePicker } from "./ThemeAppearancePicker";
 import "./DashboardSettings.css";
 export const DashboardSettingsContext = createContext<ReactNode>(null);
 export function DashboardSettings({
@@ -153,14 +152,6 @@ export function DashboardSettings({
 					<header className="dashboard-settings-group">
 						<h2>{t("settings.categories.general", "General")}</h2>
 					</header>
-					<div className="settings-appearance settings-group">
-						<SettingsRow
-							title={t("settings.appPreferences.appearance", "Appearance")}
-							stacked
-						>
-							<ThemeAppearancePicker />
-						</SettingsRow>
-					</div>
 				</SettingsCategory>
 				<SettingsCategory category="shortcuts">
 					<header className="dashboard-settings-group">

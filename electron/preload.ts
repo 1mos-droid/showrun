@@ -6,6 +6,7 @@ import type { CloudBillingInput } from "../src/types/cloudBilling";
 import { exportFolderBridge } from "./exportFolderBridge";
 import type { HudOverlayRegion } from "./hudOverlayBounds";
 import type { RecordingSessionData } from "./ipc/types";
+import { liveBridge } from "./live/liveBridge";
 import { invokeWithDiagnostics, sendOperationDiagnostic } from "./preloadDiagnostics";
 import { shootAgainBridge } from "./shootAgainBridge";
 import { takeStepsBridge } from "./takeStepsBridge";
@@ -1012,6 +1013,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 			preserveProjectPath?: boolean;
 			hideOverlayCursorByDefault?: boolean;
 			captureSourceKind?: "screen" | "window";
+			blurredAreas?: RecordingSessionData["blurredAreas"];
 		},
 	) => {
 		return ipcRenderer.invoke("set-current-video-path", path, options);
@@ -1238,6 +1240,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 	detectAgents: () => ipcRenderer.invoke("detect-agents"),
 	desktopControl: (enabled?: boolean) => ipcRenderer.invoke("desktop-control", enabled),
 	shootAgain: shootAgainBridge,
+	live: liveBridge,
 	takeSteps: takeStepsBridge,
 	exportFolder: exportFolderBridge,
 	agentSettings: (action?: import("../src/shared/editorAgent").AgentAction) =>

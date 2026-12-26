@@ -14,6 +14,7 @@ import {
 	recordAppDiagnostic,
 	setDiagnosticView,
 } from "@/lib/feedback/diagnostics";
+import type { BlurredArea } from "@/shared/blurredAreas";
 import { fromFileUrl, resolveVideoUrl } from "../projectPersistence";
 import type { useAppearanceState } from "../state/useAppearanceState";
 import type { useProjectState } from "../state/useProjectState";
@@ -42,7 +43,7 @@ type UseProjectOpenActionsInput = {
 	saveProject: ReturnType<typeof useProjectSaveActions>["saveProject"];
 	refreshProjectLibrary: (parentOperationId?: string) => Promise<void>;
 	resetSourceScopedEditorState: () => void;
-	applySessionPresentation: (session: null) => void;
+	applySessionPresentation: (session: { blurredAreas?: BlurredArea[] }) => void;
 	handleSaveProject: () => Promise<unknown>;
 	handleSaveProjectAs: () => Promise<unknown>;
 };
@@ -338,7 +339,8 @@ export function useProjectOpenActions({
 				loop: false,
 				timeOffsetMs: DEFAULT_WEBCAM_TIME_OFFSET_MS,
 			}));
-			applySessionPresentation(null);
+			// The file still shows what was hidden while it was live.
+			applySessionPresentation({ blurredAreas: setPathResult.blurredAreas });
 			project.setError(null);
 			toast.dismiss("project-open-error");
 			project.setProjectBrowserOpen(false);

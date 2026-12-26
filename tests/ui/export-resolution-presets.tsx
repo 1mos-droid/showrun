@@ -13,6 +13,7 @@ import type { VideoPlaybackRef } from "@/components/video-editor/VideoPlayback";
 import { I18nProvider } from "@/contexts/I18nContext";
 import type { ExportSettings } from "@/lib/exporter";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 window.electronAPI = {
 	...window.electronAPI,

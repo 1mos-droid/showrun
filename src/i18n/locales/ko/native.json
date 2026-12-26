@@ -104,5 +104,14 @@
 	"replacementRecording": "녹화 파일",
 	"relinkRecordingInvalid": "읽을 수 있는 동영상 녹화 파일을 선택하세요.",
 	"relinkRecordingTooShort": "이 녹화 파일은 저장된 편집 내용을 적용하기에 너무 짧습니다.",
-	"relinkProjectChanged": "녹화 파일을 찾는 동안 프로젝트가 변경되었습니다. 다시 시도하세요."
+	"relinkProjectChanged": "녹화 파일을 찾는 동안 프로젝트가 변경되었습니다. 다시 시도하세요.",
+	"liveEnded": "라이브 창이 예기치 않게 종료되었습니다. 계속하려면 라이브를 다시 시작하세요.",
+	"liveWhileRecording": "먼저 녹화를 마치세요.",
+	"stopLive": "라이브 모드 중지",
+	"live": "라이브",
+	"cameraSetup": "먼저 컴퓨터에 가상 카메라가 필요합니다",
+	"cameraSetupAbout": "Linux에 가상 카메라가 있으면 Showrun이 통화와 OBS에서 고를 수 있는 카메라로 화면을 보냅니다. 터미널에서 다음 명령을 실행한 뒤 카메라를 다시 켜세요. Showrun은 시스템을 직접 바꾸지 않습니다.",
+	"copyCommands": "명령 복사",
+	"cameraEnded": "카메라가 멈췄습니다.",
+	"cameraBusy": "다른 프로그램이 카메라 ‘{{name}}’을(를) 사용 중입니다"
 }

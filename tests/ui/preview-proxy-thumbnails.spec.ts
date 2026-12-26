@@ -54,8 +54,8 @@ test("proxy thumbnails cycle at rest on hover and only sample on intent when col
 	const poster = (await main.getAttribute("src"))!;
 	expect(cachedFrames).toContain(poster);
 	expect((await thumbnailPixel(main))[1]).toBeGreaterThan(100);
-	const [red, green, blue] = await thumbnailPixel(webcam);
-	expect(green).toBeGreaterThan(100);
+	await expect.poll(async () => (await thumbnailPixel(webcam))[1]).toBeGreaterThan(100);
+	const [red, , blue] = await thumbnailPixel(webcam);
 	expect(red + blue).toBeLessThan(30);
 	const expectedSeeks = [
 		...initialSeeks,

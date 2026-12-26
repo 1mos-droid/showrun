@@ -341,15 +341,18 @@ export async function identifyWindowShareFromFrame(
 
 /**
  * Follows a share's place on the desktop until stopped. `onRect` gets null
- * while it is off screen, and whenever Hyprland cannot be asked.
+ * while it is off screen, and whenever Hyprland cannot be asked. `onClosed` runs
+ * once, when a shared window that was there isn't any more.
  */
 export function trackHyprlandShare(
 	share: HyprlandShare,
 	onRect: (rect: ShareRect | null) => void,
+	onClosed: () => void = () => undefined,
 	env: NodeJS.ProcessEnv = process.env,
 ): () => void {
 	let stopped = false;
 	let busy = false;
+	let isThere = false;
 	const needs = {
 		clients: share.kind === "window",
 		workspaces: share.kind === "workspace",
@@ -365,6 +368,11 @@ export function trackHyprlandShare(
 					? shareRect(share, layout.monitors, layout.clients, layout.workspaces)
 					: null,
 			);
+			// Without any window at all, Hyprland didn't answer: Showrun has one itself.
+			if (share.kind !== "window" || !layout?.clients.length) return;
+			const wasThere = isThere;
+			isThere = layout.clients.some((entry) => sameAddress(entry.address, share.address));
+			if (wasThere && !isThere) onClosed();
 		} finally {
 			busy = false;
 		}

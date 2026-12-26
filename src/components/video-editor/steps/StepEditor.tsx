@@ -15,6 +15,7 @@ import { useI18n } from "@/contexts/I18nContext";
 import { useShortcuts } from "@/contexts/ShortcutsContext";
 import type { AgentStepsFile, PlannedStep } from "@/shared/agentSteps";
 import type { Words } from "@/shared/stepWords";
+import { SettingsRow } from "../SettingsRow";
 import { SavedField } from "./fields";
 import { type ChosenPlace, PlaceDialog } from "./PlaceDialog";
 import { changeStep, isKeys, momentOf, type StepRow } from "./plan";
@@ -174,13 +175,11 @@ function TypeFields({ step: { text = "", secret }, isWeb, disabled, change }: Fi
 				/>
 			)}
 			{!isWeb && (
-				<div className="flex items-start gap-3">
-					<div className="flex flex-1 flex-col gap-0.5">
-						<span className="text-[13px]">{label}</span>
-						<span className="text-xs leading-relaxed text-muted-foreground">
-							{t("steps.privateAbout", "For passwords. Showrun never saves it.")}
-						</span>
-					</div>
+				<SettingsRow
+					descriptionInline
+					title={label}
+					description={t("steps.privateAbout", "For passwords. Showrun never saves it.")}
+				>
 					<Switch
 						aria-label={label}
 						checked={secret === true}
@@ -189,7 +188,7 @@ function TypeFields({ step: { text = "", secret }, isWeb, disabled, change }: Fi
 							change({ secret: isPrivate || undefined, text: undefined })
 						}
 					/>
-				</div>
+				</SettingsRow>
 			)}
 		</>
 	);

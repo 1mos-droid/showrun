@@ -27,6 +27,7 @@ Showrun is free to use, also at work.
 - **One take, several results.** A video, a GIF for each chapter, and a written guide with a picture for every step.
 - **Demo scripts.** `showrun shoot demo.yaml` makes the video from the command line, or on GitHub for every release.
 - **Agent control.** A local MCP server lets agents such as Claude Code take screenshots, move the cursor, click, drag, scroll, type, press shortcuts and start or stop recordings. Agent clicks are captured like real ones, so they get click effects and auto-zoom.
+- **Live mode.** Show a window in a call or a stream with Showrun's background, rounded corners and zooms, while you use it.
 - **Automatic zooms** that follow clicks and typing.
 - **Smooth cursor** rendering, click effects and cursor styles.
 - **Webcam overlays, backgrounds and frames.**
@@ -42,6 +43,12 @@ Your app has changed, and the demo is out of date. One click on **Shoot again** 
 </p>
 
 Or keep the steps in a file beside your code and run `showrun shoot demo.yaml`. [Demo scripts](./docs/demo-scripts.md) says how.
+
+## Show it live
+
+Press **Go live** in Home, choose a window, and share the window "Showrun Live" in your call or in OBS. People see your app with Showrun's look while you use it. A click zooms in, `Ctrl+Alt+P` holds the picture, and blur boxes hide what is private. After Stop, the take opens in the editor.
+
+On Linux, calls and OBS can also take it as a camera. [Live mode](./docs/live-mode.md) says how, and what works on which desktop.
 
 ## Let an agent record a demo
 

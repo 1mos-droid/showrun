@@ -104,5 +104,14 @@
 	"replacementRecording": "Bản ghi",
 	"relinkRecordingInvalid": "Chọn một tệp ghi hình có thể đọc được.",
 	"relinkRecordingTooShort": "Bản ghi này quá ngắn so với các chỉnh sửa đã lưu.",
-	"relinkProjectChanged": "Dự án đã thay đổi trong lúc tìm bản ghi. Hãy thử lại."
+	"relinkProjectChanged": "Dự án đã thay đổi trong lúc tìm bản ghi. Hãy thử lại.",
+	"liveEnded": "Cửa sổ trực tiếp đã đóng ngoài ý muốn. Hãy phát trực tiếp lại để tiếp tục.",
+	"liveWhileRecording": "Hãy kết thúc bản ghi trước.",
+	"stopLive": "Dừng chế độ trực tiếp",
+	"live": "Trực tiếp",
+	"cameraSetup": "Máy tính của bạn cần có camera ảo trước",
+	"cameraSetupAbout": "Showrun có thể đưa hình vào một camera mà cuộc gọi và OBS chọn được, khi Linux đã có camera đó. Hãy chạy các lệnh này trong terminal rồi bật lại camera. Showrun không tự thay đổi hệ thống của bạn.",
+	"copyCommands": "Sao chép các lệnh",
+	"cameraEnded": "Camera đã dừng.",
+	"cameraBusy": "Một chương trình khác đang dùng camera “{{name}}”"
 }

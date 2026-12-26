@@ -62,15 +62,11 @@ import type { ClipRegion } from "../types";
 import type { VideoPlaybackRef } from "../VideoPlayback";
 import type { VideoPlaybackProps } from "../videoPlayback/playbackTypes";
 import { getSourceVideoDimensions } from "../videoPlayback/sourceVideoDimensions";
-import { AnnotationToolbar } from "./AnnotationToolbar";
 import { AspectRatioPicker } from "./AspectRatioPicker";
 import { EditorVideoPreview } from "./EditorVideoPreview";
 import { InlineCropEditor } from "./InlineCropEditor";
 import { PreviewProxyControl } from "./PreviewProxyControl";
 import { TimelineZoomSlider } from "./TimelineZoomSlider";
-
-// Temporarily hide the toolbar while retaining the annotation tools.
-const SHOW_ANNOTATION_TOOLBAR = false;
 
 function TimestampDigits({ value }: { value: string }) {
 	return Array.from(value, (character, index) => (
@@ -414,26 +410,6 @@ export function EditorPreviewPanel(props: Props) {
 						className="flex min-h-0 w-full flex-1 items-stretch gap-3 px-4 py-3"
 						style={{ flex: "1 1 auto", margin: 0 }}
 					>
-						{SHOW_ANNOTATION_TOOLBAR && (
-							<AnnotationToolbar
-								disabled={!videoPath || !isPreviewReady || isCropping}
-								onAdd={(type) => {
-									videoPlaybackRef.current?.pause();
-									setIsPlaying(false);
-									const nextTrack = timeline.annotationRegions.reduce(
-										(next, region) =>
-											Math.max(next, (region.trackIndex ?? 0) + 1),
-										0,
-									);
-									timelineRef.current?.addAnnotation(
-										nextTrack,
-										type,
-										videoPlaybackRef.current?.getAnnotationPlacement?.() ??
-											undefined,
-									);
-								}}
-							/>
-						)}
 						<div
 							className="editor-preview-stage relative flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center"
 							style={{ containerType: "size" }}
@@ -533,7 +509,7 @@ export function EditorPreviewPanel(props: Props) {
 				</div>
 			</div>
 
-			<div className="editor-playback relative col-span-full row-start-2 grid min-h-14 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4">
+			<div className="editor-playback relative col-span-full row-start-2 grid min-h-14 border-t border-separator grid-cols-[1fr_auto_1fr] items-center gap-3 px-4">
 				<div className="editor-playback-tools sliding-highlight-group z-10 flex min-w-0 items-center gap-2">
 					<SlidingHighlight />
 					<DropdownMenu>

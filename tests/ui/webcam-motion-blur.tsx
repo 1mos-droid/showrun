@@ -12,6 +12,7 @@ import type {
 	ModernRendererProbe,
 } from "./exportRendererProbe";
 import "@/index.css";
+import "@/styles/showrun-studio.css";
 
 const clips = [{ id: "clip", startMs: 0, endMs: 6000, speed: 1 }];
 const zooms: ZoomRegion[] = [
@@ -24,6 +25,8 @@ const zooms: ZoomRegion[] = [
 		mode: "manual",
 	},
 ];
+// A portrait preview is small: only a deep zoom shrinks the camera far enough.
+const deepZooms = zooms.map((zoom) => ({ ...zoom, depth: 5 as const }));
 const webcam = {
 	...DEFAULT_WEBCAM_OVERLAY,
 	previewFrame: "standard" as const,
@@ -68,7 +71,7 @@ function Preview() {
 				onPlayStateChange={setPlaying}
 				onPreviewReadyChange={setReady}
 				onError={fail}
-				zoomRegions={zooms}
+				zoomRegions={portrait ? deepZooms : zooms}
 				selectedZoomId={null}
 				onSelectZoom={noop}
 				onZoomFocusChange={noop}

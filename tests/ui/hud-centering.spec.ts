@@ -40,6 +40,11 @@ for (const scenario of [
 		await page.setViewportSize({ width: scenario.viewport, height: 1000 });
 		await installDesktopBridge(page);
 		await page.addInitScript(({ webcam }) => {
+			window.electronAPI.getMediaPermissionStatus = async () => ({
+				success: true,
+				microphone: "granted",
+				camera: "granted",
+			});
 			window.electronAPI.getRecordingPreferences = async () => ({
 				success: true,
 				webcamEnabled: webcam,
@@ -70,7 +75,7 @@ for (const scenario of [
 		expect(ready.x + ready.width / 2).toBeCloseTo(scenario.viewport / 2);
 		expect(ready.y + ready.height).toBeCloseTo(968);
 		const radius = await bar.evaluate((node) => getComputedStyle(node).borderRadius);
-		expect(radius).toBe("999px");
+		expect(radius).toBe("6px");
 		const samples = await observeTransition(page, true);
 		for (const sample of samples) {
 			expect(sample.center).toBeCloseTo(scenario.viewport / 2, 0);

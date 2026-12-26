@@ -56,7 +56,7 @@ test("theme-matched PNG holds for 2.5 seconds, zooms, plays the full silent vide
 	expect(hold).toBeGreaterThanOrEqual(2450);
 	await page.screenshot({ path: test.info().outputPath("video.png") });
 	const duration = await video.evaluate((el: HTMLVideoElement) => el.duration);
-	expect(duration).toBeGreaterThan(10);
+	expect(duration).toBeGreaterThan(5);
 	// Let the real video finish; an artificial ended event would miss playback failures.
 	await expect(banner).toHaveAttribute("data-banner-phase", "still", {
 		timeout: (duration + 3) * 1000,

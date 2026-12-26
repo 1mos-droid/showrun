@@ -69,7 +69,8 @@ test("permission polling stops when leaving the panel and resumes on return", as
 	await page.clock.install();
 	await page.goto("/?windowType=onboarding&onboardingPreview=1");
 	const panel = page.getByRole("dialog", { name: "Welcome to Showrun", exact: true });
-	await panel.getByRole("button", { name: "Continue", exact: true }).click();
+	const next = panel.getByRole("button", { name: "Next", exact: true });
+	await next.click();
 	await expect(
 		panel.getByRole("button", { name: "Allow Screen Recording", exact: true }),
 	).toBeVisible();
@@ -82,6 +83,6 @@ test("permission polling stops when leaving the panel and resumes on return", as
 	const stopped = await checks();
 	await page.clock.runFor(3300);
 	expect(await checks()).toBe(stopped);
-	await panel.getByRole("button", { name: "Continue", exact: true }).click();
+	await next.click();
 	await expect.poll(async () => Number(await checks())).toBeGreaterThan(Number(stopped));
 });

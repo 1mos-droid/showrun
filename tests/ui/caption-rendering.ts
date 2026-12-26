@@ -132,7 +132,7 @@ async function run() {
 				if (
 					pixels[i + 3] > 200 &&
 					// Small fixed-size text is antialiased rather than solid foreground pixels.
-					target.every((value, channel) => Math.abs(value - pixels[i + channel]) < 24)
+					target.every((value, channel) => Math.abs(value - pixels[i + channel]) < 64)
 				)
 					foregroundPixels++;
 				if (

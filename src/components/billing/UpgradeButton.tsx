@@ -44,7 +44,7 @@ export function UpgradeButton({
 				{text}
 			</span>
 			{discount && (
-				<span className="shrink-0 whitespace-nowrap rounded-full bg-danger/10 px-1.5 py-0.5 text-[10px] font-medium leading-4 text-danger">
+				<span className="shrink-0 whitespace-nowrap rounded-md bg-danger/10 px-1.5 py-0.5 text-[10px] font-medium leading-4 text-danger">
 					{discount}
 				</span>
 			)}

@@ -14,6 +14,7 @@ Showrun is an Electron desktop app (Linux, Windows, macOS) whose interface is a 
 - **Developers working with AI agents** who let Claude Code or another MCP client drive the desktop to record a demo of their app or tool.
 - **Makers recording by hand**: founders, developer-relations and product people who record a flow themselves and polish it in the editor.
 - **Teams sharing walkthroughs** who record a flow and pass the video on to teammates or customers.
+- **People showing an app live** to a client, in a call, an interview or a stream.
 
 ## Product Purpose
 
@@ -30,12 +31,14 @@ Agent-driven recording. A local MCP server lets an agent take screenshots, move 
 - The agent connects through the local MCP server (off unless desktop control is switched on or `SHOWRUN_AGENT_CONTROL` is set, loopback only, token required); `agent-control.json` in the user data folder holds the connection details.
 - Agent control works on Windows, macOS and Linux (X11, Hyprland, and GNOME, KDE and other Wayland desktops through the RemoteDesktop portal). On Wayland the person picks what to share in the system's dialog; on Hyprland Showrun can install its own picker so an agent-chosen screen needs no manual confirmation.
 - On Linux an agent can open a hidden screen and work there while the person goes on with their own work. The finished recording opens in the Showrun they see. The agent opens it, not Showrun, and it is never the default.
+- Live mode shows one window in a call or a stream, with the look, while a person uses it. It has its own window, "Showrun Live", which people share. That window never shows a button, because everyone sees it. The recording bar has the buttons. On Linux it can also feed a virtual camera.
 - Recording happens from the floating recording bar; editing, the project library and settings happen in the editor window.
 - Released builds have no online service: no sign-in, no share links, nothing uploaded. Someone who runs their own service can build the app with it.
 
 ## Capabilities and Constraints
 
 - Every take that Showrun could follow has steps (`<video>.steps.json`). Shooting again always makes a new project and never changes the old one. What people type themselves is never saved, private text is asked for each time.
+- What happens while live mode is on hold is never shown and never saved. Agents can't touch the person's screen while they are live. A live take has no sound. ([docs/live-mode.md](docs/live-mode.md))
 - A demo can live in an app's repository as a script (`docs/demo-scripts.md`). A script can only click, type and wait.
 - Licensed AGPL-3.0. Source must stay published and the OpenScreen and Recordly notices kept.
 - Independent fork of Recordly, not affiliated with it. The Recordly name, logo and icon must not be used for Showrun (per Recordly's TRADEMARKS.md).

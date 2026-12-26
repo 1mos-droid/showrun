@@ -347,7 +347,6 @@ test("the same highlight follows editor choices, Settings tabs and Home sort opt
 	await expect(presetTooltip).toBeHidden();
 	await page.keyboard.press("Escape");
 	await expect(presets).toBeFocused();
-	await expect(page.locator("[data-wallpaper-glass-theme] .sliding-highlight")).toHaveCount(0);
 
 	await expect(railHighlight).toHaveAttribute("data-visible", "");
 	await cursor.hover();

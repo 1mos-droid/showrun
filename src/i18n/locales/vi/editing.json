@@ -165,7 +165,6 @@
 	"captionModelDeleteFailed": "Không xóa được mô hình tạo phụ đề",
 	"downloadCaptionModelFirst": "Hãy tải mô hình tạo phụ đề đã chọn trước",
 	"mask": "Mặt nạ",
-	"annotationTools": "Công cụ chú thích",
 	"selectedClips": "Đã chọn {{count}} clip",
 	"mergeSelectedClips": "Gộp các clip đã chọn",
 	"mergeClipsUnavailable": "Chỉ gộp được các đoạn video liền nhau có cùng tốc độ và cài đặt âm thanh.",

@@ -38,7 +38,7 @@ export function HomeLoadingSkeleton() {
 				<Card
 					data-loading-home-panel
 					aria-hidden="true"
-					className="app-frame-surface my-3 mr-3 min-w-0 flex-1 gap-0 overflow-hidden rounded-3xl bg-surface p-0 shadow-sm"
+					className="app-frame-surface min-w-0 flex-1 gap-0 overflow-hidden rounded-none border-0 border-s border-separator bg-surface p-0 shadow-none"
 				>
 					<header className={libraryToolbarClassName}>
 						<div className="flex h-10 items-center">

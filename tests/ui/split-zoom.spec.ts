@@ -32,7 +32,7 @@ test("clears all zooms from the toolbar, zoom panel and timeline shortcut in one
 	const clips = page.locator('[data-variant="clip"]');
 	const zooms = page.locator('[data-variant="zoom"]');
 	const clearButton = { name: "Clear All Zooms", exact: true };
-	const toolbarClear = page.locator(".editor-playback-tools").getByRole("button", clearButton);
+	const toolbarClear = page.locator(".editor-playback-volume").getByRole("button", clearButton);
 	const zoomPanelClear = page.locator(".settings-panel").getByRole("button", clearButton);
 	const undo = page.getByRole("button", { name: "Undo", exact: true });
 	await expect(clips).toHaveAttribute("data-end-ms", "6000", { timeout: 30000 });

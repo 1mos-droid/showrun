@@ -17,8 +17,8 @@ test("clip duration appears on hover or selection and follows speed, splits and 
 	await expect(duration).toBeVisible();
 	const blockBounds = (await clips.locator(".timeline-block").boundingBox())!;
 	const badgeBounds = (await duration.boundingBox())!;
-	expect(badgeBounds.x - blockBounds.x).toBeCloseTo(7, 0);
-	expect(badgeBounds.y - blockBounds.y).toBeCloseTo(5, 0);
+	expect(badgeBounds.x - blockBounds.x).toBeCloseTo(6, 0);
+	expect(badgeBounds.y - blockBounds.y).toBeCloseTo(4, 0);
 	await clips.click();
 	await page.getByRole("button", { name: "Home", exact: true }).hover();
 	await expect(duration).toBeVisible();
