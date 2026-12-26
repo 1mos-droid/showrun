@@ -1,30 +1,25 @@
 type Place = { x: number; y: number };
 type Area = Place & { width: number; height: number };
 
-/** How long a picture may take to show where the pointer went. */
-const SETTLE_MS = 500;
 /** Around the tip of the pointer, in pixels of what is shared. */
 const SIZE = 48;
 const AWAY_PX = 100;
-/** A pointer changes some of the pixels around its tip. More than half is something else. */
-const [FEWEST, MOST] = [10, (SIZE * SIZE) / 2];
-const CLEARLY = 30;
+/** How long a picture may take to show where the pointer went. */
+const SETTLE_MS = 500;
 const REMEMBERED = 5;
+/** A pointer changes some of the pixels around its tip. More than half is something else. */
+const MOST = (SIZE * SIZE) / 2;
 
 /**
  * Finds out whether the system's pointer is in the picture of a shared window.
- *
- * Nobody says so: Windows leaves it out on some computers, and Chromium claims
- * that it is there on all of them. But a place where the pointer has rested
- * looks different once it is gone, if it was in the picture.
+ * Windows leaves it out on some computers, and nobody says so. But a place where
+ * it has rested looks different once it is gone, if it was in the picture.
  */
 export class PointerSearch {
 	private last: Place | null = null;
-	/** Since when the pointer is there. */
-	private sinceMs = 0;
+	private movedAtMs = 0;
 	private rest: { place: Place; before: Uint8ClampedArray } | null = null;
-	private awaySinceMs: number | null = null;
-	/** What the last places said: whether the pointer was seen there. */
+	/** Whether the last places looked different afterwards. */
 	private seen: boolean[] = [];
 	/** There is no pointer in the picture. */
 	isMissing = false;
@@ -34,56 +29,33 @@ export class PointerSearch {
 
 	/** Told a few times a second where the pointer is, in pixels. Null when it is outside. */
 	look(place: Place | null, nowMs: number, lateMs = 0) {
-		const { last, rest } = this;
-		const settleMs = SETTLE_MS + lateMs;
-		if (place?.x !== last?.x || place?.y !== last?.y) this.sinceMs = nowMs;
+		if (place?.x !== this.last?.x || place?.y !== this.last?.y) this.movedAtMs = nowMs;
 		this.last = place;
-		if (!rest) {
-			if (!place || nowMs - this.sinceMs < settleMs) return;
-			const before = this.read(around(place));
-			this.rest = before && { place, before };
-			return;
-		}
-		if (place && Math.hypot(place.x - rest.place.x, place.y - rest.place.y) < AWAY_PX) {
-			this.awaySinceMs = null;
-			return;
-		}
-		this.awaySinceMs ??= nowMs;
-		if (nowMs - this.awaySinceMs < settleMs) return;
-		this.rest = this.awaySinceMs = null;
-		const after = this.read(around(rest.place));
-		if (after?.length === rest.before.length) this.count(difference(rest.before, after));
+		if (!place || nowMs - this.movedAtMs < SETTLE_MS + lateMs) return;
+		const { rest } = this;
+		if (rest && Math.hypot(place.x - rest.place.x, place.y - rest.place.y) < AWAY_PX) return;
+		const [before, after] = [this.around(place), rest && this.around(rest.place)];
+		this.rest = before && { place, before };
+		const changed = rest && after ? difference(rest.before, after) : MOST;
+		if (changed >= MOST) return;
+		this.seen = [...this.seen, changed > 0].slice(-REMEMBERED);
+		const { length } = this.seen;
+		const misses = this.seen.filter((isSeen) => !isSeen).length;
+		// A button that lights up can look like a pointer, so one place doesn't change much.
+		this.isMissing = misses >= (this.isMissing ? length / 2 : Math.max(2, length * 0.75));
 	}
 
 	/** Something else is shared. */
 	clear() {
-		this.last = this.rest = this.awaySinceMs = null;
+		this.last = this.rest = null;
 	}
 
-	private count(changed: number) {
-		if (changed > MOST || (changed > 0 && changed < FEWEST)) return;
-		this.seen = [...this.seen, changed > 0].slice(-REMEMBERED);
-		const present = this.seen.filter(Boolean).length;
-		const missing = this.seen.length - present;
-		// A button that lights up can look like a pointer, so one place doesn't change much.
-		this.isMissing = this.isMissing
-			? present <= missing
-			: missing >= 2 && missing >= present * 3;
+	private around({ x, y }: Place) {
+		const [left, top] = [Math.round(x) - SIZE / 2, Math.round(y) - SIZE / 2];
+		return this.read({ x: left, y: top, width: SIZE, height: SIZE });
 	}
 }
 
-const around = ({ x, y }: Place): Area => ({
-	x: Math.round(x) - SIZE / 2,
-	y: Math.round(y) - SIZE / 2,
-	width: SIZE,
-	height: SIZE,
-});
-
-/** How many pixels are clearly another color. */
-function difference(before: Uint8ClampedArray, after: Uint8ClampedArray) {
-	let count = 0;
-	for (let at = 0; at < before.length; at += 4)
-		if ([0, 1, 2].some((color) => Math.abs(before[at + color] - after[at + color]) > CLEARLY))
-			count++;
-	return count;
-}
+/** How many colors are clearly different. */
+const difference = (before: Uint8ClampedArray, after: Uint8ClampedArray) =>
+	before.filter((value, at) => at % 4 === 1 && Math.abs(value - after[at]) > 30).length;

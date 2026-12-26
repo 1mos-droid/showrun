@@ -7,7 +7,7 @@ import { orderLive } from "./useLive";
 type Rect = { left: number; top: number; width: number; height: number };
 
 /** Where what is shared is in this window now. */
-function sharedRect(feed: LiveFeed): Rect | null {
+export function sharedRect(feed: LiveFeed): Rect | null {
 	const { canvas } = feed;
 	const [from, to] = [feed.placeOf({ x: 0, y: 0 }), feed.placeOf({ x: 1, y: 1 })];
 	if (!from || !to || !canvas.isConnected) return null;

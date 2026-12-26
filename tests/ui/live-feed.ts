@@ -162,7 +162,7 @@ const tests = {
 				blue: picture[middle + 2],
 			});
 		});
-		feed.onDraw = (canvas, _tookMs, isRepeat) => {
+		feed.onDraw = (canvas, isRepeat) => {
 			if (!isRepeat) pictures.take(canvas);
 		};
 		await wait(300);

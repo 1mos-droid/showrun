@@ -9,13 +9,8 @@ on:
       system:
         description: Which computer to use
         type: choice
-        # "camera" is Linux with the module that Showrun Camera needs.
-        options: [ubuntu, windows, macos, all, camera]
+        options: [ubuntu, windows, macos, all]
         default: ubuntu
-      live_only:
-        description: Test only live mode
-        type: boolean
-        default: false
       agent_server:
         description: Also test the agent server and the offline web demo
         type: boolean
@@ -25,44 +20,7 @@ permissions:
   contents: read
 
 jobs:
-  camera:
-    if: inputs.system == 'camera'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm rebuild ffmpeg-static
-      - name: Get what GitHub's own kernel leaves out
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y "linux-headers-$(uname -r)"
-          # Some of GitHub's kernels have what cameras need in a package of its own.
-          sudo apt-get install -y "linux-modules-extra-$(uname -r)" || modinfo videodev
-          echo 'APT::Get::Assume-Yes "true";' | sudo tee /etc/apt/apt.conf.d/90-no-questions
-      - name: Set the camera up with the commands that Showrun shows
-        run: |
-          node -e 'import("./electron/live/cameraDevice.ts").then(async (its) => console.log(await its.cameraSetup()))' > "$RUNNER_TEMP/setup.sh"
-          cat "$RUNNER_TEMP/setup.sh"
-          bash -e "$RUNNER_TEMP/setup.sh"
-          modinfo -F version v4l2loopback
-          # At a desktop, the person who is logged in may use cameras.
-          sudo chmod a+rw /dev/video*
-          grep -H . /sys/class/video4linux/video*/{name,state,format,max_openers} /sys/module/v4l2loopback/parameters/exclusive_caps || true
-      - name: Feed it, and look at it with Chrome
-        env:
-          SHOWRUN_CAMERA_TEST: "1"
-        run: npx vitest --run electron/live/camera.real.test.ts
-      - name: Show what the kernel says
-        if: failure()
-        run: sudo dmesg | tail -40
-
   desktop:
-    if: inputs.system != 'camera'
     strategy:
       fail-fast: false
       matrix:
@@ -85,7 +43,6 @@ jobs:
         continue-on-error: true
         run: tests/desktop-control/allow-on-github-mac.sh
       - name: Drive a real app
-        if: ${{ !inputs.live_only }}
         shell: bash
         env:
           SHOWRUN_DESKTOP_CONTROL_TEST: "1"
@@ -107,17 +64,8 @@ jobs:
           run=(node --test tests/desktop-control/live.native.test.mjs)
           if [[ "$RUNNER_OS" == "Linux" ]]; then run=(tests/desktop-control/on-hidden-screen.sh "${run[@]}"); fi
           "${run[@]}"
-      - name: Measure how late live mode is here
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        timeout-minutes: 2
-        shell: bash
-        run: |
-          run=(npx electron . live-check)
-          if [[ "$RUNNER_OS" == "Linux" ]]; then run=(tests/desktop-control/on-hidden-screen.sh npx electron . --no-sandbox live-check); fi
-          "${run[@]}" 2>&1 | cat
       - name: Shoot a demo again
-        if: ${{ !cancelled() && !inputs.live_only }}
+        if: ${{ !cancelled() }}
         shell: bash
         env:
           SHOWRUN_DESKTOP_CONTROL_TEST: "1"
@@ -136,17 +84,17 @@ jobs:
           path: desktop-control-results
           retention-days: 14
       - name: Check the desktop control code
-        if: ${{ !cancelled() && !inputs.live_only }}
+        if: ${{ !cancelled() }}
         run: npx vitest --run electron/agent --maxWorkers=2
       - name: Check managed stdio, permissions, CLI and native controls
-        if: ${{ !cancelled() && inputs.agent_server && !inputs.live_only }}
+        if: ${{ !cancelled() && inputs.agent_server }}
         run: >-
           npm run build:mcp &&
           node --test services/recordly-mcp/managed.test.mjs
           services/recordly-mcp/authorization.test.mjs services/recordly-mcp/cli.test.mjs
           services/recordly-mcp/captureNative.test.mjs services/recordly-mcp/demo.test.mjs
       - name: Check recording, review and timeline logic
-        if: ${{ !cancelled() && inputs.agent_server && !inputs.live_only }}
+        if: ${{ !cancelled() && inputs.agent_server }}
         run: >-
           npm test -- electron/agentCapture.test.ts electron/agentCheckpoints.test.ts
           electron/agentConnections.test.ts electron/agentTrash.test.ts
@@ -155,7 +103,7 @@ jobs:
           src/components/video-editor/hooks/agentPreview.test.ts
           --maxWorkers=2
       - name: Record offline demo through Electron
-        if: ${{ !cancelled() && inputs.agent_server && !inputs.live_only }}
+        if: ${{ !cancelled() && inputs.agent_server }}
         shell: bash
         env:
           RECORDLY_NATIVE_DEMO_TEST: "1"

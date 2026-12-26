@@ -16,9 +16,11 @@ const TRIES = 15;
 type Command = [program: string, ...args: string[]];
 
 type Way = {
-	isQuiet(): Promise<boolean>;
-	/** Undone with the second command. */
-	turnOff?: [off: Command, on: Command];
+	/** Asks whether it is quiet, and what the answer looks like then. */
+	ask: Command;
+	isQuiet: RegExp;
+	off?: Command;
+	on?: Command;
 	/** Off for as long as this runs. */
 	offWhile?: Command;
 };
@@ -40,62 +42,53 @@ const NOTIFICATIONS = [
 const BANNERS = ["org.gnome.desktop.notifications", "show-banners"];
 
 /** Mako hides what someone wrote a mode for, so without one there is no way. */
-async function findMakoMode() {
+async function findMakoWay(): Promise<Way | null> {
 	const settings = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
 	const text = await fs.readFile(path.join(settings, "mako", "config"), "utf8");
-	for (const part of text.split(/^\s*(?=\[)/m)) {
-		const mode = /^\[mode="?([\w-]+)"?\]\s*$/m.exec(part)?.[1];
-		if (mode && /^\s*invisible\s*=\s*(1|true)\s*$/m.test(part)) return mode;
-	}
-	return null;
+	const mode = text
+		.split(/^\s*(?=\[)/m)
+		.filter((part) => /^\s*invisible\s*=\s*(1|true)\s*$/m.test(part))
+		.map((part) => /^\[mode="?([\w-]+)"?\]\s*$/m.exec(part)?.[1])
+		.find(Boolean);
+	if (!mode) return null;
+	return {
+		ask: ["makoctl", "mode"],
+		isQuiet: new RegExp(`^${mode}$`, "m"),
+		off: ["makoctl", "mode", "-a", mode],
+		on: ["makoctl", "mode", "-r", mode],
+	};
 }
 
 /** By the name that the program calls itself. */
-const WAYS: Record<string, () => Way | Promise<Way | null>> = {
-	dunst: () => ({
-		isQuiet: async () => (await say(["dunstctl", "is-paused"])) === "true",
-		turnOff: [
-			["dunstctl", "set-paused", "true"],
-			["dunstctl", "set-paused", "false"],
-		],
-	}),
-	async mako() {
-		const mode = await findMakoMode();
-		if (!mode) return null;
-		return {
-			isQuiet: async () => (await say(["makoctl", "mode"])).split(/\s+/).includes(mode),
-			turnOff: [
-				["makoctl", "mode", "-a", mode],
-				["makoctl", "mode", "-r", mode],
-			],
-		};
+const WAYS: Record<string, Way> = {
+	dunst: {
+		ask: ["dunstctl", "is-paused"],
+		isQuiet: /^true$/,
+		off: ["dunstctl", "set-paused", "true"],
+		on: ["dunstctl", "set-paused", "false"],
 	},
-	SwayNotificationCenter: () => ({
-		isQuiet: async () => (await say(["swaync-client", "-sw", "--get-dnd"])) === "true",
-		turnOff: [
-			["swaync-client", "-sw", "--dnd-on"],
-			["swaync-client", "-sw", "--dnd-off"],
+	SwayNotificationCenter: {
+		ask: ["swaync-client", "-sw", "--get-dnd"],
+		isQuiet: /^true$/,
+		off: ["swaync-client", "-sw", "--dnd-on"],
+		on: ["swaync-client", "-sw", "--dnd-off"],
+	},
+	"gnome-shell": {
+		ask: ["gsettings", "get", ...BANNERS],
+		isQuiet: /^false$/,
+		off: ["gsettings", "set", ...BANNERS, "false"],
+		on: ["gsettings", "set", ...BANNERS, "true"],
+	},
+	Plasma: {
+		ask: [
+			...NOTIFICATIONS,
+			"org.freedesktop.DBus.Properties.Get",
+			"string:org.freedesktop.Notifications",
+			"string:Inhibited",
 		],
-	}),
-	"gnome-shell": () => ({
-		isQuiet: async () => (await say(["gsettings", "get", ...BANNERS])) === "false",
-		turnOff: [
-			["gsettings", "set", ...BANNERS, "false"],
-			["gsettings", "set", ...BANNERS, "true"],
-		],
-	}),
-	Plasma: () => ({
-		isQuiet: async () =>
-			/\btrue$/.test(
-				await say([
-					...NOTIFICATIONS,
-					"org.freedesktop.DBus.Properties.Get",
-					"string:org.freedesktop.Notifications",
-					"string:Inhibited",
-				]),
-			),
+		isQuiet: /\btrue$/,
 		offWhile: ["kde-inhibit", "--notifications", "sleep", "infinity"],
-	}),
+	},
 };
 
 async function findWay(): Promise<Way | null> {
@@ -104,8 +97,9 @@ async function findWay(): Promise<Way | null> {
 		...NOTIFICATIONS,
 		"org.freedesktop.Notifications.GetServerInformation",
 	]);
+	if (about.startsWith("mako")) return findMakoWay();
 	const name = Object.keys(WAYS).find((name) => about.startsWith(name));
-	return name ? await WAYS[name]() : null;
+	return name ? WAYS[name] : null;
 }
 
 // Whoever reads from Showrun notices when it ends, also when it is killed.
@@ -113,11 +107,11 @@ const PUT_BACK = `trap "" HUP INT TERM; cat > /dev/null; "$@"`;
 const END_WITH_US = `"$@" & cat > /dev/null; kill 0`;
 
 /** A small program of its own that turns them on again, however Showrun ends. */
-function startKeeper({ turnOff, offWhile }: Way) {
-	const command = turnOff?.[1] ?? offWhile ?? [];
+function startKeeper({ on, offWhile }: Way) {
+	const command = on ?? offWhile ?? [];
 	const keeper = spawn(
 		"/bin/sh",
-		["-c", turnOff ? PUT_BACK : END_WITH_US, "showrun-quiet", ...command],
+		["-c", on ? PUT_BACK : END_WITH_US, "showrun-quiet", ...command],
 		{ detached: true, stdio: ["pipe", "ignore", "ignore"] },
 	);
 	keeper.on("error", () => undefined);
@@ -138,12 +132,13 @@ export async function beQuiet(): Promise<(() => void) | null> {
 	try {
 		const way = await findWay();
 		if (!way) return null;
-		if (await way.isQuiet()) return () => undefined;
+		const isQuiet = async () => way.isQuiet.test(await say(way.ask));
+		if (await isQuiet()) return () => undefined;
 		// It is there before anything has changed, so nothing can be left behind.
 		letGo = startKeeper(way);
-		if (way.turnOff) await say(way.turnOff[0]);
+		if (way.off) await say(way.off);
 		for (let tries = 0; tries < TRIES; tries++) {
-			if (await way.isQuiet()) return letGo;
+			if (await isQuiet()) return letGo;
 			await new Promise((resolve) => setTimeout(resolve, TRY_AGAIN_AFTER_MS));
 		}
 	} catch (error) {

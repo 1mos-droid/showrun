@@ -53,8 +53,8 @@ export class LiveFeed {
 	onFirstFrame: ((size: { width: number; height: number }) => void) | undefined;
 	/** Nothing is shared any more, for example because its window was closed. */
 	onEnd: (() => void) | undefined;
-	/** Told after every drawing, with how long it took. */
-	onDraw: ((canvas: HTMLCanvasElement, tookMs: number, isRepeat: boolean) => void) | undefined;
+	/** Told after every drawing. */
+	onDraw: ((canvas: HTMLCanvasElement, isRepeat: boolean) => void) | undefined;
 	/** Someone zoomed in with the shortcut. */
 	onZoomIn: (() => void) | undefined;
 	/** What is blurred now: it is another part once the shared window changes its size. */
@@ -334,11 +334,7 @@ export class LiveFeed {
 				undefined,
 				timeMs * 1000,
 			);
-			this.onDraw?.(
-				renderer.getCanvas(),
-				performance.now() - this.lastDrawMs,
-				Boolean(renderer.isRepeat),
-			);
+			this.onDraw?.(renderer.getCanvas(), Boolean(renderer.isRepeat));
 		} catch (error) {
 			if (!this.isClosed) this.onError?.(error);
 		}

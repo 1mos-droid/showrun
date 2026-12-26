@@ -153,20 +153,12 @@ export type LiveApi = {
 	showPicture(picture: Uint8Array): void;
 };
 
-export type LiveMeasure = {
-	picturesPerSecond: number;
-	/** Pictures in which the time could be read. */
-	readable: number;
-	/** How old the pictures are, usually and at worst (one of twenty is older). */
-	delayMs: { usual: number | null; slow: number | null };
-	drawingMs: { usual: number | null; slow: number | null };
-};
-
 /** What the page of the Live window offers while live mode is checked. */
 export type LiveCheck = {
-	drawing(ms: number, readsTime: boolean): Promise<LiveMeasure>;
-	outside(source: ProcessedDesktopSource): Promise<void>;
-	watching(ms: number): Promise<LiveMeasure>;
+	/** Shares the Live window with itself, as a call would. */
+	watch(source: ProcessedDesktopSource): Promise<void>;
+	/** How old each picture was, in milliseconds. Null when its time couldn't be read. */
+	agesDuring(ms: number): Promise<(number | null)[]>;
 };
 
 declare global {

@@ -1,5 +1,4 @@
 import { app, BrowserWindow } from "electron";
-import type { LiveMeasure } from "../../src/shared/live";
 import { clearPendingSelection, writePendingSelection } from "../agent/sharePicker";
 import type { Terminal } from "../cli/terminal";
 import {
@@ -19,7 +18,7 @@ const TIME_CODE_TITLE = "Showrun time code";
 /** What live mode should reach. */
 const GOAL = { delayMs: 150, coreShare: 0.3 };
 
-const [WARM_UP_MS, WORK_MS, READ_MS, AWAY_MS] = [2000, 6000, 5000, 8000];
+const [WARM_UP_MS, MEASURE_MS, AWAY_MS] = [2000, 6000, 8000];
 
 export type LiveCheckParts = {
 	live: Live;
@@ -28,43 +27,29 @@ export type LiveCheckParts = {
 };
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const percent = (share: number) => `${Math.round(share * 100)}%`;
 
-/** Seconds of work so far, for each of the programs that Showrun consists of. */
-function workSoFar() {
-	return new Map(
+/** How much of one core Showrun needs, without the window that is shared. */
+async function measureWork(leftOut: number) {
+	const secondsSoFar = () =>
 		app
 			.getAppMetrics()
-			.map((metric) => [
-				metric.pid,
-				{ type: metric.type, seconds: metric.cpu.cumulativeCPUUsage ?? 0 },
-			]),
-	);
+			.filter(({ pid }) => pid !== leftOut)
+			.reduce((sum, { cpu }) => sum + (cpu.cumulativeCPUUsage ?? 0), 0);
+	const before = secondsSoFar();
+	await wait(MEASURE_MS);
+	return ((secondsSoFar() - before) * 1000) / MEASURE_MS;
 }
 
-/** How much of one core each kind of program needs meanwhile, without those left out. */
-async function workDuring<T>(task: () => Promise<T>, leftOut: number[]) {
-	const before = workSoFar();
-	const startedAt = Date.now();
-	const result = await task();
-	const seconds = (Date.now() - startedAt) / 1000;
-	const share: Record<string, number> = {};
-	for (const [pid, { type, seconds: now }] of workSoFar()) {
-		if (leftOut.includes(pid)) continue;
-		share[type] = (share[type] ?? 0) + (now - (before.get(pid)?.seconds ?? 0)) / seconds;
-	}
-	return { result, share };
-}
-
-const sum = (share: Record<string, number>) =>
-	Object.values(share).reduce((total, value) => total + value, 0);
-const percent = (share: number) => `${Math.round(share * 100)}%`;
-const ms = (value: number | null) => (value === null ? "unknown" : `${Math.round(value)} ms`);
-
-function describe({ picturesPerSecond, delayMs, readable }: LiveMeasure) {
-	const pictures = `${picturesPerSecond.toFixed(1)} pictures a second`;
-	return readable
-		? `${pictures}, usually ${ms(delayMs.usual)} old, at worst ${ms(delayMs.slow)}`
-		: `${pictures}, and none that could be read`;
+function describe(ages: (number | null)[], ms: number) {
+	const known = ages.filter((age) => age !== null).sort((one, other) => one - other);
+	const usual = known[Math.floor(known.length / 2)];
+	const slow = known[Math.floor(known.length * 0.95)];
+	const count = `${((ages.length * 1000) / ms).toFixed(1)} pictures a second`;
+	const text = known.length
+		? `${count}, usually ${usual} ms old, at worst ${slow} ms`
+		: `${count}, and none that could be read`;
+	return { usual, text };
 }
 
 export async function checkLive({ live, hasSharePicker }: LiveCheckParts, terminal: Terminal) {
@@ -94,34 +79,24 @@ export async function checkLive({ live, hasSharePicker }: LiveCheckParts, termin
 		await wait(WARM_UP_MS);
 		const { gpu_compositing: compositing, webgl } = app.getGPUFeatureStatus();
 		terminal.say(`Graphics card: windows ${compositing}, pictures ${webgl}`);
-		terminal.say("Measuring. This takes about a minute.");
-		const others = [timeCode.webContents.getOSProcessId()];
-		const { share: idle } = await workDuring(() => wait(WORK_MS / 2), others);
+		terminal.say("Measuring. This takes about half a minute.");
+		const shared = timeCode.webContents.getOSProcessId();
+		const idle = await measureWork(shared);
 
 		setSelectedSource(await choose(timeCode, TIME_CODE_TITLE));
 		const window = live.openForCheck();
 		const ask = <T>(code: string) =>
 			window.webContents.executeJavaScript(`showrunLiveCheck.${code}`) as Promise<T>;
+		const look = async (ms: number) =>
+			describe(await ask<(number | null)[]>(`agesDuring(${ms})`), ms);
 		await untilReady(window);
 		await wait(WARM_UP_MS);
+		const work = (await measureWork(shared)) - idle;
 
-		const work = await workDuring(() => ask<LiveMeasure>(`drawing(${WORK_MS}, false)`), others);
-		const drawn = await ask<LiveMeasure>(`drawing(${READ_MS}, true)`);
-		terminal.say(`Showrun's picture: ${describe(drawn)}`);
-		terminal.say(
-			`One drawing: usually ${ms(work.result.drawingMs.usual)}, at worst ${ms(work.result.drawingMs.slow)}`,
-		);
-		const extra = sum(work.share) - sum(idle);
-		const parts = Object.entries(work.share).map(
-			([type, share]) => `${type} ${percent(share - (idle[type] ?? 0))}`,
-		);
-		terminal.say(`Work: ${percent(extra)} of one core (${parts.join(", ")})`);
-
-		const source = JSON.stringify(await choose(window, LIVE_TITLE));
-		await ask(`outside(${source})`);
+		await ask(`watch(${JSON.stringify(await choose(window, LIVE_TITLE))})`);
 		await wait(WARM_UP_MS);
-		const seen = await ask<LiveMeasure>(`watching(${READ_MS})`);
-		terminal.say(`What a call gets: ${describe(seen)}`);
+		const { usual, text } = await look(MEASURE_MS);
+		terminal.say(`What a call gets: ${text}`);
 
 		if (process.stdout.isTTY) {
 			const away = async (what: string) => {
@@ -129,7 +104,7 @@ export async function checkLive({ live, hasSharePicker }: LiveCheckParts, termin
 					`→ Go to another workspace now, or cover both windows. Come back after ${AWAY_MS / 1000 + 5} seconds.`,
 				);
 				await wait(5000);
-				terminal.say(`${what}: ${describe(await ask(`watching(${AWAY_MS})`))}`);
+				terminal.say(`${what}: ${(await look(AWAY_MS)).text}`);
 			};
 			await away("While nobody sees the window");
 			if (usesHyprland) {
@@ -142,14 +117,10 @@ export async function checkLive({ live, hasSharePicker }: LiveCheckParts, termin
 			}
 		}
 
-		const { usual } = seen.delayMs;
-		const isFast = usual !== null && usual <= GOAL.delayMs;
-		const isLight = extra <= GOAL.coreShare;
+		const mark = (isGood: boolean) => (isGood ? "✓" : "✗");
 		terminal.say(
-			[
-				`${isFast ? "✓" : "✗"} The goal is at most ${GOAL.delayMs} ms, and it is ${ms(usual)}.`,
-				`${isLight ? "✓" : "✗"} The goal is at most ${percent(GOAL.coreShare)} of one core, and it is ${percent(extra)}.`,
-			].join("\n"),
+			`${mark(usual <= GOAL.delayMs)} The goal is at most ${GOAL.delayMs} ms, and it is ${usual ?? "unknown"} ms.\n` +
+				`${mark(work <= GOAL.coreShare)} The goal is at most ${percent(GOAL.coreShare)} of one core, and it is ${percent(work)}.`,
 		);
 	} finally {
 		if (usesHyprland && hasSharePicker) clearPendingSelection();

@@ -24,7 +24,7 @@ export function LiveWindow() {
 			.then(async (started) => {
 				if (isClosed) return started.close();
 				opened = started;
-				started.feed.onDraw = (canvas, _tookMs, isRepeat) => {
+				started.feed.onDraw = (canvas, isRepeat) => {
 					started.drawn(canvas, isRepeat);
 					// With blur boxes, the finished picture is on another canvas.
 					if (canvas.parentNode === place.current) return;
