@@ -442,7 +442,7 @@ test("signup keeps the legal notice without promotional controls", async ({ page
 	expect(consent).toMatchObject({
 		legal_accepted: true,
 		acceptance_method: "continue-with-notice",
-		version: "2026-10-29.1",
+		version: "2026-12-12.1",
 	});
 	expect(consent).not.toHaveProperty("marketing_emails");
 	expect(consent).not.toHaveProperty("marketing_wording");
