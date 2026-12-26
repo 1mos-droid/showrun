@@ -165,7 +165,6 @@
 	"captionModelDeleteFailed": "Altyazı modeli kaldırılamadı",
 	"downloadCaptionModelFirst": "Önce seçilen altyazı modelini indirin",
 	"mask": "Maske",
-	"annotationTools": "Açıklama araçları",
 	"selectedClips": "{{count}} klip seçildi",
 	"mergeSelectedClips": "Seçilen klipleri birleştir",
 	"mergeClipsUnavailable": "Birleştirme, eşleşen hız ve ses ayarlarına sahip kesintisiz çekim gerektirir.",

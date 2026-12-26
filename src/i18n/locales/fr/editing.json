@@ -165,7 +165,6 @@
 	"captionModelDeleteFailed": "Impossible de supprimer le modèle de sous-titres",
 	"downloadCaptionModelFirst": "Téléchargez d’abord le modèle de sous-titres sélectionné",
 	"mask": "Masque",
-	"annotationTools": "Outils d’annotation",
 	"selectedClips": "{{count}} clips sélectionnés",
 	"mergeSelectedClips": "Fusionner les clips sélectionnés",
 	"mergeClipsUnavailable": "La fusion nécessite des séquences continues avec une vitesse et des réglages audio identiques.",

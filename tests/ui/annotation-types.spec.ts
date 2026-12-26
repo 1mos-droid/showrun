@@ -1,13 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { installDesktopBridge } from "./bridge";
 
-test("annotations retain all type choices while the separate toolbar is hidden", async ({
-	page,
-}) => {
+test("an annotation can become any other type and keeps its text", async ({ page }) => {
 	await installDesktopBridge(page, "filmstrip.mp4");
 	await page.goto("/?windowType=editor");
 	await expect(page.locator("[data-preview-overlay]")).toBeVisible({ timeout: 20000 });
-	await expect(page.getByRole("toolbar", { name: "Annotation tools" })).toHaveCount(0);
 	await page.getByRole("button", { name: "Add", exact: true }).click();
 	await page.getByRole("menuitem", { name: "Annotation", exact: true }).click();
 	const inspector = page.locator("aside");
@@ -38,7 +35,7 @@ test("annotations retain all type choices while the separate toolbar is hidden",
 	await expect(inspector.getByRole("textbox").first()).toHaveValue("Keep this annotation text");
 	await expect(page.locator('[data-variant="annotation"]')).toHaveCount(1);
 	await page.screenshot({
-		path: "test-results/annotation-types-restored.png",
+		path: "test-results/annotation-types.png",
 		animations: "disabled",
 	});
 });

@@ -249,12 +249,13 @@ test(
 		});
 		await check("zooms in on a click, and out again", async () => {
 			await hand.click();
-			await wait(150);
-			await look("3-clicked");
+			const clickedAtMs = Date.now();
+			// It zooms out by itself soon, so nothing slow may come between.
 			await wait(1200);
 			const near = await look("3-zoomed-in");
 			const { count } = difference(seen.high, near);
-			assert.ok(count > 3000, `Only ${count} pixels changed`);
+			const tookMs = Date.now() - clickedAtMs;
+			assert.ok(count > 3000, `Only ${count} pixels changed, seen within ${tookMs} ms`);
 			await wait(3200);
 			const { count: left } = difference(seen.high, await look("4-zoomed-out"));
 			assert.ok(left < 500, `${left} pixels are still different afterwards`);

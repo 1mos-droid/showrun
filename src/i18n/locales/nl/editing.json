@@ -165,7 +165,6 @@
 	"captionModelDeleteFailed": "Ondertitelmodel kon niet worden verwijderd",
 	"downloadCaptionModelFirst": "Download eerst het geselecteerde ondertitelmodel",
 	"mask": "Masker",
-	"annotationTools": "Annotatiegereedschappen",
 	"selectedClips": "{{count}} clips geselecteerd",
 	"mergeSelectedClips": "Geselecteerde clips samenvoegen",
 	"mergeClipsUnavailable": "Samenvoegen vereist aaneengesloten beeldmateriaal met dezelfde snelheid en audio-instellingen.",

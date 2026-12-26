@@ -165,7 +165,6 @@
 	"captionModelDeleteFailed": "无法移除字幕模型",
 	"downloadCaptionModelFirst": "请先下载所选字幕模型",
 	"mask": "遮罩",
-	"annotationTools": "注释工具",
 	"selectedClips": "已选择 {{count}} 个片段",
 	"mergeSelectedClips": "合并所选片段",
 	"mergeClipsUnavailable": "合并需要连续的素材，并且速度和音频设置必须一致。",

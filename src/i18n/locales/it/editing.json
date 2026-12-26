@@ -165,7 +165,6 @@
 	"captionModelDeleteFailed": "Impossibile rimuovere il modello per sottotitoli",
 	"downloadCaptionModelFirst": "Scarica prima il modello per sottotitoli selezionato",
 	"mask": "Maschera",
-	"annotationTools": "Strumenti di annotazione",
 	"selectedClips": "{{count}} clip selezionate",
 	"mergeSelectedClips": "Unisci le clip selezionate",
 	"mergeClipsUnavailable": "L’unione richiede riprese continue con la stessa velocità e le stesse impostazioni audio.",

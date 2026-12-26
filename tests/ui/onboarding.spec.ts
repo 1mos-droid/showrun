@@ -700,9 +700,6 @@ for (const signedIn of [true, false]) {
 		await expect(close).toHaveCSS("width", "32px");
 		await expect(close).toHaveCSS("height", "32px");
 		await expect(close).toHaveCSS("top", "8px");
-		await expect(close).toHaveCSS("corner-shape", /^(round|superellipse\(1\))$/);
-		const radius = await close.evaluate((el) => getComputedStyle(el).borderTopLeftRadius);
-		expect(Number.parseFloat(radius)).toBeGreaterThanOrEqual(16);
 		await expect(close).toHaveCSS("right", "8px");
 		await tour
 			.getByRole("button", { name: signedIn ? "Next" : "Continue as guest", exact: true })

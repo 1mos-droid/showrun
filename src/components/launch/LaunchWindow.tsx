@@ -598,15 +598,16 @@ function LaunchWindowContent() {
 
 	const useNativeHudBarDrag =
 		!dragX11Window && (platform === "linux" || hudOverlayMousePassthroughSupported === false);
+	const hudState = isLive
+		? live.phase
+		: finalizing && !restarting
+			? "finalizing"
+			: recording || restarting
+				? "recording"
+				: "idle";
 	const finishHudTransition = useHudStateTransition(
 		hudBarRef,
-		isLive
-			? live.phase
-			: finalizing && !restarting
-				? "finalizing"
-				: recording || restarting
-					? "recording"
-					: "idle",
+		hudState,
 		showRecordingWebcamPreview,
 	);
 
@@ -625,6 +626,7 @@ function LaunchWindowContent() {
 				data-hud-surface
 				onPointerDownCapture={finishHudTransition}
 				data-hud-dragging={isHudDragging}
+				data-recording-state={paused ? "paused" : hudState}
 				className={`${styles.bar} ${styles.recordingBar} ${useNativeHudBarDrag ? styles.electronDrag : ""} launch-theme dark pointer-events-auto`}
 				onPointerDown={
 					showRecordingWebcamPreview || useNativeHudBarDrag

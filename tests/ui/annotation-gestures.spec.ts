@@ -1,25 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { installDesktopBridge } from "./bridge";
+import { addAnnotation, openFilm } from "./annotations";
 
-test.beforeEach(async ({ page }) => {
-	await installDesktopBridge(page, "filmstrip.mp4");
-	await page.goto("/?windowType=editor");
-	await expect(
-		page
-			.getByRole("toolbar", { name: "Annotation tools" })
-			.getByRole("button", { name: "Text", exact: true }),
-	).toBeEnabled({ timeout: 20000 });
-	await expect(page.locator("[data-preview-overlay]")).toBeVisible({ timeout: 20000 });
-});
+test.beforeEach(({ page }) => openFilm(page));
 
-test("toolbar creates editable annotations and masks on separate tracks with one-step undo", async ({
-	page,
-}) => {
-	const toolbar = page.getByRole("toolbar", { name: "Annotation tools" });
+test("text and masks get a track each, and can be undone", async ({ page }) => {
 	const blocks = page.locator('[data-variant="annotation"]');
 	const inspector = page.locator("aside");
 	for (const [index, label] of ["Text", "Mask"].entries()) {
-		await toolbar.getByRole("button", { name: label, exact: true }).click();
+		await addAnnotation(page, label);
 		await expect(blocks).toHaveCount(index + 1);
 		if (label === "Text") await expect(inspector.getByRole("textbox").first()).toBeVisible();
 		else
@@ -31,7 +19,7 @@ test("toolbar creates editable annotations and masks on separate tracks with one
 		"backdrop-filter",
 		/blur\(/,
 	);
-	await expect(inspector.getByRole("button", { name: "None", exact: true })).toBeVisible();
+	await expect(inspector.getByRole("button", { name: "Delete mask", exact: true })).toBeVisible();
 	await expect(inspector.getByRole("grid", { name: "Annotation type" })).toBeVisible();
 	const rows = await blocks.evaluateAll((nodes) =>
 		nodes.map((node) => node.getBoundingClientRect().y),
@@ -44,7 +32,7 @@ test("toolbar creates editable annotations and masks on separate tracks with one
 		expect(end).toBeLessThanOrEqual(6000);
 	}
 	await page.screenshot({
-		path: "test-results/annotation-toolbar-light.png",
+		path: "test-results/annotations-light.png",
 		animations: "disabled",
 	});
 	await page.getByRole("button", { name: "Undo", exact: true }).click();
@@ -52,35 +40,13 @@ test("toolbar creates editable annotations and masks on separate tracks with one
 	await page.getByRole("button", { name: "Redo", exact: true }).click();
 	await expect(blocks).toHaveCount(2);
 	await blocks.last().click();
-	await expect(inspector.getByRole("button", { name: "None", exact: true })).toBeVisible();
-});
-
-test("toolbar pauses playback and is unavailable during crop editing", async ({ page }) => {
-	const toolbar = page.getByRole("toolbar", { name: "Annotation tools" });
-	await expect(page.locator("[data-preview-overlay]")).toBeVisible({ timeout: 20000 });
-	await page.getByRole("button", { name: "Play", exact: true }).click();
-	await expect(page.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
-	await toolbar.getByRole("button", { name: "Mask", exact: true }).click();
-	await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
-	await page.getByRole("button", { name: "Crop", exact: true }).click();
-	await expect(page.locator("[data-inline-crop]")).toBeVisible();
-	for (const button of await toolbar.getByRole("button").all())
-		await expect(button).toBeDisabled();
-	await page
-		.locator("[data-inline-crop]")
-		.getByRole("button", { name: "Done", exact: true })
-		.click();
-	await expect(toolbar.getByRole("button", { name: "Mask", exact: true })).toBeEnabled();
+	await expect(inspector.getByRole("button", { name: "Delete mask", exact: true })).toBeVisible();
 });
 
 test("clicking off a preview annotation deselects it and allows selecting it again", async ({
 	page,
 }) => {
-	await page
-		.getByRole("toolbar", { name: "Annotation tools" })
-		.getByRole("button", { name: "Text", exact: true })
-		.click();
-	const annotation = page.locator("[data-annotation-id]");
+	const annotation = await addAnnotation(page);
 	const inspector = page.locator("aside");
 	await expect(annotation).toHaveCount(1);
 	await expect(inspector.getByRole("textbox").first()).toBeVisible();
@@ -95,51 +61,11 @@ test("clicking off a preview annotation deselects it and allows selecting it aga
 	await expect(annotation).toHaveCSS("outline-style", "none");
 });
 
-test("toolbar supports keyboard navigation and stays outside the preview at smaller sizes", async ({
-	page,
-}) => {
-	await page.setViewportSize({ width: 1100, height: 760 });
-	const toolbar = page.getByRole("toolbar", { name: "Annotation tools" });
-	const text = toolbar.getByRole("button", { name: "Text", exact: true });
-	const mask = toolbar.getByRole("button", { name: "Mask", exact: true });
-	await text.hover();
-	await expect(page.getByRole("tooltip", { name: "Text", exact: true })).toBeVisible();
-	await mask.hover();
-	await expect(page.getByRole("tooltip", { name: "Mask", exact: true })).toBeVisible();
-	await text.focus();
-	await page.keyboard.press("ArrowDown");
-	await expect(mask).toBeFocused();
-	await page.keyboard.press("End");
-	await expect(mask).toBeFocused();
-	await page.keyboard.press("ArrowDown");
-	await expect(text).toBeFocused();
-	await page.keyboard.press("ArrowUp");
-	await expect(mask).toBeFocused();
-	await page.keyboard.press("Enter");
-	await expect(page.locator('[data-variant="annotation"]')).toHaveCount(1);
-	const toolbarBounds = (await toolbar.boundingBox())!;
-	const previewBounds = (await page.locator(".editor-preview-frame").boundingBox())!;
-	expect(toolbarBounds.x).toBeGreaterThan(previewBounds.x + previewBounds.width);
-	expect(toolbarBounds.y).toBeGreaterThan(0);
-	expect(toolbarBounds.y + toolbarBounds.height).toBeLessThan(760);
-	await page.evaluate(() => {
-		document.documentElement.classList.add("dark");
-	});
-	await page.screenshot({
-		path: "test-results/annotation-toolbar-dark-compact.png",
-		animations: "disabled",
-	});
-});
-
 for (const tool of ["Text", "Mask"])
 	test(`${tool} can be selected, resized from preview corners and dragged in one gesture`, async ({
 		page,
 	}) => {
-		await page
-			.getByRole("toolbar", { name: "Annotation tools" })
-			.getByRole("button", { name: tool, exact: true })
-			.click();
-		const item = page.locator("[data-annotation-id]");
+		const item = await addAnnotation(page, tool);
 		const original = (await item.boundingBox())!;
 		const handle = item.locator('[data-annotation-resize="bottom-right"]');
 		const grip = (await handle.boundingBox())!;
@@ -202,9 +128,8 @@ for (const tool of ["Text", "Mask"])
 test("clicking a selected text annotation does not select a different annotation", async ({
 	page,
 }) => {
-	const toolbar = page.getByRole("toolbar", { name: "Annotation tools" });
-	await toolbar.getByRole("button", { name: "Text", exact: true }).click();
-	await toolbar.getByRole("button", { name: "Mask", exact: true }).click();
+	await addAnnotation(page);
+	await addAnnotation(page, "Mask");
 	await page.locator('[data-variant="annotation"]').first().click();
 	const text = page
 		.locator("[data-annotation-id]")
