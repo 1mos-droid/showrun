@@ -20,11 +20,13 @@ const zooms: ZoomRegion[] = [
 		id: "zoom",
 		startMs: 1200,
 		endMs: 3000,
-		depth: 3,
+		depth: 2,
 		focus: { cx: 0.5, cy: 0.5 },
 		mode: "manual",
 	},
 ];
+// A portrait preview is small: only a deep zoom shrinks the camera far enough.
+const deepZooms = zooms.map((zoom) => ({ ...zoom, depth: 5 as const }));
 const webcam = {
 	...DEFAULT_WEBCAM_OVERLAY,
 	previewFrame: "standard" as const,
@@ -69,7 +71,7 @@ function Preview() {
 				onPlayStateChange={setPlaying}
 				onPreviewReadyChange={setReady}
 				onError={fail}
-				zoomRegions={zooms}
+				zoomRegions={portrait ? deepZooms : zooms}
 				selectedZoomId={null}
 				onSelectZoom={noop}
 				onZoomFocusChange={noop}

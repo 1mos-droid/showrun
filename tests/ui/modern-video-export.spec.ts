@@ -123,7 +123,7 @@ test("an unresponsive cursor image does not hold export at zero frames", async (
 	await page.route("**/tests/ui/wasm/web-demuxer.wasm", (route) =>
 		route.fulfill({ path: "public/wasm/web-demuxer.wasm", contentType: "application/wasm" }),
 	);
-	await page.goto("/tests/ui/modern-video-export.html");
+	await page.goto("/tests/ui/modern-video-export.html?cursor");
 	await page.getByRole("button", { name: "Export real MP4", exact: true }).click();
 	const report = page.locator("#result");
 	await expect.poll(() => cursorRequested).toBe(true);

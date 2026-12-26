@@ -174,6 +174,7 @@ test("font-size panel scales the authored box around its top center and undoes o
 		.getByRole("button", { name: "32 Select option", exact: true })
 		.click();
 	await page.getByRole("option", { name: /^64(?:px)?$/ }).click();
+	await page.mouse.move(0, 0);
 	await expect
 		.poll(async () => (await item.boundingBox())!.width)
 		.toBeGreaterThan(before.width * 1.9);

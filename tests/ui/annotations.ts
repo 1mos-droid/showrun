@@ -16,6 +16,8 @@ export async function addAnnotation(page: Page, type = "Text") {
 			.getByRole("grid", { name: "Annotation type" })
 			.getByRole("row", { name: type, exact: true })
 			.click();
+	// Above the timeline, the preview would show the moment under the mouse.
+	await page.mouse.move(0, 0);
 	const item = page.locator("[data-annotation-id]").last();
 	await expect(item).toBeVisible();
 	return item;

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { resumeEditorFromHome } from "./account-navigation";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
 test("editor loads video, switches tools and edits export options", async ({ page }) => {
@@ -83,10 +84,7 @@ test("editor loads video, switches tools and edits export options", async ({ pag
 		animations: "disabled",
 	});
 	await page.getByRole("button", { name: "Home", exact: true }).click();
-	await expect(
-		page.getByRole("dialog", { name: "Projects dashboard", exact: true }),
-	).toBeVisible();
-	await page.keyboard.press("Escape");
+	await resumeEditorFromHome(page);
 	await page.getByRole("button", { name: "Crop", exact: true }).click();
 	const crop = page.locator("[data-inline-crop]");
 	await expect(crop).toBeVisible();

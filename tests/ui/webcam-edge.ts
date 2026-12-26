@@ -110,8 +110,8 @@ export async function checkEdges() {
 							? images.map((frames) =>
 									Array.from(
 										frames[0].data.slice(
-											(127 * 640 + 448) * 4,
-											(127 * 640 + 448) * 4 + 4,
+											(135 * 640 + 457) * 4,
+											(135 * 640 + 457) * 4 + 4,
 										),
 									),
 								)

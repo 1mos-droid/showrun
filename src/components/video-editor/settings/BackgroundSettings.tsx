@@ -275,7 +275,7 @@ export function BackgroundSettings({ background, wallpaperAccess, accountId }: P
 				size="sm"
 				aria-expanded={expanded}
 				data-retain-space=""
-				className="mt-1 h-7 w-full text-xs text-foreground/75 aria-[expanded=false]:group-not-has-[[data-background-scroller][data-overflow=true]]/backgrounds:hidden"
+				className="mt-1 h-7 w-full text-xs text-foreground/75 aria-[expanded=false]:group-not-has-[[data-background-scroller][data-overflow=true]]/backgrounds:invisible"
 				onPress={(event) =>
 					toggleGallery(
 						event.pointerType === "mouse" ||

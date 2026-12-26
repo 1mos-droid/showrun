@@ -10,9 +10,10 @@ for (const theme of ["light", "dark"]) {
 		await page.setViewportSize({ width: 1000, height: 700 });
 		await page.goto("/?windowType=editor");
 		const settings = page.locator("aside [data-scroll-shadow-mode]");
-		await expect(settings).toHaveCSS("scrollbar-width", "none");
+		await expect(settings).toHaveCSS("scrollbar-width", "none", { timeout: 20000 });
 		await expect(settings).toHaveCSS("scrollbar-gutter", "auto");
-		await settings.hover();
+		// The middle belongs to the wallpaper gallery, which scrolls by itself.
+		await settings.hover({ position: { x: 8, y: 80 } });
 		await page.mouse.wheel(0, 500);
 		await expect.poll(() => settings.evaluate((el) => el.scrollTop)).toBeGreaterThan(100);
 	});

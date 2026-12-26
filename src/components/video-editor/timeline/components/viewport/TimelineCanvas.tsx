@@ -300,7 +300,11 @@ export default function TimelineCanvas({
 				overflow: "visible",
 			}}
 			className="select-none bg-editor-bg relative cursor-pointer group group/timeline flex flex-col"
-			onPointerDownCapture={() => onHoverSeek?.(null)}
+			// Elsewhere the press seeks. Going back first would make the video seek twice,
+			// and Chromium then sometimes never finishes the second one.
+			onPointerDownCapture={(e) => {
+				if ((e.target as Element).closest("[data-timeline-item]")) onHoverSeek?.(null);
+			}}
 			onMouseDown={handleTimelineMouseDown}
 			onClick={handleTimelineClick}
 			onMouseEnter={handleTimelineMouseEnter}

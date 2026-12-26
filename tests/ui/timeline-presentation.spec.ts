@@ -79,11 +79,11 @@ test("filmstrips have persistent handles, conditional speed badges and centered 
 			(dark) => document.documentElement.classList.toggle("dark", dark),
 			width === 1250,
 		);
-		const panel = (await page.locator("aside").boundingBox())!;
 		const nav = page.getByRole("navigation", { name: "Editor tools" });
+		const rail = (await nav.boundingBox())!;
 		for (const control of await nav.locator('button, [role="radio"]').all()) {
 			const box = (await control.boundingBox())!;
-			expect(Math.abs(box.x + box.width / 2 - panel.x / 2)).toBeLessThan(1);
+			expect(Math.abs(box.x + box.width / 2 - rail.x - rail.width / 2)).toBeLessThan(1);
 		}
 		await page.screenshot({
 			path: `test-results/clip-rail-${width}.png`,

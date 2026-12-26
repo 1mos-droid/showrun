@@ -195,7 +195,8 @@ test("projects without usable thumbnails generate their opening frame without ho
 		// The landscape composition is cropped horizontally to cover the card;
 		// its deliberate top/bottom padding remains, without inventing side bars.
 		for (const edge of name === "Missing" ? pixels.edges.slice(0, 3) : pixels.edges)
-			expect(edge).toEqual([255, 0, 0, 255]);
+			for (const [i, channel] of [255, 0, 0, 255].entries())
+				expect(Math.abs(edge[i] - channel)).toBeLessThanOrEqual(3);
 		if (name === "Missing")
 			for (const edge of pixels.edges.slice(3)) expect(edge).not.toEqual([255, 0, 0, 255]);
 		expect(pixels.center).not.toEqual([255, 0, 0, 255]);

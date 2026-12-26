@@ -109,12 +109,13 @@ test("Clips supports selection, remove all, undo and real timeline drag insertio
 	await expect(clip).toHaveCount(2);
 	await expect(clip.first()).toHaveAttribute("data-end-ms", "1000");
 	await expect(clip.last()).toHaveAttribute("data-start-ms", "1000");
-	await expect(page.locator("[data-webcam-overlay]")).toBeVisible();
+	await page.mouse.move(0, 0);
+	await expect(page.locator("[data-webcam-motion-blur]")).toBeVisible();
 	await expect(page.getByLabel("Loading preview")).toHaveCount(0);
 	await page.keyboard.press("Meta+z");
 	await expect(clip).toHaveCount(1);
 	await expect(clip).toHaveAttribute("data-end-ms", "6000");
-	await expect(page.locator("[data-webcam-overlay]")).toBeHidden();
+	await expect(page.locator("[data-webcam-motion-blur]")).toBeHidden();
 	await page.keyboard.press("Meta+Shift+z");
 	await expect(clip).toHaveCount(2);
 	await expect(panel.getByRole("searchbox")).toHaveCount(0);

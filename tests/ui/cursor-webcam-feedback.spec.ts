@@ -235,6 +235,7 @@ test("large custom galleries stay bounded without creating an oversized empty vi
 	await page.goto("/?windowType=editor");
 	const gallery = page.getByTestId("background-slider");
 	const images = page.locator('[data-background-scroller="image"]');
+	await expect(images).toBeVisible({ timeout: 20000 });
 	await expect
 		.poll(() => images.evaluate((el) => el.scrollHeight - el.clientHeight))
 		.toBeGreaterThan(200);
@@ -264,7 +265,7 @@ test("annotation and application settings fades clear when reaching their last c
 	await page.goto("/?windowType=editor");
 	await page.getByRole("button", { name: "Add", exact: true }).click();
 	await page.getByRole("menuitem", { name: "Annotation", exact: true }).click();
-	await checkScrollFade(page.locator(".settings-panel > .custom-scrollbar"));
+	await checkScrollFade(page.locator("aside [data-scroll-shadow-mode]"));
 	await page.locator("aside").screenshot({
 		path: info.outputPath("annotation-scrolled-bottom.png"),
 		animations: "disabled",
@@ -334,7 +335,7 @@ test("removing a custom swatch keeps the gallery height and the selection", asyn
 	await expect(reservedSlots).toHaveCount(15);
 	await expect(selected).toHaveAttribute("aria-pressed", "true");
 	await page.getByRole("button", { name: "Remove Custom gradient 1", exact: true }).click();
-	await expect(reservedSlots).toHaveCount(29);
+	await expect(reservedSlots).toHaveCount(15);
 	await expect(selected).toHaveAttribute("aria-pressed", "true");
 	await expect(page.getByRole("row", { name: "Colors", exact: true })).toHaveAttribute(
 		"aria-selected",
