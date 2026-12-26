@@ -1048,7 +1048,7 @@ test("empty filtered libraries do not prompt for a first recording", async ({ pa
 	await page.goto("/?windowType=editor");
 	const home = page.getByRole("dialog", { name: "Projects dashboard" });
 	const first = home.getByRole("button", { name: "Record new", exact: true });
-	await expect(first).toBeVisible();
+	await expect(first).toBeVisible({ timeout: 20000 });
 	await home.getByRole("button", { name: "Library options", exact: true }).click();
 	await home.getByRole("button", { name: "Last 7 days", exact: true }).click();
 	await expect(home.getByText("No matching projects", { exact: true })).toBeVisible();

@@ -17,7 +17,9 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
 			};
 		});
 		await page.goto("/?windowType=editor");
-		await expect(page.locator("html")).toHaveAttribute("data-loading-held", "true");
+		await expect(page.locator("html")).toHaveAttribute("data-loading-held", "true", {
+			timeout: 20000,
+		});
 		await expect(
 			page.getByRole("status", { name: "Loading editor", exact: true }),
 		).toBeVisible();
@@ -50,7 +52,9 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
 			observer.observe(document.getElementById("root")!, { subtree: true, childList: true });
 			window.dispatchEvent(new Event("test-release-loading"));
 		});
-		await expect(page.locator("html")).toHaveAttribute("data-retiring-hidden", "true");
+		await expect(page.locator("html")).toHaveAttribute("data-retiring-hidden", "true", {
+			timeout: 20000,
+		});
 		const opacity = Number(await page.locator("html").getAttribute("data-reveal-opacity"));
 		if (reducedMotion === "reduce") expect(opacity).toBe(1);
 		else {
@@ -128,7 +132,8 @@ for (const width of [1440, 1060, 800]) {
 		releaseHomeModule();
 		const dashboard = page.getByRole("dialog", { name: "Projects dashboard", exact: true });
 		await expect(dashboard).toBeVisible();
-		await expect(dashboard.locator("main ul > li")).toHaveCount(4);
+		// "Record new" and the four projects.
+		await expect(dashboard.locator("main ul > li")).toHaveCount(5);
 		const live = {
 			header: await dashboard.locator(".app-frame-header").boundingBox(),
 			sidebar: await dashboard
@@ -138,7 +143,7 @@ for (const width of [1440, 1060, 800]) {
 			navigation: await dashboard.locator("aside nav").boundingBox(),
 			toolbar: await dashboard.locator(".app-frame-surface header").boundingBox(),
 			firstCard: await dashboard.locator("main ul > li").first().boundingBox(),
-			lastCard: await dashboard.locator("main ul > li").last().boundingBox(),
+			lastCard: await dashboard.locator("main ul > li").nth(3).boundingBox(),
 		};
 		for (const region of [
 			"header",

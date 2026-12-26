@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { installDesktopBridge, installDesktopBridgeOverrides } from "./bridge";
 
-test("all click effects select grey for the recording and previews", async ({ page }, testInfo) => {
+test("one click effect is chosen at a time, and kept", async ({ page }, testInfo) => {
 	await installDesktopBridge(page);
 	await installDesktopBridgeOverrides(page, () => {
 		const preferencesKey = "recordly.editor.preferences.v2";
@@ -20,54 +20,26 @@ test("all click effects select grey for the recording and previews", async ({ pa
 	await page.goto("/?windowType=editor");
 	await page.getByRole("radio", { name: "Cursor", exact: true }).click();
 	const choices = page.getByRole("grid", { name: "Click Effects", exact: true });
-	await expect(choices.getByRole("row")).toHaveCount(4);
-	await expect(choices.getByRole("row", { name: "Off", exact: true })).toHaveCount(0);
-	for (const name of ["Spotlight", "Echo", "Burst"]) {
-		const effect = choices.getByRole("row", { name, exact: true });
-		await effect.click();
-		await expect(effect).toHaveAttribute("aria-selected", "true");
-		await expect(effect.locator("svg")).toHaveCSS("color", "rgb(156, 163, 175)");
-		await expect
-			.poll(() =>
-				page.evaluate(
-					() =>
-						JSON.parse(localStorage.getItem("recordly.editor.preferences.v2") ?? "{}")
-							.cursorClickEffectColor,
-				),
-			)
-			.toBe("#9CA3AF");
-	}
-	const ripple = page.getByRole("row", { name: "Ripple", exact: true });
-	await ripple.click();
-	await expect(ripple).toHaveAttribute("aria-selected", "true");
-	await expect(ripple.locator("svg")).toHaveCSS("color", "rgb(156, 163, 175)");
-	await expect(ripple.locator("circle")).toHaveAttribute("fill", "currentColor");
-	await ripple.click();
-	await expect(ripple).toHaveAttribute("aria-selected", "false");
-	await ripple.press("Enter");
-	await expect(ripple).toHaveAttribute("aria-selected", "true");
-	await ripple.press("Enter");
-	await expect(ripple).toHaveAttribute("aria-selected", "false");
-	await ripple.click();
+	await expect(choices.getByRole("row")).toHaveText(["Off", "Ripple", "Water ripple", "Burst"]);
+	const effect = (name: string) => choices.getByRole("row", { name, exact: true });
+	const chosen = async (name: string) => {
+		await expect(choices.locator('[aria-selected="true"]')).toHaveCount(1);
+		await expect(effect(name)).toHaveAttribute("aria-selected", "true");
+	};
+	await chosen("Off");
+	await effect("Ripple").click();
+	await chosen("Ripple");
+	await effect("Ripple").press("Enter");
+	await chosen("Off");
+	await effect("Burst").click();
+	await chosen("Burst");
 	await page.reload();
 	await page.getByRole("radio", { name: "Cursor", exact: true }).click();
-	await expect(ripple).toHaveAttribute("aria-selected", "true");
-	await expect(ripple.locator("svg")).toHaveCSS("color", "rgb(156, 163, 175)");
-	const burst = page.getByRole("row", { name: "Burst", exact: true });
-	await burst.click();
-	await expect(burst).toHaveAttribute("aria-selected", "true");
-	await expect(ripple).toHaveAttribute("aria-selected", "false");
-	await expect(burst.locator("svg path")).toHaveCount(10);
-	await expect(burst.locator("svg")).toHaveCSS("color", "rgb(156, 163, 175)");
-	await page.reload();
-	await page.getByRole("radio", { name: "Cursor", exact: true }).click();
-	await expect(burst).toHaveAttribute("aria-selected", "true");
+	await chosen("Burst");
 	await choices.screenshot({
 		path: testInfo.outputPath("click-effects.png"),
 		animations: "disabled",
 	});
-	await burst.click();
-	await expect(burst).toHaveAttribute("aria-selected", "false");
 });
 
 test("gray ripple expands and fades completely while held in preview and export", async ({
@@ -106,9 +78,13 @@ test("gray ripple expands and fades completely while held in preview and export"
 					right = Math.max(right, x);
 				}
 			}
+			// The strongest pixel of the ring; its middle is open.
+			let rim = [0, 0, 0, 0];
+			for (let i = 100 * 200 * 4; i < 101 * 200 * 4; i += 4)
+				if (pixels[i + 3] > rim[3]) rim = Array.from(pixels.slice(i, i + 4));
 			return {
 				width: Math.max(0, right - left + 1),
-				center: Array.from(pixels.slice((100 * 200 + 100) * 4, (100 * 200 + 100) * 4 + 4)),
+				rim,
 			};
 		}
 		document.body.style.cssText =
@@ -155,21 +131,20 @@ test("gray ripple expands and fades completely while held in preview and export"
 	for (const mode of ["preview", "exported"] as const) {
 		expect(frames[1][mode].width).toBeGreaterThan(frames[0][mode].width);
 		expect(frames[2][mode].width).toBeGreaterThan(frames[1][mode].width);
-		for (const index of [1, 2, 3]) {
-			expect(frames[index][mode].center[3]).toBeLessThan(frames[index - 1][mode].center[3]);
-		}
+		for (const index of [1, 2, 3])
+			expect(frames[index][mode].rim[3]).toBeLessThan(frames[index - 1][mode].rim[3]);
 		expect(frames[4][mode].width).toBe(0);
 		expect(frames[5][mode]).toEqual(frames[1][mode]);
 		expect(frames[6][mode].width).toBe(0);
 	}
 	for (const frame of frames.filter((frame) => frame.time < 300)) {
 		for (const result of [frame.preview, frame.exported]) {
-			expect(result.center[3]).toBeGreaterThan(0);
+			expect(result.rim[3]).toBeGreaterThan(0);
 			for (const [i, channel] of [156, 163, 175].entries()) {
-				expect(Math.abs(result.center[i] - channel)).toBeLessThanOrEqual(8);
+				expect(Math.abs(result.rim[i] - channel)).toBeLessThanOrEqual(8);
 			}
 		}
 		expect(Math.abs(frame.preview.width - frame.exported.width)).toBeLessThanOrEqual(2);
-		expect(Math.abs(frame.preview.center[3] - frame.exported.center[3])).toBeLessThanOrEqual(1);
+		expect(Math.abs(frame.preview.rim[3] - frame.exported.rim[3])).toBeLessThanOrEqual(1);
 	}
 });

@@ -188,7 +188,7 @@ test("lists what was done, and goes there", async ({ page }) => {
 	const panel = await openSteps(page);
 	await expect(panel.locator("[data-step]")).toHaveCount(4);
 	expect(await lines(panel)).toEqual([
-		"MAKE A PROJECT | 0:00",
+		"Make a project | 0:00",
 		"Click “New project” | 0:01",
 		"Type “Website” | 0:02",
 		"Click “Create” | 0:04",
@@ -286,7 +286,7 @@ test("moves, takes out and puts back steps", async ({ page }) => {
 	await enterButton.press("Alt+ArrowDown");
 	await expect
 		.poll(async () => (await lines(panel)).map((line) => line.split(" ")[0]))
-		.toEqual(["MAKE", "Click", "Type", "Click", "Press"]);
+		.toEqual(["Make", "Click", "Type", "Click", "Press"]);
 	await expect(enterButton).toBeFocused();
 	await enterButton.press("ArrowUp");
 	const createButton = panel.getByRole("button", { name: /^Click “Create”/ });

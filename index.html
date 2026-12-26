@@ -79,12 +79,12 @@
         .loading-workspace .loading-mcp { width: 100px; }
         .loading-workspace .loading-header-end { gap: 4px; }
       }
-      .boot-body { display: flex; flex: 1; min-height: 0; padding-top: 12px; }
+      .boot-body { display: flex; flex: 1; min-height: 0; }
       .boot-rail { width: 64px; flex-shrink: 0; display: flex; align-items: center; flex-direction: column; gap: 8px; padding: 10px 0; }
       .boot-rail i { width: 40px; height: 40px; }
       @media (min-width: 768px) { .boot-rail i { width: 36px; height: 36px; } }
       .boot-rail i:nth-last-child(2) { margin-top: auto; margin-bottom: 9px; }
-      .boot-settings { width: 320px; flex-shrink: 0; margin-right: 12px; display: flex; flex-direction: column; border-radius: 24px; background: var(--boot-surface); box-shadow: 0 1px 3px #0001; overflow: hidden; }
+      .boot-settings { width: 320px; flex-shrink: 0; display: flex; flex-direction: column; border-inline-start: 1px solid var(--boot-separator); background: var(--boot-surface); overflow: hidden; }
       .boot-settings-header { height: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; }
       .boot-settings-header i:first-child { width: 64px; height: 16px; }
       .boot-settings-header i:last-child { width: 80px; height: 20px; border-radius: 24px; }
@@ -120,7 +120,7 @@
       .home-header-update-slot { display: grid; width: 36px; flex: none; }
       .home-header-update-slot .app-update-button { width: 100%; min-width: 0; padding-inline: 0; }
       .home-header-update-slot .editor-header-button-label { display: none; }
-      .boot-home-panel { flex: 1; min-width: 0; margin: 12px 12px 12px 0; border-radius: 24px; background: var(--boot-surface); box-shadow: 0 1px 3px #0001; overflow: hidden; }
+      .boot-home-panel { flex: 1; min-width: 0; border-inline-start: 1px solid var(--boot-separator); background: var(--boot-surface); overflow: hidden; }
       .boot-home-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 12px 28px; }
       .boot-home-heading { display: flex; align-items: center; height: 40px; }
       .boot-home-heading i { width: 128px; height: 20px; border-radius: 6px; }
@@ -128,7 +128,7 @@
       .boot-home-import, .home-import { min-width: 84px; }
       .boot-home-import { height: 32px; }
       .boot-home-search { width: 176px; height: 32px; max-width: 100%; }
-      .boot-home-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 32px; padding: 8px 28px 0; }
+      .boot-home-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 24px; padding: 8px 28px 0; }
       .boot-home-grid > div { display: flex; flex-direction: column; }
       .boot-home-grid i:first-child { aspect-ratio: 4/3; border-radius: 12px; }
       .boot-home-grid i:nth-child(2) { width: 75%; height: 20px; margin: 12px auto 0; }
@@ -143,7 +143,7 @@
         .home-header-update-slot .editor-header-button-label { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       }
       @media (min-width: 1240px) { .boot-home-grid { grid-template-columns: repeat(4,minmax(0,1fr)); } }
-      @media (min-width: 1280px) { .boot-home-grid { column-gap: 48px; } .boot-home-search { width: 208px; } }
+      @media (min-width: 1280px) { .boot-home-search { width: 208px; } }
 
       /* Shared geometry keeps the pre-JavaScript and React placeholders aligned. */
       .loading-workspace { container-type: inline-size; }

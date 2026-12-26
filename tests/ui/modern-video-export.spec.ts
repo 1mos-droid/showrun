@@ -117,7 +117,7 @@ test("a wallpaper image that never responds falls back and leaves a support diag
 test("an unresponsive cursor image does not hold export at zero frames", async ({ page }) => {
 	test.setTimeout(40_000);
 	let cursorRequested = false;
-	await page.route("**/cursors/tahoe/ibeam-1__50-44.svg", () => {
+	await page.route("**/cursors/tahoe/notallowed-1__23-0.svg", () => {
 		cursorRequested = true;
 	});
 	await page.route("**/tests/ui/wasm/web-demuxer.wasm", (route) =>
