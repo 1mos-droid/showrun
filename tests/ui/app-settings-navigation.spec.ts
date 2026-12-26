@@ -40,10 +40,13 @@ test("Editor Settings opens General with wireframe previews and preserves the th
 		"aria-selected",
 		"true",
 	);
-	await expect(settings.getByRole("radiogroup", { name: "Appearance" })).toBeVisible();
+	await expect(settings.getByRole("grid", { name: "Appearance" })).toBeVisible();
 	await page.setViewportSize({ width: 420, height: 800 });
 	await settings.getByRole("tab", { name: "General", exact: true }).click();
-	await expect(settings.getByRole("radio", { name: "Dark", exact: true })).toBeChecked();
+	await expect(settings.getByRole("row", { name: "Dark", exact: true })).toHaveAttribute(
+		"aria-selected",
+		"true",
+	);
 	const panel = settings.getByRole("tabpanel");
 	expect(await panel.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
 	await settings.screenshot({

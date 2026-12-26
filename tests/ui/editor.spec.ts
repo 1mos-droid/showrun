@@ -38,14 +38,15 @@ test("editor loads video, switches tools and edits export options", async ({ pag
 	await page.getByRole("radio", { name: "Captions", exact: true }).click();
 	await page.getByRole("button", { name: "Settings", exact: true }).click();
 	const settings = page.getByRole("dialog", { name: "Settings", exact: true });
-	await expect(
-		settings.getByRole("radiogroup", { name: "Appearance", exact: true }),
-	).toBeVisible();
+	await expect(settings.getByRole("grid", { name: "Appearance", exact: true })).toBeVisible();
 	await settings
-		.getByRole("radiogroup", { name: "Appearance", exact: true })
+		.getByRole("grid", { name: "Appearance", exact: true })
 		.getByText("Dark", { exact: true })
 		.click();
-	await expect(settings.getByRole("radio", { name: "Dark", exact: true })).toBeChecked();
+	await expect(settings.getByRole("row", { name: "Dark", exact: true })).toHaveAttribute(
+		"aria-selected",
+		"true",
+	);
 	await expect(page.locator("html")).toHaveClass(/dark/);
 	await page.screenshot({
 		path: "test-results/editor-dark.png",
@@ -53,10 +54,13 @@ test("editor loads video, switches tools and edits export options", async ({ pag
 		animations: "disabled",
 	});
 	await settings
-		.getByRole("radiogroup", { name: "Appearance", exact: true })
+		.getByRole("grid", { name: "Appearance", exact: true })
 		.getByText("Light", { exact: true })
 		.click();
-	await expect(settings.getByRole("radio", { name: "Light", exact: true })).toBeChecked();
+	await expect(settings.getByRole("row", { name: "Light", exact: true })).toHaveAttribute(
+		"aria-selected",
+		"true",
+	);
 	await expect(page.locator("html")).not.toHaveClass(/dark/);
 	await page.keyboard.press("Escape");
 	await expect(settings).toHaveCount(0);

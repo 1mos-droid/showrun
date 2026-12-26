@@ -53,7 +53,7 @@ for (const width of [1200, 420]) {
 		await settings.getByRole("tab", { name: "General", exact: true }).click();
 		await expect.poll(() => panel.evaluate((element) => element.scrollTop)).toBe(0);
 		await expect(
-			settings.getByRole("radiogroup", { name: "Appearance", exact: true }),
+			settings.getByRole("grid", { name: "Appearance", exact: true }),
 		).toBeInViewport();
 	});
 }

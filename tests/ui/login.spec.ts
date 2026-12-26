@@ -318,7 +318,7 @@ for (const [label, provider] of [
 		const url = new URL((await page.locator("html").getAttribute("data-auth-url"))!);
 		expect(url.origin).toBe("https://auth.recordly.test");
 		expect(url.searchParams.get("provider")).toBe(provider);
-		expect(url.searchParams.get("redirect_to")).toBe("recordly://auth/callback");
+		expect(url.searchParams.get("redirect_to")).toBe("http://127.0.0.1:43821/auth/callback");
 		expect(url.searchParams.get("code_challenge")).toBeTruthy();
 		await expect(login).toHaveAttribute("data-onboarding-state", "login");
 	});

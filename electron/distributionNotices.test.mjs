@@ -50,10 +50,8 @@ async function fixture() {
 		"src/assets/fonts/geist",
 		"src/assets/fonts/geist-mono",
 		"src/assets/fonts/inter",
-		"src/assets/fonts/open-runde",
 		"src/assets/mcp",
 		"src/assets/fonts/tiktok-sans",
-		"src/assets/liquid-glass",
 	]) {
 		await mkdir(path.dirname(path.join(directory, name)), { recursive: true });
 		await cp(path.join(root, name), path.join(directory, name), { recursive: true });
@@ -182,7 +180,6 @@ describe("desktop distribution notices", () => {
 			["src/assets/fonts/geist/OFL.txt", "assets/fonts/geist/OFL.txt"],
 			["src/assets/fonts/geist-mono/OFL.txt", "assets/fonts/geist-mono/OFL.txt"],
 			["src/assets/fonts/inter/OFL.txt", "assets/fonts/inter/OFL.txt"],
-			["src/assets/fonts/open-runde/LICENSE.txt", "assets/fonts/open-runde/LICENSE.txt"],
 			["src/assets/mcp/NOTICES.txt", "assets/mcp/NOTICES.txt"],
 			["src/assets/fonts/tiktok-sans/OFL.txt", "assets/fonts/tiktok-sans/OFL.txt"],
 			[

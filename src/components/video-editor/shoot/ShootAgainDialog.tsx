@@ -31,6 +31,7 @@ import type {
 import type { Words } from "@/shared/stepWords";
 import { INSTALL_HINT } from "../dashboard/DesktopControlCard";
 import { useDesktopControl } from "../dashboard/useDesktopControl";
+import { SettingsRow } from "../SettingsRow";
 import type { ShootAgainControls } from "./useShootAgain";
 
 /** How often it looks for the app's window while that isn't open. */
@@ -68,36 +69,6 @@ function useShootPlan() {
 		return () => window.clearInterval(timer);
 	}, [isMissing, load]);
 	return { plan, problem, load };
-}
-
-/** A switch with what it does next to it. */
-function SwitchRow({
-	label,
-	about,
-	checked,
-	disabled,
-	onChange,
-}: {
-	label: string;
-	about: string;
-	checked: boolean;
-	disabled?: boolean;
-	onChange(isOn: boolean): void;
-}) {
-	return (
-		<div className="flex items-start gap-3">
-			<div className="flex flex-1 flex-col gap-1">
-				<span className="text-sm font-medium">{label}</span>
-				<span className="text-xs leading-relaxed text-muted-foreground">{about}</span>
-			</div>
-			<Switch
-				aria-label={label}
-				checked={checked}
-				disabled={disabled}
-				onCheckedChange={onChange}
-			/>
-		</div>
-	);
 }
 
 type Source = { key: string; label: string; choice: RecordingChoice };
@@ -211,9 +182,10 @@ function ControlSwitch({
 	}
 	return (
 		<div className="flex flex-col gap-2 rounded-xl border border-separator p-3">
-			<SwitchRow
-				label={label}
-				about={
+			<SettingsRow
+				descriptionInline
+				title={label}
+				description={
 					supported
 						? t(
 								"shootAgain.allowControlAbout",
@@ -224,10 +196,14 @@ function ControlSwitch({
 								"Showrun can't use the mouse and keyboard on this system yet.",
 							)
 				}
-				checked={enabled && supported}
-				disabled={isBusy || !supported || running}
-				onChange={(isOn) => void turn(isOn)}
-			/>
+			>
+				<Switch
+					aria-label={label}
+					checked={enabled && supported}
+					disabled={isBusy || !supported || running}
+					onCheckedChange={(isOn) => void turn(isOn)}
+				/>
+			</SettingsRow>
 			{enabled && desktop === "macos" && (
 				<p className="text-xs leading-relaxed text-muted-foreground">
 					{t(
@@ -309,6 +285,7 @@ function Preparation({ onStart }: { onStart(request: Request): Promise<unknown> 
 	const canStart =
 		page !== undefined || Boolean(sources && (choice ?? sources.match) && !programs);
 	const message = failure || problem;
+	const languageLabel = t("shootAgain.newLabels", "My app is in another language now");
 
 	async function start() {
 		setStarting(true);
@@ -354,15 +331,20 @@ function Preparation({ onStart }: { onStart(request: Request): Promise<unknown> 
 					</p>
 				)}
 				{isOnDesktop && (
-					<SwitchRow
-						label={t("shootAgain.newLabels", "My app is in another language now")}
-						about={t(
+					<SettingsRow
+						descriptionInline
+						title={languageLabel}
+						description={t(
 							"shootAgain.newLabelsAbout",
 							"Buttons may say something else, as long as they are where they were.",
 						)}
-						checked={newLabels}
-						onChange={setNewLabels}
-					/>
+					>
+						<Switch
+							aria-label={languageLabel}
+							checked={newLabels}
+							onCheckedChange={setNewLabels}
+						/>
+					</SettingsRow>
 				)}
 				{plan && <PrivateTexts plan={plan} texts={texts} onChange={setTexts} />}
 				{isOnDesktop && (

@@ -109,12 +109,10 @@ for (const viewport of [
 		await expect(
 			dialog.getByText("For professionals and small teams", { exact: true }),
 		).toBeVisible();
-		await expect(heading).toHaveCSS("font-family", /^"Open Runde",/);
+		await expect(heading).toHaveCSS("font-family", /^Geist,/);
 		await expect
 			.poll(() =>
-				page.evaluate(
-					async () => (await document.fonts.load('400 13px "Open Runde"')).length,
-				),
+				page.evaluate(async () => (await document.fonts.load('400 13px "Geist"')).length),
 			)
 			.toBeGreaterThan(0);
 		await expect(dialog.locator("video")).toHaveCount(0);
@@ -138,9 +136,9 @@ for (const viewport of [
 		const price = plan.locator(".pricing-price");
 		const period = plan.locator(".split-upgrade-price-period");
 		const purchase = footer.getByRole("button", { name: "Continue to checkout", exact: true });
-		await expect(purchase).toHaveCSS("font-family", /^"Open Runde",/);
+		await expect(purchase).toHaveCSS("font-family", /^Geist,/);
 		await expect(price).toHaveText("$9");
-		await expect(price).toHaveCSS("font-family", /^"Open Runde",/);
+		await expect(price).toHaveCSS("font-family", /^Geist,/);
 		await expect(period).toHaveText("first month");
 		await expect(period).toHaveCSS("font-family", /^Inter,/);
 		const renewal = dialog.locator(".split-upgrade-price-note");

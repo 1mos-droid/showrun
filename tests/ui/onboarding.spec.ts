@@ -752,40 +752,17 @@ test("Review permission setup uses onboarding preview in development", async ({ 
 	await expect(tour.getByRole("heading", { name: "Allow Showrun to record" })).toBeVisible();
 });
 
-test("welcome mark and video blend into floating blue blobs regardless of reduced motion", async ({
-	page,
-}) => {
-	await installDesktopBridge(page, "preview.mp4", { signedIn: false, onboarded: false });
-	await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
-	await page.setViewportSize({ width: 760, height: 760 });
+test("the focus frame shows which welcome page is open", async ({ page }) => {
+	await installDesktopBridge(page, "preview.mp4", { signedIn: true, onboarded: false });
 	await page.goto("/?windowType=onboarding&onboardingPreview=1");
-	await expect(page.getByRole("heading", { name: "Welcome to Showrun" })).toBeVisible();
-	const styles = await page.locator(".onboarding-title-logo").evaluate((logo) => {
-		const style = getComputedStyle(logo);
-		const root = document.querySelector(".onboarding-layout")!;
-		const pulse = getComputedStyle(root.querySelector(".onboarding-blob")!);
-		const artwork = getComputedStyle(document.querySelector(".onboarding-artwork")!);
-		return {
-			color: style.backgroundColor,
-			mask: style.maskImage,
-			pulse: pulse.animationName,
-			duration: pulse.animationDuration,
-			fade: artwork.maskImage,
-		};
-	});
-	expect(styles.color).not.toBe("rgba(0, 0, 0, 0)");
-	expect(styles.mask).toContain("showrun-mark.svg");
-	expect(styles.pulse).toBe("onboarding-blob-one");
-	expect(styles.duration).toBe("12s");
-	expect(styles.fade).toContain("rgba(0, 0, 0, 0) 100%");
-	await expect(page.locator(".onboarding-blob")).toHaveCount(3);
-	const position = () =>
-		page.locator(".onboarding-blob-one").evaluate((el) => el.getBoundingClientRect().x);
-	const initialPosition = await position();
-	await expect
-		.poll(async () => Math.abs((await position()) - initialPosition), { timeout: 6000 })
-		.toBeGreaterThan(8);
-	await page.screenshot({ path: test.info().outputPath("welcome-pulse-preview.png") });
+	const tour = page.getByRole("dialog", { name: "Welcome to Showrun" });
+	const pages = tour.getByRole("navigation", { name: "Onboarding pages" });
+	const open = pages.locator('[aria-current="step"], [aria-current="page"]');
+	await expect(open).toHaveCount(1);
+	const first = await open.getAttribute("aria-label");
+	await tour.getByRole("button", { name: "Next", exact: true }).click();
+	await expect(open).not.toHaveAttribute("aria-label", first!);
+	await expect(open).toHaveCount(1);
 });
 
 for (const platform of ["win32", "linux"]) {

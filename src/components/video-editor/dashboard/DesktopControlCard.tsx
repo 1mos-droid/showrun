@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { SettingsRow } from "../SettingsRow";
 import { useDesktopControl } from "./useDesktopControl";
 
 export const INSTALL_HINT: Record<string, string> = {
@@ -44,23 +45,19 @@ export function DesktopControlCard() {
 	}
 
 	return (
-		<section className="flex flex-col gap-2 rounded-xl border border-separator p-3 text-sm">
-			<div className="flex items-start gap-3">
-				<div className="flex flex-1 flex-col gap-1">
-					<span className="font-semibold">Desktop control</span>
-					<span className="text-xs leading-relaxed text-muted-foreground">
-						Lets agents you connect here take screenshots, click, type and record any
-						screen or window. It works with Claude, Cursor, VS Code, Gemini CLI and the
-						other apps below, with nothing to set up in them.
-					</span>
-				</div>
+		<section className="settings-item flex flex-col gap-2 rounded-xl border border-separator px-3 py-2 text-sm">
+			<SettingsRow
+				descriptionInline
+				title="Desktop control"
+				description="Lets agents you connect here take screenshots, click, type and record any screen or window. It works with Claude, Cursor, VS Code, Gemini CLI and the other apps below, with nothing to set up in them."
+			>
 				<Switch
 					aria-label="Desktop control"
 					checked={state.enabled && state.supported}
 					disabled={busy || state.forced || !state.supported}
 					onCheckedChange={(next) => void toggle(next)}
 				/>
-			</div>
+			</SettingsRow>
 			{state.unsupported && (
 				<p className="text-xs text-muted-foreground">{state.unsupported}</p>
 			)}

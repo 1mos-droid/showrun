@@ -12,13 +12,11 @@ test("playback timestamps keep digits and transport buttons stationary", async (
 			const style = getComputedStyle(node);
 			return {
 				family: style.fontFamily,
-				inheritedFamily: getComputedStyle(node.parentElement!).fontFamily,
 				size: style.fontSize,
 				weight: style.fontWeight,
 			};
 		});
-		expect(typography.family).toBe(typography.inheritedFamily);
-		expect(typography.family).toContain("Open Runde");
+		expect(typography.family).toContain("Geist Mono");
 		expect(typography.size).toBe("12px");
 		expect(typography.weight).toBe("500");
 	}

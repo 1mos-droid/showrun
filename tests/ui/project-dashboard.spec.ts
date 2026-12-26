@@ -690,7 +690,7 @@ test("dashboard supports creation sort, independent folders, shared settings and
 	await expect(home.getByRole("button", { name: "Open folder", exact: true })).toHaveCount(2);
 	await expect(home.getByText("/new-recordings", { exact: true })).toBeVisible();
 	await home.getByRole("tab", { name: "General", exact: true }).click();
-	await expect(home.getByRole("radio", { name: "Dark", exact: true })).toBeVisible();
+	await expect(home.getByRole("row", { name: "Dark", exact: true })).toBeVisible();
 	await page.screenshot({ path: "test-results/dashboard-settings.png", animations: "disabled" });
 });
 

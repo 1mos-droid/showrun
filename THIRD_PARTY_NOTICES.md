@@ -88,10 +88,6 @@ DM Sans is licensed under the SIL Open Font License, Version 1.1. The unmodified
 
 Copyright 2016 The Inter Project Authors. Recordly bundles the Inter variable font under the SIL Open Font License, Version 1.1. The full license is included in [src/assets/fonts/inter/OFL.txt](src/assets/fonts/inter/OFL.txt). [Inter project](https://github.com/rsms/inter)
 
-## Open Runde
-
-Recordly bundles the regular, medium, semibold and bold weights of Open Runde. The [font license](src/assets/fonts/open-runde/LICENSE.txt) is included in the desktop distribution under `licenses/assets/fonts/open-runde/LICENSE.txt`.
-
 ## Agent icons
 
 The agent picker uses third-party logos to identify supported clients. See the [icon sources and notices](src/assets/mcp/NOTICES.txt), included in the desktop distribution under `licenses/assets/mcp/NOTICES.txt`.
@@ -122,15 +118,6 @@ Apache-2.0. Showrun bundles its WebAssembly build
 The build contains Leptonica, libjpeg, giflib, libpng, libtiff, libwebp, zlib and openlibm. Their licenses are in
 [build/legal/packages](build/legal/packages) and ship with the desktop notices. This software is based in part on the
 work of the Independent JPEG Group.
-
-## Liquid Glass React
-
-The wallpaper picker adapts the rounded-rectangle displacement and SVG refraction approach from
-[rdev/liquid-glass-react](https://github.com/rdev/liquid-glass-react),
-revision `ac48eab18d1f7f444ae30002d240cae29c863a21` (MIT, Copyright 2025 MAX ROVENSKY).
-Recordly uses a single displacement pass and a precomputed map tailored to the thumbnail edges.
-The full license is included in [src/assets/liquid-glass/LICENSE](src/assets/liquid-glass/LICENSE).
-
 
 ## Glass Icon Reveal
 

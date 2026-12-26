@@ -70,13 +70,13 @@ test("Home offers to go live, next to a new recording", async ({ page }) => {
 	const goLive = page.getByRole("button", { name: "Go live" });
 	await goLive.click();
 	expect(await orders(page)).toEqual([{ do: "start" }]);
-	// It lies on the record tile, which has to stay a button of its own.
+	// It stands on the caption line of the record tile, which stays a button of its own.
 	const [tile, button] = await Promise.all([
 		page.getByRole("button", { name: /Record new/ }).boundingBox(),
 		goLive.boundingBox(),
 	]);
-	expect(button!.y).toBeGreaterThan(tile!.y);
-	expect(button!.y + button!.height).toBeLessThan(tile!.y + tile!.height - 32);
+	expect(button!.x).toBeGreaterThan(tile!.x + tile!.width / 2);
+	expect(button!.x + button!.width).toBeLessThanOrEqual(tile!.x + tile!.width + 1);
 });
 
 test("the recording bar has something chosen, and then shows it", async ({ page }) => {
