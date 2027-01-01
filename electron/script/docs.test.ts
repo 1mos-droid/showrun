@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { readFilmFile } from "../film/filmFile";
 import { readDemoScript } from "./demoScript";
 
 const page = fs.readFileSync(path.join(__dirname, "../../docs/demo-scripts.md"), "utf8");
@@ -36,5 +37,33 @@ describe("the page about demo scripts", () => {
 		read("\n  web: https://example.com\n  phone: rounded-notch", "tap: Save");
 		const phone = examples.find((yaml) => yaml.includes("phone:"));
 		expect(readDemoScript(phone ?? "").record).toMatchObject({ device: "rounded-notch" });
+	});
+});
+
+describe("the page about launch films", () => {
+	const film = fs.readFileSync(path.join(__dirname, "../../docs/launch-films.md"), "utf8");
+	const [example] = [...film.matchAll(/```yaml\n([\s\S]*?)```/g)].map(([, yaml]) => yaml);
+	const optionsAfter = (title: string) =>
+		film
+			.split(title)[1]
+			.split("\n\n")
+			.find((part) => part.startsWith("| "))
+			?.split("\n")
+			.flatMap((line) => /^\| `([^`]+)`/.exec(line)?.[1] ?? []) ?? [];
+
+	it("shows a film that can be read", () => {
+		expect(readFilmFile(example).scenes).toHaveLength(7);
+	});
+
+	it("names only what a film can say", () => {
+		const scenes = optionsAfter("### Scenes");
+		const options = optionsAfter("Each scene can also say:");
+		const top = optionsAfter("### At the top");
+		expect([scenes.length, options.length, top.length]).toEqual([5, 4, 4]);
+		for (const scene of scenes) readFilmFile(`demo: a.showrun\nscenes:\n  - ${scene}`);
+		for (const option of options)
+			readFilmFile(`demo: a.showrun\nscenes:\n  - click: Save\n    ${option}`);
+		for (const option of top)
+			readFilmFile(`${option.replace("colors:", "colors: {}")}\nscenes:\n  - say: Hi`);
 	});
 });

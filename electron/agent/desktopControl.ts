@@ -11,6 +11,7 @@ import {
 } from "./agentControlServer";
 import { DESKTOP_PROGRAMS, type DesktopKind, desktopKind } from "./desktopKind";
 import type { AgentDesktop } from "./electronDesktop";
+import type { FilmService } from "./filmTools";
 import type { AgentRecordingControl } from "./recordingControl";
 import type { ShootService } from "./shootTools";
 
@@ -71,6 +72,8 @@ export function createDesktopControl(options: {
 	createDesktop?: () => AgentDesktop | null;
 	/** Shoots demos again, for agents and for the button. */
 	shoot?: ShootService;
+	/** Makes launch films of demos. */
+	film?: FilmService;
 	/** A screen for agents alone. */
 	hidden?: HiddenScreen;
 	/** A built-in phone for agents. */
@@ -109,6 +112,7 @@ export function createDesktopControl(options: {
 				port: forced() ?? DEFAULT_AGENT_CONTROL_PORT,
 				createDesktop: options.createDesktop,
 				...(options.shoot ? { shoot: options.shoot } : {}),
+				...(options.film ? { film: options.film } : {}),
 				...(options.hidden ? { hidden: options.hidden } : {}),
 				...(options.phone ? { phone: options.phone } : {}),
 				...(options.isLive ? { isLive: options.isLive } : {}),

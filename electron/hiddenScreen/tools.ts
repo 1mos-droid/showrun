@@ -69,11 +69,15 @@ export function registerHiddenScreenTools(
 
 export type Call = { id?: unknown; method?: unknown; params?: { name?: unknown } };
 
+/** Films are made in files, whichever screen the agent works on. */
+const ON_NO_SCREEN = ["draft_film", "film_pictures", "make_film", "film_status"];
+
 /** Whether this request is for the hidden screen: every tool, apart from those above. */
 export function belongsThere(body: unknown, screen: HiddenScreen): body is Call {
 	if (screen.state() === "closed") return false;
 	const { method, params } = (body ?? {}) as Call;
-	return method === "tools/call" && params?.name !== OPEN && params?.name !== CLOSE;
+	const name = String(params?.name);
+	return method === "tools/call" && ![OPEN, CLOSE, ...ON_NO_SCREEN].includes(name);
 }
 
 /** What a call gets that finds no screen. */

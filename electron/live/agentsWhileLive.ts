@@ -8,7 +8,16 @@ import { CLOSE_PHONE, OPEN_PHONE } from "../phone/phoneTools";
 const PROBLEM = `The user is live: other people see their screen now. This did nothing. Work where nobody sees it, with ${OPEN} or ${OPEN_PHONE}, or wait until the user is done.`;
 
 /** They neither touch the user's screen nor show anything of it. */
-const HARMLESS = [OPEN, CLOSE, OPEN_PHONE, CLOSE_PHONE, "recording_status", "recording_steps"];
+const HARMLESS = [
+	OPEN,
+	CLOSE,
+	OPEN_PHONE,
+	CLOSE_PHONE,
+	"recording_status",
+	"recording_steps",
+	"draft_film",
+	"film_status",
+];
 /** Even with a phone open, these work on the user's own screen. */
 const ALWAYS_ON_THE_SCREEN = ["shoot_again", "shoot_answer"];
 

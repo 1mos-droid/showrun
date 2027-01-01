@@ -1,3 +1,4 @@
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { type Command, readCommandLine, readProjectFile } from "./commandLine";
 
@@ -103,5 +104,56 @@ describe("readProjectFile", () => {
 		"a.b/showrun",
 	])("leaves out %j", (line) => {
 		expect(readProjectFile([line])).toBeNull();
+	});
+});
+
+describe("showrun film", () => {
+	const size = { width: 1920, height: 1080, fps: 30 };
+
+	it("drafts, looks and makes, by the kinds of the files", () => {
+		expect(readCommandLine(["film", "demo.showrun", "film.yaml"])).toEqual({
+			do: "draftFilm",
+			project: "demo.showrun",
+			film: "film.yaml",
+			isVerbose: false,
+		});
+		expect(readCommandLine(["film", "film.yaml", "film.png"])).toMatchObject({
+			do: "film",
+			film: "film.yaml",
+			file: "film.png",
+			size,
+		});
+		expect(
+			readCommandLine([
+				"film",
+				"film.yaml",
+				"film.mp4",
+				"--size",
+				"720p",
+				"--fps=60",
+				"--out",
+				"out",
+			]),
+		).toMatchObject({
+			file: path.join("out", "film.mp4"),
+			size: { width: 1280, height: 720, fps: 60 },
+		});
+	});
+
+	it.each([
+		[["film"], "Which film"],
+		[["film", "film.yaml"], "Which film"],
+		[["film", "film.mp4", "film.yaml"], "Which film"],
+		[["film", "film.yaml", "film.gif"], "Which film"],
+		[["film", "film.yaml", "film.mp4", "--title", "x"], "--title fits none"],
+		[["film", "film.yaml", "film.png", "--fps", "30"], "--fps fits none"],
+		[["film", "demo.showrun", "film.yaml", "--size", "4k"], "--size fits a video"],
+		[["film", "film.yaml", "film.mp4", "--size", "8k"], "isn't a video size"],
+		[["film", "film.yaml", "film.mp4", "--check"], "--check only plays"],
+	])("says what is wrong with %j", (args, why) => {
+		expect(readCommandLine(args)).toMatchObject({
+			do: "nothing",
+			why: expect.stringContaining(why),
+		});
 	});
 });

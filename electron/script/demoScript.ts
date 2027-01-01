@@ -1,4 +1,3 @@
-import { FAILSAFE_SCHEMA, load, YAMLException } from "js-yaml";
 import type { AgentStepsTarget, PlannedStep } from "../../src/shared/agentSteps";
 import { parseChord } from "../../src/shared/keyChord";
 import { demoURL } from "../agentDemoNetwork";
@@ -6,6 +5,16 @@ import { FARTHEST_SCROLL as FARTHEST_ON_PAGE } from "../agentDemoScript";
 import { PHONES } from "../phone/devices";
 import { type Output, type OutputWords, readOutput, staysInside } from "./outputs";
 import { readArea, readPlace, readScroll, readSize, readTime, ScriptError } from "./scriptValues";
+import {
+	inPart,
+	isMap,
+	need,
+	quoted,
+	readWords,
+	readYaml,
+	refuseOthers,
+	type Words,
+} from "./scriptWords";
 
 // A demo as a short text file that people can read, change, and keep next to
 // their app's code. It says what to record, what to do, and what to make of it.
@@ -26,43 +35,9 @@ export type ScriptStep = PlannedStep & {
 	private?: string;
 };
 
-/** What someone else's script could do to the computer's memory ends here. */
-const LARGEST_FILE = 256 * 1024;
 const MOST_STEPS = 500;
 /** The wheel's turns, and on a web page its pixels. */
 const FARTHEST_SCROLL = { desktop: 50, web: FARTHEST_ON_PAGE };
-
-type Words = Record<string, string | undefined>;
-
-const isMap = (value: unknown): value is Record<string, unknown> =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** A map of texts. An empty value is left as undefined. */
-function readWords(value: Record<string, unknown>): Words {
-	const words: Words = {};
-	for (const [name, text] of Object.entries(value)) {
-		if (text !== null && typeof text !== "string")
-			throw new ScriptError(`"${name}" has to be a text.`);
-		words[name] = text ?? undefined;
-	}
-	return words;
-}
-
-const quoted = (names: readonly string[]) => names.map((name) => `"${name}"`).join(", ");
-
-function refuseOthers(words: object, known: readonly string[]) {
-	for (const name of Object.keys(words))
-		if (!known.includes(name))
-			throw new ScriptError(
-				`Showrun doesn't know "${name}" here. Possible: ${quoted(known)}.`,
-			);
-}
-
-function need(words: Words, name: string, example: string): string {
-	const text = words[name];
-	if (!text) throw new ScriptError(`"${name}" needs a value, like "${name}: ${example}".`);
-	return text;
-}
 
 /** The page that comes with Showrun, for trying things. */
 const SAMPLE_PAGE = "recordly:demo";
@@ -300,29 +275,9 @@ function readOutputs(value: unknown): Output[] {
 	});
 }
 
-/** Adds to a problem where in the script it is. */
-function inPart<T>(part: string, read: () => T): T {
-	try {
-		return read();
-	} catch (error) {
-		if (error instanceof ScriptError) throw new ScriptError(`${part}: ${error.message}`);
-		throw error;
-	}
-}
-
 /** Reads a script. Every problem says where it is and how to put it right. */
 export function readDemoScript(content: string): DemoScript {
-	if (content.length > LARGEST_FILE)
-		throw new ScriptError("This file is too large for a script.");
-	let value: unknown;
-	try {
-		// Every value is a text there, so that "007" and "yes" stay what they are.
-		value = load(content, { schema: FAILSAFE_SCHEMA });
-	} catch (error) {
-		if (!(error instanceof YAMLException)) throw error;
-		const { mark, reason } = error;
-		throw new ScriptError(mark ? `Line ${mark.line + 1}: ${reason}.` : `${reason}.`);
-	}
+	const value = readYaml(content, "script");
 	if (!isMap(value)) throw new ScriptError('A script needs "steps:" with a list of what to do.');
 	refuseOthers(value, ["record", "look", "steps", "outputs"]);
 	const { look, steps } = value;

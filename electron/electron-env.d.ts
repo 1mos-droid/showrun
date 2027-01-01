@@ -1300,6 +1300,7 @@ interface Window {
 		) => Promise<import("../src/shared/desktopControl").DesktopControlStatus>;
 		shootAgain?: import("../src/shared/shootAgain").ShootAgainApi;
 		live: import("../src/shared/live").LiveApi;
+		film: import("../src/shared/film").FilmApi;
 		takeSteps?: import("../src/shared/takeSteps").TakeStepsApi;
 		exportFolder?: import("../src/shared/exportFolder").ExportFolderApi;
 		agentSettings?: (
