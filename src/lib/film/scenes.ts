@@ -55,6 +55,25 @@ const blend = (one: Color, other: Color, share: number): Color =>
 /** How bright a colour looks, from 0 to 1. */
 const bright = ([red, green, blue]: Color) => 0.299 * red + 0.587 * green + 0.114 * blue;
 
+/** How much light a colour gives, as the eye takes it. */
+const lightOf = (color: Color) => {
+	const [red, green, blue] = color.map((value) =>
+		value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4,
+	);
+	return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+};
+/** As much contrast as letters need, by the rules for the web. */
+const READABLE = 4.5;
+
+/** The accent on a dark background, as much lighter as it needs to be read. */
+function lighterOn(back: Color, accent: Color): Color {
+	for (let share = clamp(0.55 - bright(accent)) * 0.7; ; share += 0.03) {
+		const color = blend(accent, WHITE, Math.min(1, share));
+		if (share >= 1 || (lightOf(color) + 0.05) / (lightOf(back) + 0.05) >= READABLE)
+			return color;
+	}
+}
+
 /** The colours of a scene on its background. */
 function inksOf({ colors }: Stage, tone: FilmTone) {
 	const back = colors[tone];
@@ -62,9 +81,7 @@ function inksOf({ colors }: Stage, tone: FilmTone) {
 	const text = isLight ? colors.dark : WHITE;
 	// On its own colour an accent would be lost.
 	const accent =
-		tone === "accent"
-			? text
-			: blend(colors.accent, WHITE, isLight ? 0 : clamp(0.55 - bright(colors.accent)) * 0.7);
+		tone === "accent" ? text : isLight ? colors.accent : lighterOn(back, colors.accent);
 	return { back, isLight, text, accent };
 }
 
@@ -306,7 +323,7 @@ function step(scene: StepScene, now: number, props: Props, stage: Stage): View {
 		const room = { width: title.width + 300, height: FILM_HEIGHT * 2 };
 		sheets.push({
 			on: flat,
-			x: left - way * 210,
+			x: left - way * mix(120, 60, after),
 			y: 0,
 			...room,
 			color: back,

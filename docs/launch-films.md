@@ -50,10 +50,11 @@ With an agent, turn on **Desktop control** in Connect agents and ask, for exampl
 | `say: Your app changed.` | Only words, as large as they fit. |
 | `show: Export` | The app. The camera glides over it from close by, then shows all of it when the music lands. It can be a step's label, a chapter, a time like `12.5s`, `start` or `end`. |
 | `click: New project` | The button of this step. It rises out of the app and is pressed on a beat. |
+| `point at: Total to pay` | What the pointer only went to, like a price or a message. The card that it is on rises, and nothing is pressed. |
 | `type: Website` | The field or the dialog where a step typed this. |
 | `end: showrun` | The name, with `line`, `link` and `icon`. |
 
-`show`, `click` and `type` can have a `text`. In every text, words between `*asterisks*` get the accent colour.
+`show`, `click`, `point at` and `type` can have a `text`. In every text, words between `*asterisks*` get the accent colour.
 
 Each scene can also say:
 
@@ -62,6 +63,8 @@ Each scene can also say:
 | `in: other.showrun` | Takes this scene from another demo. |
 | `tone: dark` | The background: `dark`, `light` or `accent`. Otherwise Showrun changes it from scene to scene. |
 | `beats: 8` | How long it lasts, from 2 to 32 beats. Four beats are about two seconds. |
+| `near: Ama Darko` | Which one, when a label comes more than once: the one that the demo found beside this text. The whole card with both on it rises. |
+| `number: 2` | The second step with this label. Without it, a label that comes again means the next step with it. |
 | `at: 40% 12%` | For `click`, where the button is, when Showrun found the wrong place. For `show`, what the camera glides over first. |
 
 ### At the top
@@ -69,8 +72,8 @@ Each scene can also say:
 | Option | What it does |
 | --- | --- |
 | `demo: demo.showrun` | The demo of every scene that doesn't name another one. |
-| `music: song.mp3` | Your own music. `on` is Showrun's, which is the default, and `none` leaves only the clicks. |
-| `tempo: 124` | Beats in a minute, from 60 to 180. Set it to the tempo of your own music, so the cuts fall on its beat. |
+| `music: song.mp3` | Your own music. `on` is Showrun's, which is the default. `calm` is Showrun's too, with a piano and a soft beat, for films about people and care. `none` leaves only the clicks. |
+| `tempo: 124` | Beats in a minute, from 60 to 180. Showrun's music has 124, and `calm` has 92. Set it to the tempo of your own music, so the cuts fall on its beat. |
 | `colors:` with `accent: '#2f6bff'` | The colours `accent`, `dark` and `light`. Keep the quotes, because # begins a comment. |
 
 Every file is next to the film, or in a folder beside it.

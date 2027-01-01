@@ -396,6 +396,86 @@ function playMusic(to: Sound, parts: readonly Part[], tempo: number) {
 	mixIn(to, room, 0.55);
 }
 
+/** Three notes up and down in each half of a bar, as a hand would play them. */
+const RIPPLE = [0, 1, 2, 3, 2, 1, 3, 2];
+/** A slow tune above it. Two bars, in eighths; the others are rests. */
+const TUNE: Record<number, number> = { 0: 3, 3: 2, 4: 1, 8: 2, 11: 3, 12: 1, 14: 0 };
+
+/** Warm and unhurried: piano, strings and a soft beat. For films about people. */
+function playCalm(to: Sound, parts: readonly Part[], tempo: number) {
+	const { length } = to.left;
+	const beat = s(60 / tempo);
+	const at8 = (index: number) => (index / 2) * beat;
+	const [beats, strings, keys, wet] = [0, 1, 2, 3].map(() => emptySound(length));
+	for (const { from, to: until, energy } of parts) {
+		const count = Math.round((until - from) * 2);
+		const isFull = energy === "full";
+		for (let index = 0; index < count; index++) {
+			const start = at8(from * 2 + index);
+			const inBar = index % 8;
+			const { root, notes } = CHORDS[Math.floor(index / 8) % CHORDS.length];
+			const along = index / count;
+			if (energy === "close") continue;
+			if (inBar === 0) {
+				const seconds = ((Math.min(8, count - index) / 2) * beat) / SAMPLE_RATE;
+				const open = isFull ? 0.34 : energy === "build" ? 0.16 + 0.14 * along : 0.1;
+				chord(strings, start, notes, {
+					seconds,
+					gain: isFull ? 0.3 : 0.22,
+					open,
+					swell: 0.3,
+				});
+				if (energy !== "open")
+					bass(strings, start, root, seconds * 0.9, isFull ? 0.24 : 0.14);
+			}
+			if (isFull && inBar === 5) bass(strings, start, root + 7, 0.5, 0.15);
+			// The piano carries it from the first second.
+			const loud = (inBar % 4 === 0 ? 0.3 : 0.2) * (energy === "open" ? 0.85 : 1);
+			const side = (RIPPLE[inBar] - 1.5) * 0.3;
+			piano(keys, start, notes[RIPPLE[inBar]] + (isFull ? 12 : 0), 0.5, loud, side);
+			if (isFull) {
+				piano(keys, start + beat / 4, notes[RIPPLE[(inBar + 3) % 8]], 0.3, 0.09, -side);
+				const sung = TUNE[index % 16];
+				if (sung !== undefined) piano(keys, start, notes[sung] + 24, 1.1, 0.17, 0.1);
+				if (inBar === 0 || inBar === 5) kick(beats, start, inBar ? 0.34 : 0.5);
+				if (inBar === 2 || inBar === 6) {
+					drum(beats, start, 196, 0.2, 0.2);
+					hat(beats, start, 0.3, true, index + 31, 0.2);
+				}
+			}
+			if (energy !== "open") {
+				const shake = (inBar % 2 ? 0.26 : 0.15) * (isFull ? 1 : along);
+				hat(beats, start, shake, false, index + 7, inBar % 4 ? 0.35 : -0.35);
+				hat(beats, start + beat / 4, shake * 0.5, false, index + 53, -0.3);
+			}
+		}
+		if (energy === "close") {
+			const start = at8(from * 2);
+			const seconds = ((until - from) * 60) / tempo;
+			const home = [55, 60, 64, 67, 72];
+			chord(strings, start, home, {
+				seconds: seconds * 0.85,
+				gain: 0.3,
+				open: 0.26,
+				swell: 0.08,
+			});
+			bass(strings, start, 36, seconds * 0.8, 0.26);
+			kick(beats, start, 0.45);
+			for (const [index, note] of home.entries())
+				piano(keys, start + (index * beat) / 6, note + 12, 1.8, 0.22, (index - 2) * 0.3);
+			piano(keys, start + beat * 2, 88, 1.8, 0.12, 0.2);
+		}
+	}
+	echo(keys, (60 / tempo) * 0.75, 0.22);
+	mixIn(wet, keys, 0.55);
+	mixIn(wet, strings, 0.4);
+	mixIn(wet, beats, 0.12);
+	mixIn(to, beats, 0.75);
+	mixIn(to, strings, 0.7);
+	mixIn(to, keys, 1);
+	mixIn(to, inRoom(wet, 2.1), 0.6);
+}
+
 function playCue(to: Sound, { at, kind, length = 1 }: Cue) {
 	const start = s(at);
 	const noise = createNoise(Math.round(start) + 3);
@@ -483,15 +563,17 @@ function finish(sound: Sound, target: number) {
 		}
 }
 
-export function playScore({ seconds, tempo, parts, cues, hasMusic }: Score): Sound {
+export function playScore({ seconds, tempo, parts, cues, music }: Score): Sound {
 	const sound = emptySound(Math.ceil(s(seconds)));
-	if (hasMusic) {
-		playMusic(sound, parts, tempo);
-		finish(sound, 0.19);
+	if (music) {
+		(music === "calm" ? playCalm : playMusic)(sound, parts, tempo);
+		finish(sound, music === "calm" ? 0.16 : 0.19);
 	}
-	const sounds = emptySound(sound.left.length);
-	for (const cue of cues) playCue(sounds, cue);
-	mixIn(sound, sounds, 0.55);
+	const [presses, swooshes] = [0, 1].map(() => emptySound(sound.left.length));
+	for (const cue of cues)
+		playCue(cue.kind === "click" || cue.kind === "key" ? presses : swooshes, cue);
+	mixIn(sound, presses, 0.55);
+	mixIn(sound, swooshes, music === "calm" ? 0.24 : 0.55);
 	const { length } = sound.left;
 	for (const side of [sound.left, sound.right])
 		for (let at = 0; at < length; at++) {

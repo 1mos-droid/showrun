@@ -88,6 +88,37 @@ describe("finding what is around a label", () => {
 		expect(Math.abs(height - 120)).toBeLessThanOrEqual(3);
 	});
 
+	it("finds a card in a pale shade, with a line around it, and how round it is", () => {
+		// White on nearly white, as many apps have it, and a card whose colour changes slowly.
+		const pale = paint([
+			[0, 0, 400, 300, 243],
+			[60, 60, 280, 120, 232],
+			[62, 62, 276, 116, 253],
+			[80, 80, 60, 8, 30],
+			[250, 150, 40, 8, 30],
+		]);
+		for (let x = 62; x < 338; x++)
+			for (let y = 62; y < 178; y++)
+				if (pale.data[(y * 400 + x) * 4] === 253)
+					pale.data.fill(253 - (x - 62) / 28, (y * 400 + x) * 4, (y * 400 + x) * 4 + 3);
+		// Cut the corners.
+		for (let side = 0; side < 8; side++)
+			for (let x = 0; x < 8 - side; x++)
+				for (const column of [60 + x, 339 - x])
+					pale.data.fill(
+						243,
+						((60 + side) * 400 + column) * 4,
+						((60 + side) * 400 + column) * 4 + 3,
+					);
+		const { box, radius } = findPiece(pale, label(80, 80, 60, 8), "card");
+		const [x, y, width, height] = inPixels(box);
+		expect(Math.abs(x - 61)).toBeLessThanOrEqual(2);
+		expect(Math.abs(y - 61)).toBeLessThanOrEqual(2);
+		expect(Math.abs(width - 278)).toBeLessThanOrEqual(4);
+		expect(Math.abs(height - 118)).toBeLessThanOrEqual(4);
+		expect(radius * 400).toBeGreaterThan(4);
+	});
+
 	it("takes the label with some room when there is no button", () => {
 		const { box } = findPiece(
 			paint([[180, 140, 40, 10, 20]]),

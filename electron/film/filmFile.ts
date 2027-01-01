@@ -29,22 +29,28 @@ export type FilmScene = {
 			do: "show";
 			/** A step's label, a chapter, a time, "start" or "end". */
 			when: string;
+			/** What is beside it, where a label comes more than once. */
+			near?: string;
 			text?: string;
 	  } & InDemo)
-	| ({ do: "click"; label: string; text?: string } & InDemo)
+	| ({ do: "click"; label: string; near?: string; text?: string } & InDemo)
+	/** What the pointer only went to, like a price. The panel around it rises. */
+	| ({ do: "point at"; label: string; near?: string; text?: string } & InDemo)
 	| ({ do: "type"; typed: string; text?: string } & InDemo)
 	| { do: "end"; name: string; line?: string; link?: string; icon?: string }
 );
 type InDemo = {
 	/** The project, next to the film. */
 	demo: string;
+	/** Which one, when a label comes more than once: 2 is the second. Otherwise the next one. */
+	number?: number;
 	/** Where it is, when it has no label. */
 	at?: AgentStepPoint;
 };
 
 export type FilmFile = {
-	/** "on" is Showrun's own. Otherwise a sound file, or none. */
-	music: "on" | "none" | { file: string };
+	/** "on" and "calm" are Showrun's own. Otherwise a sound file, or none. */
+	music: "on" | "calm" | "none" | { file: string };
 	/** Beats in a minute. */
 	tempo: number;
 	colors: FilmColors;
@@ -52,6 +58,7 @@ export type FilmFile = {
 };
 
 export const USUAL_TEMPO = 124;
+const CALM_TEMPO = 92;
 const TEMPOS = [60, 180] as const;
 export const USUAL_COLORS: FilmColors = { dark: "#0b0c10", light: "#f4f4f2", accent: "#2f6bff" };
 
@@ -63,10 +70,12 @@ const LONGEST_TEXT = 120;
 const TONES: readonly FilmTone[] = ["dark", "light", "accent"];
 const ON_ALL = ["tone", "beats"];
 const IN_DEMO = ["in", "text", ...ON_ALL];
+const AT_STEP = ["at", "near", "number", ...IN_DEMO];
 const SCENES: Record<FilmScene["do"], readonly string[]> = {
 	say: ON_ALL,
-	show: ["at", ...IN_DEMO],
-	click: ["at", ...IN_DEMO],
+	show: AT_STEP,
+	click: AT_STEP,
+	"point at": AT_STEP,
 	type: IN_DEMO,
 	end: ["line", "link", "icon", ...ON_ALL],
 };
@@ -118,7 +127,10 @@ function readScene(value: unknown, demo: string | undefined): FilmScene {
 				`"${name}" is too long to read in a film. Use ${LONGEST_TEXT} letters at most, and better a few words.`,
 			);
 	const look = readLook(words);
-	const text = words.text ? { text: words.text } : {};
+	const text = {
+		...(words.near ? { near: words.near } : {}),
+		...(words.text ? { text: words.text } : {}),
+	};
 	const inDemo = () => {
 		const file = words.in ?? demo;
 		if (!file)
@@ -126,7 +138,11 @@ function readScene(value: unknown, demo: string | undefined): FilmScene {
 				'Which demo is this in? Write "in: demo.showrun" here, or "demo: demo.showrun" at the top for all scenes.',
 			);
 		inPart("in", () => staysInside(file));
-		return { demo: file, ...(words.at ? { at: readPlace(words.at) } : {}) };
+		return {
+			demo: file,
+			...(words.at ? { at: readPlace(words.at) } : {}),
+			...(words.number ? { number: readNumber("number", words.number, [1, 99]) } : {}),
+		};
 	};
 	switch (verb) {
 		case "say":
@@ -134,6 +150,7 @@ function readScene(value: unknown, demo: string | undefined): FilmScene {
 		case "show":
 			return { do: verb, when: words.show || "start", ...inDemo(), ...text, ...look };
 		case "click":
+		case "point at":
 			return { do: verb, label: need(words, verb, "Save"), ...inDemo(), ...text, ...look };
 		case "type":
 			return { do: verb, typed: need(words, verb, "Website"), ...inDemo(), ...text, ...look };
@@ -164,10 +181,10 @@ function readColors(value: unknown): FilmColors {
 
 function readMusic(value: unknown): FilmFile["music"] {
 	if (value === undefined || value === "on") return "on";
-	if (value === "none") return "none";
+	if (value === "calm" || value === "none") return value;
 	if (typeof value !== "string" || !/\.(mp3|m4a|aac|wav|flac|ogg|opus)$/i.test(value))
 		throw new ScriptError(
-			'"music" is "on", "none", or a sound file next to the film, like song.mp3.',
+			'"music" is "on", "calm", "none", or a sound file next to the film, like song.mp3.',
 		);
 	staysInside(value);
 	return { file: value };
@@ -185,9 +202,11 @@ export function readFilmFile(content: string): FilmFile {
 		throw new ScriptError('A film needs "scenes:" with a list of what to show.');
 	if (scenes.length > MOST_SCENES)
 		throw new ScriptError(`A film can have ${MOST_SCENES} scenes.`);
+	const music = inPart("music", () => readMusic(value.music));
+	const usual = music === "calm" ? CALM_TEMPO : USUAL_TEMPO;
 	return {
-		music: inPart("music", () => readMusic(value.music)),
-		tempo: tempo === undefined ? USUAL_TEMPO : readNumber("tempo", String(tempo), TEMPOS),
+		music,
+		tempo: tempo === undefined ? usual : readNumber("tempo", String(tempo), TEMPOS),
 		colors: inPart("colors", () => readColors(value.colors)),
 		scenes: scenes.map((scene, index) =>
 			inPart(`Scene ${index + 1}`, () => readScene(scene, demo)),

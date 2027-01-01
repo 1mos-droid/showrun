@@ -135,6 +135,44 @@ describe("planning a film", () => {
 		]);
 	});
 
+	it("finds the one that a scene means by its number, or by what is beside it", () => {
+		const near = { text: "Ama Darko", box: { x: 0.2, y: 0.02, width: 0.1, height: 0.03 } };
+		const again = { ...steps[1], id: "9", near, startMs: 6900, pressMs: 7200, endMs: 7300 };
+		const all = { steps: [...steps, again] };
+		const [second, beside] = only(
+			plan(
+				"  - click: New project\n    number: 2\n  - click: New project\n    near: ama darko",
+				all,
+			).plan.scenes,
+			"step",
+		);
+		expect(momentOf(second.clip, second.press ?? 0)).toBe(7.2);
+		expect(second).toMatchObject({ lifts: "button", box });
+		// The whole card rises, with the name in it.
+		expect(beside.lifts).toBe("card");
+		expect(beside.box.x).toBeCloseTo(0.2, 9);
+		expect(beside.box.width).toBeCloseTo(0.7, 9);
+		expect(() => plan("  - click: New project\n    number: 3", all)).toThrow("with number 3");
+	});
+
+	it("raises what the pointer only went to, and presses nothing", () => {
+		const total: AgentStep = {
+			id: "6",
+			action: "move",
+			label: "Total",
+			box,
+			startMs: 7100,
+			endMs: 7400,
+		};
+		const { plan: film, score } = plan("  - point at: Total", { steps: [...steps, total] });
+		const [scene] = only(film.scenes, "step");
+		expect(scene).toMatchObject({ lifts: "card", box });
+		expect(scene.press).toBeUndefined();
+		expect(momentOf(scene.clip, 0)).toBe(7.4);
+		expect(momentOf(scene.clip, 99)).toBeLessThan(demo.seconds);
+		expect(score.cues.some(({ kind }) => kind === "click")).toBe(false);
+	});
+
 	it("says which steps there are when one is missing", () => {
 		expect(() => plan("  - say: Hi\n  - click: Nwe project")).toThrow(
 			'Scene 2: demo.showrun has no click on "Nwe project". It has "New project", "Create".',
