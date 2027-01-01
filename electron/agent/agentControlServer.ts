@@ -20,6 +20,7 @@ import {
 	registerPhoneTools,
 } from "../phone/phoneTools";
 import type { AgentDesktop } from "./electronDesktop";
+import { type FilmService, registerFilmTools } from "./filmTools";
 import { globalToImage, HyprlandDesktop, imageToGlobal, type Monitor } from "./hyprlandDesktop";
 import {
 	noteArg,
@@ -175,6 +176,7 @@ type Control = {
 	pickerScript: string | null;
 	env: NodeJS.ProcessEnv;
 	shoot?: ShootService;
+	film?: FilmService;
 	hidden?: HiddenScreen;
 	/** A built-in phone that agents use like a desktop. */
 	phone?: LivePhone;
@@ -190,6 +192,7 @@ function createMcpServer(
 		pickerScript,
 		env,
 		shoot,
+		film,
 		hidden,
 		phone,
 	}: Control,
@@ -562,6 +565,7 @@ function createMcpServer(
 		steps,
 	});
 	if (shoot) registerShootTools(server, { service: shoot, desktop, toDesktop: target });
+	if (film) registerFilmTools(server, film);
 
 	if (hidden) registerHiddenScreenTools(server, hidden, act);
 	if (phone) registerPhoneTools(server, phone, act);
@@ -695,6 +699,8 @@ export async function startAgentControlServer(options: {
 	createDesktop?: () => AgentDesktop | null;
 	/** Shoots demos again, with this desktop. */
 	shoot?: ShootService;
+	/** Makes launch films of demos. */
+	film?: FilmService;
 	/** A screen for agents alone, where that is possible. */
 	hidden?: HiddenScreen;
 	/** A built-in phone for agents. */
@@ -724,7 +730,7 @@ export async function startAgentControlServer(options: {
 	} catch (error) {
 		console.warn("[agent-control] Could not install the screen-share picker:", error);
 	}
-	const { recording, shoot, hidden, phone } = options;
+	const { recording, shoot, film, hidden, phone } = options;
 	const shared: Control = {
 		desktop,
 		recording,
@@ -738,6 +744,7 @@ export async function startAgentControlServer(options: {
 		pickerScript,
 		env,
 		...(shoot ? { shoot } : {}),
+		...(film ? { film } : {}),
 		...(hidden ? { hidden } : {}),
 		...(phone ? { phone } : {}),
 	};

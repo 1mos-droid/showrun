@@ -1,5 +1,7 @@
 import path from "node:path";
 import { IN_PLACE_PROJECT_FILE_EXTENSIONS } from "../../src/shared/projectFiles";
+import { readFilmSize } from "../film/filmSize";
+import type { FilmSize } from "../film/planFilm";
 import { type Output, readOutput } from "../script/outputs";
 import { ScriptError } from "../script/scriptValues";
 
@@ -17,6 +19,10 @@ export type Command = { isVerbose: boolean } & (
 			folder?: string;
 	  }
 	| { do: "render"; project: string; outputs: Output[]; folder?: string }
+	/** Makes a launch film, or pictures of its scenes to look at. */
+	| { do: "film"; film: string; file: string; size: FilmSize }
+	/** Writes the first version of a film from a demo. */
+	| { do: "draftFilm"; project: string; film: string }
 	| { do: "help" }
 	| { do: "version" }
 	/** Showrun starts itself with this, on a screen that nobody sees. */
@@ -33,6 +39,9 @@ export const HELP = `Showrun makes demos of your app from a script.
   showrun shoot <script.yaml> --check    Only plays it, to see whether it still works
   showrun render <project.showrun> <files…>   Makes files from a project
   showrun guide <project.showrun> <folder>    Writes a guide with pictures
+  showrun film <project.showrun> <film.yaml>  Drafts a launch film of a demo, as text to change
+  showrun film <film.yaml> <film.png>    Shows every scene of a film in one picture
+  showrun film <film.yaml> <film.mp4>    Makes the film
   showrun <project.showrun>              Opens a project to change it
 
 Files
@@ -56,8 +65,39 @@ only scripts that you trust. Text that nobody should read stays out of it:
 /** Not for people, so the help leaves it out. */
 export const HIDDEN_SCREEN = "hidden-screen";
 const LIVE_CHECK = "live-check";
-const COMMANDS = ["shoot", "render", "guide", "help", "version"];
+const COMMANDS = ["shoot", "render", "guide", "film", "help", "version"];
 const OPTIONS = ["--size", "--fps", "--title", "--out"];
+
+const HOW_TO_FILM =
+	"Which film, and which file? For example: showrun film demo.showrun film.yaml, and then showrun film film.yaml film.mp4";
+
+const isProject = (file: string) =>
+	IN_PLACE_PROJECT_FILE_EXTENSIONS.includes(path.extname(file).slice(1));
+const isFilm = (file: string) => /\.ya?ml$/i.test(file);
+
+/** Null when the files don't fit together. */
+function readFilm(
+	files: readonly string[],
+	look: Record<string, string>,
+	folder: string | undefined,
+	isVerbose: boolean,
+): Command | null {
+	const [from, to, ...others] = files;
+	if (!from || !to || others.length) return null;
+	const target = folder ? path.join(folder, to) : to;
+	if (isProject(from) && isFilm(to)) {
+		const [option] = Object.keys(look);
+		if (option) throw new ScriptError(`--${option} fits a video, not the text of a film.`);
+		return { do: "draftFilm", project: from, film: target, isVerbose };
+	}
+	if (!isFilm(from) || !/\.(mp4|png)$/i.test(to)) return null;
+	const isPicture = /\.png$/i.test(to);
+	const [option] = Object.keys(look).filter(
+		(name) => name === "title" || (isPicture && name === "fps"),
+	);
+	if (option) throw new ScriptError(`--${option} fits none of the files.`);
+	return { do: "film", film: from, file: target, size: readFilmSize(look), isVerbose };
+}
 
 /** The project that the arguments ask to open. */
 export function readProjectFile(args: readonly string[]): string | null {
@@ -138,6 +178,8 @@ export function readCommandLine(args: readonly string[]): Command | null {
 				files[0] = `${files[0].replace(/[\\/]+$/, "")}/`;
 				return { do: "render", project: file, outputs: outputs(), ...place, isVerbose };
 			}
+			case "film":
+				return readFilm(words, look, folder, isVerbose) ?? nothing(HOW_TO_FILM);
 			case "version":
 				return { do: name, isVerbose };
 			default:

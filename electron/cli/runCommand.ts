@@ -2,6 +2,9 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { app } from "electron";
 import { isOver } from "../../src/shared/shootAgain";
+import { loadFilm, saveDraft } from "../film/loadFilm";
+import type { FilmSize } from "../film/planFilm";
+import { makeFilm, pictureFilm } from "../film/renderFilm";
 import { type ServeParts, serveHiddenScreen } from "../hiddenScreen/serve";
 import { checkLive, type LiveCheckParts } from "../live/liveCheck";
 import { type Command, HELP, readCommandLine, readProjectFile } from "./commandLine";
@@ -23,7 +26,7 @@ import { createTerminal, type Terminal } from "./terminal";
 /** A command that needs the app to run. */
 export type AppCommand = Extract<
 	Command,
-	{ do: "shoot" | "render" | "hiddenScreen" | "liveCheck" }
+	{ do: "shoot" | "render" | "film" | "draftFilm" | "hiddenScreen" | "liveCheck" }
 >;
 
 const [WORKED, FAILED, WRONG_USE] = [0, 1, 2];
@@ -120,6 +123,8 @@ async function carryOut(
 ): Promise<void> {
 	if (command.do === "hiddenScreen") return serveHiddenScreen(hiddenScreen);
 	if (command.do === "liveCheck") return checkLive(liveCheck, terminal);
+	if (command.do === "draftFilm") return writeDraft(command, terminal);
+	if (command.do === "film") return showFilm(command, terminal);
 	if (command.do === "render") {
 		const projectPath = await checkProject(command.project, command.outputs);
 		const base = path.resolve(command.folder ?? ".");
@@ -161,6 +166,34 @@ async function carryOut(
 	await makeFiles(open, outputs, terminal);
 	await open.saved();
 	terminal.say(`To edit it: ${projectPath}`);
+}
+
+async function writeDraft(
+	{ project, film }: { project: string; film: string },
+	terminal: Terminal,
+) {
+	terminal.progress(`Reading ${path.basename(project)}`);
+	await saveDraft(project, film);
+	terminal.say(
+		`Made ${film}. Change its words, then look at it with: showrun film ${film} film.png`,
+	);
+}
+
+async function showFilm(
+	{ film: file, file: target, size }: { film: string; file: string; size: FilmSize },
+	terminal: Terminal,
+) {
+	const name = path.basename(target);
+	terminal.progress(`Reading ${path.basename(file)}`);
+	const film = await loadFilm(file, size);
+	for (const note of film.notes) terminal.say(`Note: ${note}`);
+	const onProgress = (share: number) => terminal.progress(`Drawing ${name}`, share);
+	if (/\.png$/i.test(target)) await pictureFilm(film, path.resolve(target), { onProgress });
+	else await makeFilm(film, path.resolve(target), { song: film.song, onProgress });
+	const { seconds } = film.score;
+	terminal.say(
+		`Made ${target} (${film.plan.scenes.length} scenes, ${seconds.toFixed(1)} seconds)`,
+	);
 }
 
 /** What the editor does by itself with a new recording: it cuts the waiting, and zooms. */

@@ -30,6 +30,9 @@ const QuestionWindow = lazy(() =>
 		default: module.QuestionWindow,
 	})),
 );
+const FilmWindow = lazy(() =>
+	import("./components/film/FilmWindow").then((module) => ({ default: module.FilmWindow })),
+);
 const LiveWindow = lazy(() =>
 	import("./components/live/LiveWindow").then((module) => ({ default: module.LiveWindow })),
 );
@@ -224,6 +227,9 @@ export default function App() {
 			break;
 		case "live":
 			content = <LiveWindow />;
+			break;
+		case "film":
+			content = <FilmWindow />;
 			break;
 		case "live-time-code":
 			content = <TimeCodeWindow />;

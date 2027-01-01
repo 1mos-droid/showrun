@@ -8,7 +8,7 @@ import { writeArea, writePlace, writeScroll, writeSize, writeTime } from "./scri
 // what a step does, and more lines only where there is more to say.
 
 /** A text in one line, in quotes where YAML would read it as something else. */
-const inline = (text: string) =>
+export const inline = (text: string) =>
 	// biome-ignore lint/suspicious/noControlCharactersInRegex: these are what has to be written in another way.
 	/[\u0000-\u001f\u007f-\u009f\u2028\u2029\ufeff]/.test(text)
 		? JSON.stringify(text)

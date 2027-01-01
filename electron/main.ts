@@ -52,6 +52,7 @@ import {
 	type ProjectMenuAction,
 	withHiddenDockEditorMenus,
 } from "./editorCommandMenu";
+import { createFilmService } from "./film/filmService";
 import { getGpuBlocklistOverrideSwitches, getGpuSwitches } from "./gpuSwitches";
 import { createHiddenScreen } from "./hiddenScreen/hiddenScreen";
 import { openHiddenTake, startOnHiddenScreen } from "./hiddenScreen/personsSide";
@@ -1790,6 +1791,7 @@ app.whenReady().then(async () => {
 		createDesktop: () => createAgentDesktop(),
 		recording: recordingControl,
 		shoot,
+		film: createFilmService(async () => (await shoot.openProject()).path),
 		...(hiddenScreen ? { hidden: hiddenScreen } : {}),
 		...(livePhone ? { phone: livePhone } : {}),
 		isLive: live.isOn,
