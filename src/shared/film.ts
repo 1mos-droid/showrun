@@ -49,8 +49,8 @@ export type StepScene = SceneTimes & {
 	clip: FilmClip;
 	/** The label in the recording. */
 	box: AgentStepBox;
-	/** What rises: the button around the label, or the panel that it is in. */
-	lifts: "button" | "panel";
+	/** What rises: the button around the label, the panel around its field, or the card that it is on. */
+	lifts: "button" | "panel" | "card";
 	/** When in the scene the button is pressed. Typing has no such moment. */
 	press?: number;
 	/** Which side the app is on. */
@@ -109,7 +109,8 @@ export type Score = {
 	tempo: number;
 	parts: Part[];
 	cues: Cue[];
-	hasMusic: boolean;
+	/** Which of Showrun's own plays, if any. */
+	music?: "on" | "calm";
 };
 
 /** The moment of a recording that a clip shows. */

@@ -46,6 +46,21 @@ describe("film files", () => {
 		});
 	});
 
+	it("has calm music, with a tempo of its own", () => {
+		expect(film("  - say: Hi", "music: calm")).toMatchObject({ music: "calm", tempo: 92 });
+		expect(film("  - say: Hi", "music: calm\ntempo: 80").tempo).toBe(80);
+	});
+
+	it("says which of several it means", () => {
+		expect(
+			film("  - click: Choose\n    near: Ama Darko\n  - point at: Total\n    number: 2")
+				.scenes,
+		).toEqual([
+			{ do: "click", label: "Choose", demo: "demo.showrun", near: "Ama Darko" },
+			{ do: "point at", label: "Total", demo: "demo.showrun", number: 2 },
+		]);
+	});
+
 	it.each([
 		["- say: One\n    click: Two", 'Scene 1: "say", "click" are two scenes'],
 		["- sing: La", 'Scene 1: Showrun doesn\'t know the scene "sing"'],

@@ -36,9 +36,11 @@ const HOW_TO_WRITE = `A film is a YAML file with "demo: demo.showrun" and a list
 - say: large words alone. *Asterisks* give words the accent colour.
 - show: a step's label, a chapter, 12.5s, start or end. The camera glides over the app from close by, then shows all of it. With text.
 - click: the label of a step. That button rises out of the app and is pressed on the beat. With text.
+- point at: the label of something that the pointer only went to, like a price or a message. The card it is on rises. With text.
 - type: what a step typed. With text.
 - end: the name. With line, link and icon.
-Any scene can have tone (dark, light, accent) and beats (4 is about 2 seconds), and "in: other.showrun" for another demo. At the top: music (on, none or a file), tempo and colors (accent, dark, light).
+When a label comes more than once: "near: Ama Darko" is the one beside that text, and raises the card with both; "number: 2" is the second.
+Any scene can have tone (dark, light, accent) and beats (4 is about 2 seconds), and "in: other.showrun" for another demo. At the top: music (on, calm, none or a file; calm is a piano for films about people and care), tempo and colors (accent, dark, light).
 What makes a good one: 15 to 40 seconds, the claim in the first 3, one promise, two to four words in most scenes, no sentence that a friend wouldn't say, and only claims the user confirmed.`;
 
 function describe(job: FilmJob | null): string {

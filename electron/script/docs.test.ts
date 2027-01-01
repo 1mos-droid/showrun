@@ -59,7 +59,7 @@ describe("the page about launch films", () => {
 		const scenes = optionsAfter("### Scenes");
 		const options = optionsAfter("Each scene can also say:");
 		const top = optionsAfter("### At the top");
-		expect([scenes.length, options.length, top.length]).toEqual([5, 4, 4]);
+		expect([scenes.length, options.length, top.length]).toEqual([6, 6, 4]);
 		for (const scene of scenes) readFilmFile(`demo: a.showrun\nscenes:\n  - ${scene}`);
 		for (const option of options)
 			readFilmFile(`demo: a.showrun\nscenes:\n  - click: Save\n    ${option}`);

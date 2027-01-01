@@ -11,19 +11,26 @@ export type Piece = {
 	radius: number;
 };
 
-/** Colours closer than this are the same surface. Videos blur them a little. */
-const SAME = 26;
+/**
+ * How different two colours are where a surface ends. Pale lines on white differ
+ * little, and a video blurs strong ones, so each is tried.
+ */
+const DIFFERENCES = [26, 14, 8];
+/** How much of a piece's edge has to be there. Less is a gap that the look went through. */
+const MOST_OF_EDGE = 0.7;
 /** A button can't be larger than this share of the recording. */
 const LARGEST_BUTTON = { width: 0.45, height: 0.22 };
 const LARGEST_PANEL = { width: 0.72, height: 0.8 };
 
 type Edges = { left: number; top: number; right: number; bottom: number };
+/** Where a surface ends, and how different the colours are there. */
+type Surface = { edges: Edges; same: number };
 type Spot = readonly [number, number];
 
 const wide = ({ left, right }: Edges) => right - left;
 const high = ({ top, bottom }: Edges) => bottom - top;
 
-function look({ data, width, height }: Pixels) {
+function look({ data, width, height }: Pixels, same: number) {
 	const colorAt = ([x, y]: Spot) => {
 		const column = Math.min(width - 1, Math.max(0, Math.round(x)));
 		const row = Math.min(height - 1, Math.max(0, Math.round(y)));
@@ -31,24 +38,82 @@ function look({ data, width, height }: Pixels) {
 		return [data[index], data[index + 1], data[index + 2]] as const;
 	};
 	type Seen = ReturnType<typeof colorAt>;
-	const apart = (one: Seen, other: Seen) =>
-		Math.max(...one.map((value, index) => Math.abs(value - other[index])));
-	/** Goes from a place until the surface ends. Gives how far that is. */
-	const reach = (from: Spot, [right, down]: Spot, surface: Seen) => {
+	const isSame = (one: Seen, other: Seen) =>
+		one.every((value, index) => Math.abs(value - other[index]) <= same);
+	/**
+	 * Goes from a place until the surface ends. Gives how far that is. A surface
+	 * can change its colour on the way, as long as it does so slowly.
+	 */
+	const reach = (from: Spot, [right, down]: Spot, start: Seen) => {
 		const most = Math.max(width, height);
+		let surface: Seen = start;
 		for (let far = 0; far < most; far++) {
 			const [x, y] = [from[0] + right * far, from[1] + down * far];
 			if (x < 0 || y < 0 || x >= width || y >= height) return far;
-			if (apart(colorAt([x, y]), surface) > SAME) return far;
+			const seen = colorAt([x, y]);
+			if (!isSame(seen, surface)) return far;
+			const [red, green, blue] = surface.map(
+				(value, index) => value * 0.85 + seen[index] * 0.15,
+			);
+			surface = [red, green, blue];
 		}
 		return most;
 	};
-	return { colorAt, reach };
+	return { colorAt, isSame, reach };
+}
+
+/** How much of the edge is there: where the colour changes from inside to outside. */
+function edgeShare(pixels: Pixels, { left, top, right, bottom }: Edges, same: number): number {
+	const { colorAt, isSame } = look(pixels, same);
+	const sides = [
+		{ from: [left, top], to: [right, top], out: [0, -1] },
+		{ from: [left, bottom], to: [right, bottom], out: [0, 1] },
+		{ from: [left, top], to: [left, bottom], out: [-1, 0] },
+		{ from: [right, top], to: [right, bottom], out: [1, 0] },
+	].map(({ from, to, out }) => {
+		const tries = 24;
+		let found = 0;
+		for (let index = 0; index < tries; index++) {
+			// Not at the corners, which can be round.
+			const along = 0.15 + (0.7 * index) / (tries - 1);
+			const x = from[0] + (to[0] - from[0]) * along;
+			const y = from[1] + (to[1] - from[1]) * along;
+			const inside = colorAt([x - out[0] * 4, y - out[1] * 4]);
+			// A line can be thin, with the same colour again behind it.
+			const isEdge = [0, 1, 2, 3, 5].some(
+				(far) => !isSame(inside, colorAt([x + out[0] * far, y + out[1] * far])),
+			);
+			if (isEdge) found++;
+		}
+		return found / tries;
+	});
+	// One side that is open is enough to have gone too far.
+	return Math.min(...sides);
 }
 
 /** The surface that these edges lie on, out to where it ends on every side. */
-function surfaceAround(pixels: Pixels, inner: Edges, gap: number): Edges | null {
-	const { colorAt, reach } = look(pixels);
+function surfaceAround(
+	pixels: Pixels,
+	inner: Edges,
+	gap: number,
+	most: { width: number; height: number },
+): Surface | null {
+	for (const same of DIFFERENCES) {
+		const edges = surfaceWith(pixels, inner, gap, same);
+		if (
+			wide(edges) > wide(inner) &&
+			high(edges) > high(inner) &&
+			wide(edges) <= most.width * pixels.width &&
+			high(edges) <= most.height * pixels.height &&
+			edgeShare(pixels, edges, same) >= MOST_OF_EDGE
+		)
+			return { edges, same };
+	}
+	return null;
+}
+
+function surfaceWith(pixels: Pixels, inner: Edges, gap: number, same: number): Edges {
+	const { colorAt, reach } = look(pixels, same);
 	const middle = { x: (inner.left + inner.right) / 2, y: (inner.top + inner.bottom) / 2 };
 	const surface = colorAt([inner.left - gap, middle.y]);
 	// An icon beside the words ends one row, but not the one above it.
@@ -66,25 +131,24 @@ function surfaceAround(pixels: Pixels, inner: Edges, gap: number): Edges | null 
 	const bottom = inner.bottom + gap;
 	const up = Math.max(...columns.map((x) => reach([x, top], [0, -1], surface)));
 	const down = Math.max(...columns.map((x) => reach([x, bottom], [0, 1], surface)));
-	const edges = { left, right, top: top - up, bottom: bottom + down };
-	return wide(edges) > wide(inner) && high(edges) > high(inner) ? edges : null;
+	return { left, right, top: top - up, bottom: bottom + down };
 }
 
-/** How far in from the corner the surface begins, on the diagonal. */
-function cornerOf(pixels: Pixels, { left, top, right, bottom }: Edges, most: number): number {
-	const { colorAt } = look(pixels);
+/** How round the corners are: how far in on the diagonal the last of the edge is. */
+function cornerOf(pixels: Pixels, { edges, same }: Surface, most: number): number {
+	const { left, top, right, bottom } = edges;
+	const { colorAt, isSame } = look(pixels, same);
 	const surface = colorAt([left + 3, (top + bottom) / 2]);
+	// A round corner takes this share of its radius from the diagonal.
+	const share = 1 - Math.SQRT1_2;
 	const found = [
 		[left, top, 1, 1],
 		[right, top, -1, 1],
 	].map(([x, y, toRight, toBottom]) => {
-		for (let far = 0; far < most; far++) {
-			const seen = colorAt([x + toRight * far, y + toBottom * far]);
-			if (Math.max(...seen.map((value, index) => Math.abs(value - surface[index]))) <= SAME)
-				// A round corner takes this share of its radius from the diagonal.
-				return far / (1 - Math.SQRT1_2);
-		}
-		return 0;
+		let last = 0;
+		for (let far = 0; far < most * share; far++)
+			if (!isSame(colorAt([x + toRight * far, y + toBottom * far]), surface)) last = far + 1;
+		return last / share;
 	});
 	return Math.min(most, ...found);
 }
@@ -100,7 +164,11 @@ function roomy({ width, height }: Pixels, { left, top, right, bottom }: Edges): 
 	};
 }
 
-export function findPiece(pixels: Pixels, label: AgentStepBox, lifts: "button" | "panel"): Piece {
+export function findPiece(
+	pixels: Pixels,
+	label: AgentStepBox,
+	lifts: "button" | "panel" | "card",
+): Piece {
 	const { width, height } = pixels;
 	const words: Edges = {
 		left: label.x * width,
@@ -108,19 +176,22 @@ export function findPiece(pixels: Pixels, label: AgentStepBox, lifts: "button" |
 		right: (label.x + label.width) * width,
 		bottom: (label.y + label.height) * height,
 	};
-	const isWithin = (edges: Edges | null, most: { width: number; height: number }) =>
-		edges && wide(edges) <= most.width * width && high(edges) <= most.height * height
-			? edges
-			: null;
-	const gap = Math.max(2, high(words) * 0.12);
-	const button = isWithin(surfaceAround(pixels, words, gap), LARGEST_BUTTON);
+	const gap = Math.max(2, Math.min(high(words), height * 0.03) * 0.12);
+	const button = surfaceAround(
+		pixels,
+		words,
+		gap,
+		lifts === "card" ? LARGEST_PANEL : LARGEST_BUTTON,
+	);
 	// Past the line around a field.
 	const panel =
 		lifts === "panel" && button
-			? isWithin(surfaceAround(pixels, button, Math.max(4, width * 0.006)), LARGEST_PANEL)
+			? surfaceAround(pixels, button.edges, Math.max(4, width * 0.006), LARGEST_PANEL)
 			: null;
-	const edges = panel ?? button ?? roomy(pixels, words);
-	const round = (panel ?? button) ? cornerOf(pixels, edges, high(edges) / 2) : high(edges) * 0.12;
+	const found = panel ?? button;
+	const edges = found?.edges ?? roomy(pixels, words);
+	const most = Math.min(high(edges) / 2, width * 0.04);
+	const round = found ? cornerOf(pixels, found, most) : high(edges) * 0.12;
 	return {
 		box: {
 			x: edges.left / width,

@@ -12,7 +12,7 @@ const score: Score = {
 		{ from: 6, to: 8, energy: "close" },
 	],
 	cues: [{ at: 1, kind: "click" }],
-	hasMusic: true,
+	music: "on",
 };
 /** How loud a stretch is. */
 function loudness(side: Float32Array, from: number, to: number) {
@@ -40,10 +40,19 @@ describe("the film's sound", () => {
 	});
 
 	it("puts a click where it belongs, without music too", () => {
-		const { left } = playScore({ ...score, hasMusic: false });
+		const { left } = playScore({ ...score, music: undefined });
 		const first = left.findIndex((value) => Math.abs(value) > 0.01);
 		expect(first / SAMPLE_RATE).toBeCloseTo(1, 2);
 		expect(loudness(left, 1.5, 3)).toBe(0);
+	});
+
+	it("has calm music too, which is another piece and keeps the same rules", () => {
+		const { left, right } = playScore({ ...score, music: "calm" });
+		expect(left).not.toEqual(sound.left);
+		for (const side of [left, right])
+			expect(side.every((value) => Math.abs(value) <= 0.9)).toBe(true);
+		expect(loudness(left, beat * 2, beat * 6)).toBeGreaterThan(loudness(left, 0, beat));
+		expect(loudness(left, 0, beat * 8)).toBeLessThan(loudness(sound.left, 0, beat * 8));
 	});
 
 	it("writes a WAV file", () => {

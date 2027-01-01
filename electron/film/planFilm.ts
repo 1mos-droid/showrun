@@ -38,7 +38,14 @@ export type PlannedFilm = {
 export type FilmSize = { width: number; height: number; fps: number };
 
 /** How many beats a scene lasts when the film doesn't say. Whole bars keep the music's pulse. */
-const USUAL_BEATS: Record<FilmScene["do"], number> = { say: 4, show: 8, click: 4, type: 4, end: 8 };
+const USUAL_BEATS: Record<FilmScene["do"], number> = {
+	say: 4,
+	show: 8,
+	click: 4,
+	"point at": 4,
+	type: 4,
+	end: 8,
+};
 const FEW_WORDS = 5;
 /** A recording narrower than this looks soft from close by. */
 const SHARP_WIDTH = 1600;
@@ -87,6 +94,20 @@ function inCrop(box: AgentStepBox, { file, crop }: Demo, name: string): AgentSte
 	return { x, y, ...size };
 }
 
+/** Whether a step is beside what a scene says, where a label comes more than once. */
+const isNear = (step: AgentStep, near: string | undefined) => !near || same(step.near?.text, near);
+
+/** The smallest box with both in it. */
+function bothOf(one: AgentStepBox, other: AgentStepBox): AgentStepBox {
+	const [x, y] = [Math.min(one.x, other.x), Math.min(one.y, other.y)];
+	return {
+		x,
+		y,
+		width: Math.max(one.x + one.width, other.x + other.width) - x,
+		height: Math.max(one.y + one.height, other.y + other.height) - y,
+	};
+}
+
 const around = ({ cx, cy }: AgentStepPoint): AgentStepBox => ({
 	x: Math.max(0, cx - 0.03),
 	y: Math.max(0, cy - 0.012),
@@ -94,13 +115,18 @@ const around = ({ cx, cy }: AgentStepPoint): AgentStepBox => ({
 	height: 0.024,
 });
 
-/** Finds the steps that scenes name. The same label twice means the next such step. */
+/**
+ * Finds the steps that scenes name. The same label twice means the next such step,
+ * unless the scene says which one it is.
+ */
 function createFinder() {
 	const last = new Map<string, number>();
-	return (demo: Demo, name: string, fits: (step: AgentStep) => boolean) => {
+	return (demo: Demo, name: string, fits: (step: AgentStep) => boolean, number?: number) => {
 		const key = `${demo.file}\n${name.trim().toLowerCase()}`;
 		const found = demo.steps.flatMap((step, index) => (fits(step) ? [index] : []));
-		const index = found.find((one) => one > (last.get(key) ?? -1)) ?? found[0];
+		const index = number
+			? found[number - 1]
+			: (found.find((one) => one > (last.get(key) ?? -1)) ?? found[0]);
 		if (index === undefined) return null;
 		last.set(key, index);
 		return { step: demo.steps[index], index };
@@ -191,7 +217,7 @@ export function planFilm(
 					from,
 					until: ends = Number.POSITIVE_INFINITY,
 					near: found,
-				} = findMoment(demo, scene.when, length);
+				} = findMoment(demo, scene, length);
 				const near = scene.at ? inCrop(around(scene.at), demo, "This place") : found;
 				const first = Math.min(from, Math.max(0, demo.seconds - 0.1));
 				const moments = [{ at: 0, shows: first }];
@@ -207,19 +233,27 @@ export function planFilm(
 					...(near ? { near } : {}),
 				};
 			}
-			case "click": {
+			case "click":
+			case "point at": {
 				const { demo, source } = demoOf(scene.demo);
-				const clicks = demo.steps.filter(({ action }) => action === "click");
+				const isClick = scene.do === "click";
+				const fitting = demo.steps.filter(
+					({ action }) => action === "click" || (!isClick && action === "move"),
+				);
 				const found = find(
 					demo,
-					scene.label,
-					(step) => step.action === "click" && same(step.label, scene.label),
+					`${scene.do} ${scene.label} ${scene.near ?? ""}`,
+					(step) =>
+						fitting.includes(step) &&
+						same(step.label, scene.label) &&
+						isNear(step, scene.near),
+					scene.number,
 				);
 				if (!found)
 					throw missing(
 						demo,
-						`click on "${scene.label}"`,
-						clicks.map(({ label }) => label),
+						`${isClick ? "click on" : "step at"} "${scene.label}"${scene.near ? ` near "${scene.near}"` : ""}${scene.number ? ` with number ${scene.number}` : ""}`,
+						fitting.map(({ label }) => label),
 					);
 				const { step } = found;
 				const box = scene.at
@@ -229,20 +263,46 @@ export function planFilm(
 					throw new ScriptError(
 						`${demo.file} doesn't know where "${scene.label}" is. Add its place, like "at: 40% 12%".`,
 					);
+				side = side === "left" ? "right" : "left";
+				closeUps.add(demo);
+				const close = { kind: "step", ...times, ...text, side } as const;
+				// What a button belongs to says more than the button, like the name beside "Choose".
+				const beside = scene.near && !scene.at ? step.near?.box : undefined;
+				const place = inCrop(beside ? bothOf(box, beside) : box, demo, `"${scene.label}"`);
+				if (!isClick) {
+					// The pointer has arrived, and nothing else happened yet.
+					const from = Math.min(step.endMs / 1000, demo.seconds - 0.1);
+					const next = nextStart(demo, found.index);
+					const until = Math.max(
+						from,
+						Math.min(
+							from + length,
+							demo.seconds - 0.05,
+							next ? next / 1000 : Number.POSITIVE_INFINITY,
+						),
+					);
+					return {
+						...close,
+						lifts: "card",
+						box: place,
+						clip: {
+							source,
+							moments: [
+								{ at: 0, shows: from },
+								...(until > from ? [{ at: until - from, shows: until }] : []),
+							],
+						},
+					};
+				}
 				const moment = (step.pressMs ?? step.startMs) / 1000;
 				const press = Math.floor(beatsOf(scene) / 2) * beat;
 				const before = demo.steps[found.index - 1]?.endMs ?? 0;
 				const next = nextStart(demo, found.index);
-				side = side === "left" ? "right" : "left";
-				closeUps.add(demo);
 				cues.push({ at: times.start + press, kind: "click" });
 				return {
-					kind: "step",
-					...times,
-					...text,
-					side,
-					lifts: "button",
-					box: inCrop(box, demo, `"${scene.label}"`),
+					...close,
+					lifts: beside ? "card" : "button",
+					box: place,
 					press,
 					clip: clipAround(source, demo, {
 						moment,
@@ -314,7 +374,7 @@ export function planFilm(
 	/** When a "show" begins in its recording, and what the camera looks at first. */
 	function findMoment(
 		demo: Demo,
-		when: string,
+		{ when, near, number }: { when: string; near?: string; number?: number },
 		length: number,
 	): { from: number; until?: number; near?: AgentStepBox } {
 		// Before anything happens, and after everything has.
@@ -338,7 +398,12 @@ export function planFilm(
 		}
 		// A chapter often has the name of its first button.
 		const found =
-			find(demo, `show ${when}`, ({ label }) => same(label, when)) ??
+			find(
+				demo,
+				`show ${when} ${near ?? ""}`,
+				(step) => same(step.label, when) && isNear(step, near),
+				number,
+			) ??
 			find(
 				demo,
 				`show ${when}`,
@@ -382,7 +447,13 @@ export function planFilm(
 			pictures: [...icons.values()],
 			scenes,
 		},
-		score: { seconds, tempo: film.tempo, parts, cues, hasMusic: film.music === "on" },
+		score: {
+			seconds,
+			tempo: film.tempo,
+			parts,
+			cues,
+			...(film.music === "on" || film.music === "calm" ? { music: film.music } : {}),
+		},
 	};
 }
 
